@@ -1466,24 +1466,42 @@ internal fun FileCentreScreen(
                                 scope.launch {
                                     runCatching {
                                         withContext(Dispatchers.IO) {
+                                            var skippedCount = 0
                                             val contactItems = selectedItems.filter { it.contactId != null }
                                             val fileItems = selectedItems.filter { it.contactId == null }
-                                            val preparedFiles = fileItems.map { item ->
-                                                if (item.packageName == null || item.uri != null) item
-                                                else AndroidFileCatalog.exportAppBundle(context, item)
+                                            // Prepare each selection independently: one stale URI or
+                                            // unavailable app must not cancel every other selected file.
+                                            val preparedFiles = fileItems.mapNotNull { item ->
+                                                runCatching {
+                                                    if (item.packageName != null && item.uri == null) {
+                                                        AndroidFileCatalog.exportAppBundle(context, item)
+                                                    } else {
+                                                        val uri = requireNotNull(item.uri) { "This item has no shareable file." }
+                                                        context.contentResolver.openFileDescriptor(uri, "r")?.use { }
+                                                            ?: error("Android could not open this file.")
+                                                        item
+                                                    }
+                                                }.onFailure { skippedCount++ }.getOrNull()
                                             }
-                                            val contactBundle = if (contactItems.isNotEmpty()) AndroidFileCatalog.exportContactsBundle(context, contactItems) else null
-                                            preparedFiles + listOfNotNull(contactBundle)
+                                            val contactBundle = if (contactItems.isNotEmpty()) {
+                                                runCatching { AndroidFileCatalog.exportContactsBundle(context, contactItems) }
+                                                    .onFailure { skippedCount++ }.getOrNull()
+                                            } else null
+                                            (preparedFiles + listOfNotNull(contactBundle)) to skippedCount
                                         }
-                                    }.onSuccess { prepared ->
+                                    }.onSuccess { (prepared, skippedCount) ->
                                         val uris = prepared.mapNotNull { it.uri }.distinct()
                                         if (uris.isNotEmpty()) {
                                             val first = prepared.firstOrNull { it.uri != null }
                                             val preview = first?.takeIf { it.category == FileCentreCategory.PICTURES || it.category == FileCentreCategory.VIDEOS }?.uri
                                             onSendFilesWithPreview(uris, preview)
-                                            notice = "Sending to nearby NeaRer."
+                                            notice = if (skippedCount == 0) {
+                                                "Sending ${uris.size} file(s) to nearby NeaRer."
+                                            } else {
+                                                "Sending ${uris.size} file(s). $skippedCount selected item(s) could not be accessed and were skipped."
+                                            }
                                         } else {
-                                            notice = "No shareable files were prepared. Check file access and try again."
+                                            notice = "None of the selected items could be opened for sharing. Re-select them and check file access."
                                         }
                                     }.onFailure { error ->
                                         notice = "Could not prepare the files: ${error.localizedMessage ?: "check file access and try again"}"
