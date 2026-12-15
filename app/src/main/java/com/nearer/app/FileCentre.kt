@@ -1393,10 +1393,10 @@ internal fun FileCentreScreen(
         val categoryChoices = categoryEntries.map { it to it.label } +
             (null to if (showMoreCategories) "Less" else "More")
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            categoryChoices.chunked(4).forEach { rowChoices ->
+            categoryChoices.chunked(categoryChoices.size.coerceAtLeast(1)).forEach { rowChoices ->
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     rowChoices.forEach { (entry, label) ->
                         FilterChip(
