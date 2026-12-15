@@ -37,17 +37,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import android.Manifest
-import android.content.pm.PackageManager
-import android.provider.ContactsContract
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.core.content.ContextCompat
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 @Composable
 internal fun NeaRerProfileAvatar(avatarId: String?, size: Int = 42) {
@@ -143,7 +134,6 @@ internal fun PeopleScreen(
     hybridPeerStableIds: Map<String, String>,
     hybridPeerAvatarIds: Map<String, String>,
     connectedEndpointIds: Set<String>,
-    verifiedPeerPhoneNumbers: Map<String, String>,
     nearbyDiscoverable: Boolean,
     onNearbyDiscoverableChange: (Boolean) -> Unit,
     scanning: Boolean,
@@ -158,91 +148,6 @@ internal fun PeopleScreen(
     val savedPeople = remember { mutableStateListOf<NeaRerPerson>() }
     var search by remember { mutableStateOf("") }
     var notice by remember { mutableStateOf("") }
-    var contactMatches by remember { mutableStateOf<List<NearbyContactMatch>>(emptyList()) }
-    var contactMatchStatus by remember { mutableStateOf("") }
-    var contactMatchLoading by remember { mutableStateOf(false) }
-    val contactMatchScope = rememberCoroutineScope()
-
-    val refreshContactMatches: () -> Unit = {
-        contactMatchScope.launch {
-            contactMatchLoading = true
-            try {
-                val contacts = withContext(Dispatchers.IO) {
-                    val rows = mutableListOf<NearbyContactEntry>()
-                    context.contentResolver.query(
-                        ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
-                        arrayOf(
-                            ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
-                            ContactsContract.CommonDataKinds.Phone.NUMBER
-                        ),
-                        null,
-                        null,
-                        ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME + " COLLATE NOCASE ASC"
-                    )?.use { cursor ->
-                        val nameIndex = cursor.getColumnIndex(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME)
-                        val numberIndex = cursor.getColumnIndex(ContactsContract.CommonDataKinds.Phone.NUMBER)
-                        while (cursor.moveToNext()) {
-                            val name = if (nameIndex >= 0) cursor.getString(nameIndex).orEmpty() else ""
-                            val number = if (numberIndex >= 0) cursor.getString(numberIndex).orEmpty() else ""
-                            if (number.isNotBlank()) rows += NearbyContactEntry(name, number)
-                        }
-                    }
-                    rows
-                }
-                val nearbyNames = hybridPeerStableIds.entries.mapNotNull { (endpointId, rawId) ->
-                    val peerId = NeaRerIdentity.normalize(rawId) ?: return@mapNotNull null
-                    val peerName = hybridPeers[endpointId]?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
-                    peerId to peerName
-                }.toMap()
-                contactMatches = NearbyContactMatcher.match(
-                    contacts = contacts,
-                    verifiedPeerPhones = verifiedPeerPhoneNumbers,
-                    nearbyPeerNames = nearbyNames
-                )
-                contactMatchStatus = if (contactMatches.isEmpty()) {
-                    "No matching contacts nearby yet. Matches appear when both people connect and opt in."
-                } else {
-                    "${contactMatches.size} contact match${if (contactMatches.size == 1) "" else "es"} found nearby."
-                }
-            } catch (_: SecurityException) {
-                contactMatches = emptyList()
-                contactMatchStatus = "Contacts access is off. Allow it to match nearby people."
-            } catch (_: Exception) {
-                contactMatches = emptyList()
-                contactMatchStatus = "NeaRer couldn't read your contacts. Please try again."
-            } finally {
-                contactMatchLoading = false
-            }
-        }
-    }
-
-    val contactPermissionLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { granted ->
-        if (granted) refreshContactMatches()
-        else {
-            contactMatches = emptyList()
-            contactMatchStatus = "Contacts permission was not allowed. Nearby search still works."
-        }
-    }
-
-    val visibleContactMatches = contactMatches.filter { match ->
-        match.peerId in verifiedPeerPhoneNumbers.keys.mapNotNull { NeaRerIdentity.normalize(it) } &&
-            hybridPeerStableIds.values.any { NeaRerIdentity.normalize(it) == match.peerId }
-    }
-
-    LaunchedEffect(verifiedPeerPhoneNumbers, hybridPeerStableIds) {
-        val allowedIds = verifiedPeerPhoneNumbers.keys.mapNotNull { NeaRerIdentity.normalize(it) }.toSet()
-        val stillNearbyIds = hybridPeerStableIds.values.mapNotNull { NeaRerIdentity.normalize(it) }.toSet()
-        val retained = contactMatches.filter { it.peerId in allowedIds && it.peerId in stillNearbyIds }
-        if (retained.size != contactMatches.size) {
-            contactMatches = retained
-            if (retained.isEmpty()) {
-                contactMatchStatus = "A nearby connection ended or contact sharing was turned off."
-            }
-        }
-    }
-
     BackHandler(enabled = search.isNotBlank()) { search = "" }
 
     LaunchedEffect(Unit) {
