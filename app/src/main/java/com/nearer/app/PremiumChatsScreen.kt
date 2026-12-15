@@ -278,10 +278,13 @@ internal fun PremiumChatsScreen(
         conversationSearchQuery = ""
         showConversationSearch = false
     }
-    // File transfer still uses the single active direct endpoint. Never offer it
-    // when another direct peer is selected or when the selected peer is remote.
-    val directConversation = chatReady && (
-        selectedRecipient == null || selectedRecipient.peerId == connectedPeerStableId
+    // Attachments and voice notes must use the exact selected direct peer.
+    // A saved-but-unreachable person must never inherit another phone's route.
+    val directConversation = ChatDirectRoutePolicy.canUseConnectedDirectRoute(
+        chatReady = chatReady,
+        selectedPeerId = selectedMeshRecipientId,
+        connectedPeerId = connectedPeerStableId,
+        selectedPeerIsDirect = selectedRecipient?.isDirect
     )
 
     Column(
