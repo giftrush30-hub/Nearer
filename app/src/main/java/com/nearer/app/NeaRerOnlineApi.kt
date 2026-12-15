@@ -597,6 +597,135 @@ internal object NeaRerOnlineApi {
         request("/api/calls/${segment(callId)}/signals$query", "GET", token = accessToken)
     }
 
+    data class RoomsRealtimeCredentials(val websocketUrl: String, val accessToken: String)
+
+    suspend fun roomsRealtimeCredentials(): RoomsRealtimeCredentials = withContext(Dispatchers.IO) {
+        // Reuse the authenticated Rooms request path so an expired access token is
+        // refreshed through the existing encrypted session store before WebSocket join.
+        roomsGet("my_entitlements")
+        val token = sessionStore?.readSession()?.accessToken
+            ?: throw IllegalStateException("Sign in to your NeaRer online account to join live room updates.")
+        val base = URI(BuildConfig.NEARER_SUPABASE_URL.trim())
+        val publishableKey = BuildConfig.NEARER_SUPABASE_PUBLISHABLE_KEY.trim()
+        require(base.scheme.equals("https", true) && !base.host.isNullOrBlank() && publishableKey.startsWith("sb_publishable_")) {
+            "NeaRer Realtime is not configured."
+        }
+        val encodedKey = java.net.URLEncoder.encode(publishableKey, "UTF-8")
+        RoomsRealtimeCredentials(
+            websocketUrl = "wss://" + base.host + "/realtime/v1/websocket?apikey=" + encodedKey + "&vsn=1.0.0",
+            accessToken = token
+        )
+    }
+
+    suspend fun roomsGet(action: String, params: Map<String, String> = emptyMap()): JSONObject =
+        withContext(Dispatchers.IO) {
+            val query = buildList {
+                add("action=" + java.net.URLEncoder.encode(action, "UTF-8"))
+                params.forEach { (key, value) ->
+                    add(java.net.URLEncoder.encode(key, "UTF-8") + "=" + java.net.URLEncoder.encode(value, "UTF-8"))
+                }
+            }.joinToString("&")
+            roomsRequest("GET", query, null)
+        }
+
+    suspend fun roomsPost(body: JSONObject): JSONObject =
+        withContext(Dispatchers.IO) { roomsRequest("POST", "", body) }
+
+    private fun roomsRequest(method: String, query: String, body: JSONObject?): JSONObject {
+        val store = sessionStore
+        val observed = store?.readSession()
+        val token = observed?.accessToken?.takeIf { it.isNotBlank() }
+            ?: throw IllegalStateException("Sign in to your NeaRer online account to use Rooms.")
+        return try {
+            executeRoomsRequest(method, query, body, token)
+        } catch (error: NeaRerOnlineException) {
+            if (error.statusCode != 401 || observed.refreshToken.isBlank()) throw error
+            val refreshed = refreshStoredSession(store, observed)
+                ?: throw IllegalStateException("Your online session expired. Please sign in again.")
+            executeRoomsRequest(method, query, body, refreshed)
+        }
+    }
+
+    private fun executeRoomsRequest(method: String, query: String, body: JSONObject?, token: String): JSONObject {
+        val base = BuildConfig.NEARER_ROOMS_FUNCTION_URL.trim().trimEnd('/')
+        val publishableKey = BuildConfig.NEARER_SUPABASE_PUBLISHABLE_KEY.trim()
+        require(base.startsWith("https://") && publishableKey.startsWith("sb_publishable_")) {
+            "NeaRer Rooms online services are not configured."
+        }
+        val endpoint = base + if (query.isBlank()) "" else "?" + query
+        val connection = (java.net.URL(endpoint).openConnection() as java.net.HttpURLConnection).apply {
+            requestMethod = method
+            connectTimeout = CONNECT_TIMEOUT_MS
+            readTimeout = READ_TIMEOUT_MS
+            setRequestProperty("Accept", "application/json")
+            setRequestProperty("apikey", publishableKey)
+            setRequestProperty("Authorization", "Bearer " + token)
+            if (body != null) {
+                doOutput = true
+                setRequestProperty("Content-Type", "application/json; charset=utf-8")
+            }
+        }
+        try {
+            if (body != null) connection.outputStream.bufferedWriter(Charsets.UTF_8).use { it.write(body.toString()) }
+            val status = connection.responseCode
+            val stream = if (status in 200..299) connection.inputStream else connection.errorStream
+            val raw = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+            val parsed = runCatching { JSONObject(raw) }.getOrElse { JSONObject() }
+            if (status !in 200..299) {
+                val message = parsed.optString("error").ifBlank { parsed.optString("message").ifBlank { "Rooms service returned HTTP " + status + "." } }
+                throw NeaRerOnlineException(message, status)
+            }
+            return parsed
+        } finally { connection.disconnect() }
+    }
+    suspend fun uploadVerificationDocument(
+        bucket: String,
+        path: String,
+        token: String,
+        mimeType: String,
+        bytes: ByteArray
+    ) = withContext(Dispatchers.IO) {
+        require(bucket == "nearer-room-verification") { "Invalid verification storage bucket." }
+        require(path.isNotBlank() && token.isNotBlank()) { "The secure upload link is incomplete." }
+        require(mimeType in setOf("application/pdf", "image/jpeg", "image/png")) { "Only PDF, JPG and PNG documents are accepted." }
+        require(bytes.isNotEmpty() && bytes.size <= 10 * 1024 * 1024) { "The document must be between 1 byte and 10 MB." }
+        val base = BuildConfig.NEARER_SUPABASE_URL.trim().trimEnd('/')
+        val publishableKey = BuildConfig.NEARER_SUPABASE_PUBLISHABLE_KEY.trim()
+        require(base.startsWith("https://") && publishableKey.startsWith("sb_publishable_")) {
+            "NeaRer secure document upload is not configured."
+        }
+        val encodedPath = path.split('/').joinToString("/") {
+            java.net.URLEncoder.encode(it, "UTF-8").replace("+", "%20")
+        }
+        val encodedToken = java.net.URLEncoder.encode(token, "UTF-8")
+        val endpoint = "$base/storage/v1/object/upload/sign/$bucket/$encodedPath?token=$encodedToken"
+        val connection = (java.net.URL(endpoint).openConnection() as java.net.HttpURLConnection).apply {
+            requestMethod = "PUT"
+            doOutput = true
+            connectTimeout = CONNECT_TIMEOUT_MS
+            readTimeout = READ_TIMEOUT_MS
+            setRequestProperty("Content-Type", mimeType)
+            setRequestProperty("apikey", publishableKey)
+            setRequestProperty("x-upsert", "false")
+            setFixedLengthStreamingMode(bytes.size)
+        }
+        try {
+            connection.outputStream.use { it.write(bytes) }
+            val status = connection.responseCode
+            val stream = if (status in 200..299) connection.inputStream else connection.errorStream
+            val raw = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+            if (status !in 200..299) {
+                val parsed = runCatching { JSONObject(raw) }.getOrElse { JSONObject() }
+                val message = parsed.optString("message").ifBlank {
+                    parsed.optString("error").ifBlank { "Secure document upload failed (HTTP $status)." }
+                }
+                throw NeaRerOnlineException(message, status)
+            }
+        } finally {
+            connection.disconnect()
+        }
+    }
+
     private fun request(
         path: String,
         method: String,

@@ -152,6 +152,13 @@ internal fun NeaRerHomeScreen(
         }
 
         HomeWideActionTile(
+            title = "Rooms",
+            subtitle = "Live communities and people",
+            destinationId = "rooms",
+            onClick = { onOpen("Rooms") }
+        )
+
+        HomeWideActionTile(
             title = "Games",
             subtitle = "Play with friends",
             destinationId = "games",

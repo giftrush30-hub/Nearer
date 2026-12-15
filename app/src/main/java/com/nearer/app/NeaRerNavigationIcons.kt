@@ -31,6 +31,7 @@ internal fun NeaRerNavigationIcon(
         "share" -> Color(0xFF42D6C5)
         "games" -> Color(0xFFB69AFF)
         "people" -> Color(0xFF55D6A6)
+        "rooms" -> Color(0xFFFFD12D)
         else -> Color(0xFFA8B6C9)
     }
     val primary = if (active) accent else accent.copy(alpha = 0.78f)
@@ -126,6 +127,17 @@ internal fun NeaRerNavigationIcon(
                         quadraticTo(p(21.5f, 13.5f).x, p(21.5f, 13.5f).y, p(21.5f, 20f).x, p(21.5f, 20f).y)
                     }
                     line(right, detail, 1.8f)
+                }
+                "rooms" -> {
+                    drawCircle(primary, radius = 3.0f * sx, center = p(7f, 8f))
+                    drawCircle(detail, radius = 3.0f * sx, center = p(17f, 8f))
+                    val group = Path().apply {
+                        moveTo(p(2.5f, 20f).x, p(2.5f, 20f).y)
+                        quadraticTo(p(2.5f, 14f).x, p(2.5f, 14f).y, p(7f, 14f).x, p(7f, 14f).y)
+                        lineTo(p(17f, 14f).x, p(17f, 14f).y)
+                        quadraticTo(p(21.5f, 14f).x, p(21.5f, 14f).y, p(21.5f, 20f).x, p(21.5f, 20f).y)
+                    }
+                    line(group, primary, 2f)
                 }
             }
         }
