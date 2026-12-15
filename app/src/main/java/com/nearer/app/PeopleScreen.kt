@@ -389,18 +389,20 @@ internal fun PeopleScreen(
                             Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 if (normalizedId != null) {
                                     val saved = savedPeople.any { it.peerId == normalizedId }
-                                    Text(
-                                        if (saved) "★ Saved" else "☆ Save",
-                                        color = if (saved) NeaRerPalette.Mint else NeaRerPalette.Gold,
-                                        fontSize = 10.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        modifier = Modifier.sizeIn(minWidth = 56.dp, minHeight = 48.dp).clickable {
-                                            if (saved) NeaRerPeopleDirectory.forget(context, normalizedId)
-                                            else NeaRerPeopleDirectory.savePerson(context, normalizedId, peerName, avatarId = hybridPeerAvatarIds[endpointId])
-                                            savedPeople.clear()
-                                            savedPeople.addAll(NeaRerPeopleDirectory.saved(context))
-                                        }.padding(horizontal = 5.dp, vertical = 3.dp)
-                                    )
+                                    if (saved || NeaRerPeopleDirectoryPolicy.maySaveFromNearbyCard(stableId, directlyConnected)) {
+                                        Text(
+                                            if (saved) "★ Saved" else "☆ Save",
+                                            color = if (saved) NeaRerPalette.Mint else NeaRerPalette.Gold,
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            modifier = Modifier.sizeIn(minWidth = 56.dp, minHeight = 48.dp).clickable {
+                                                if (saved) NeaRerPeopleDirectory.forget(context, normalizedId)
+                                                else NeaRerPeopleDirectory.savePerson(context, normalizedId, peerName, avatarId = hybridPeerAvatarIds[endpointId])
+                                                savedPeople.clear()
+                                                savedPeople.addAll(NeaRerPeopleDirectory.saved(context))
+                                            }.padding(horizontal = 5.dp, vertical = 3.dp)
+                                        )
+                                    }
                                 }
                                 Button(
                                     onClick = {
