@@ -5789,13 +5789,9 @@ private fun NeaRerHome(
     var selectedOnlineConversationTitle by remember { mutableStateOf("Online conversation") }
     var showOnlineNewChat by remember { mutableStateOf(false) }
     var onlineInboxRefreshKey by remember { mutableStateOf(0) }
-    // Keep the chat route choice visible. The Home switch still controls internet access.
-    var activeChatsMode by remember { mutableStateOf(nearerChatsDefaultModeForGlobalSetting(onlineMode)) }
+    // Home and Chats use one persisted app-wide mode. Changing either control
+    // updates onlineMode; the effect only clears an Online-only destination on exit.
     LaunchedEffect(onlineMode) {
-        // Home is the master mode switch: entering Online selects online Chats,
-        // and returning Offline selects Nearby. Users can still choose Nearby
-        // manually while the global mode remains Online.
-        activeChatsMode = nearerChatsDefaultModeForGlobalSetting(onlineMode)
         if (!onlineMode) {
             selectedOnlineConversationId = null
             showOnlineNewChat = false
@@ -6503,15 +6499,15 @@ private fun NeaRerHome(
             if (selectedTab == "Chats") {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     ChatsModeSwitcher(
-                        onlineSelected = onlineMode && activeChatsMode == "Online",
+                        onlineSelected = onlineMode,
                         onSelectNearby = {
-                            activeChatsMode = "Nearby"
+                            onOnlineModeChange(false)
                             selectedOnlineConversationId = null
                             showOnlineNewChat = false
                             onSelectMeshRecipient(null)
                         },
                         onSelectOnline = {
-                            activeChatsMode = nearerChatsModeForGlobalSetting(onlineMode, "Online")
+                            onOnlineModeChange(true)
                             onSelectMeshRecipient(null)
                         }
                     )
@@ -6521,7 +6517,7 @@ private fun NeaRerHome(
                             color = Muted, fontSize = 11.sp, lineHeight = 16.sp
                         )
                     }
-                    if ((selectedOnlineConversationId != null || showOnlineNewChat) && onlineMode && activeChatsMode == "Online") {
+                    if ((selectedOnlineConversationId != null || showOnlineNewChat) && onlineMode) {
                         OnlineChatsScreen(
                             onOpenHome = { selectedTab = "Home" },
                             onNearbyChats = { selectedTab = "People" },
@@ -6577,7 +6573,7 @@ private fun NeaRerHome(
                                     ChatAttachmentRequest(listOf(uri.toString()), ChatAttachmentOrigin.VOICE_NOTE)
                                 )
                             },
-                            onlineMode = onlineMode && activeChatsMode == "Online",
+                            onlineMode = onlineMode,
                             onlineInboxRefreshKey = onlineInboxRefreshKey,
                             onSelectOnlineConversation = { conversationId, title ->
                                 onSelectMeshRecipient(null)
