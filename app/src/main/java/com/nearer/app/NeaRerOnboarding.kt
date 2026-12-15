@@ -211,7 +211,15 @@ internal fun NeaRerAvatarBadge(
     val portraitIndex = nearerAvatarPortraitIndex(avatar.id)
     // Every illustrated identity receives the same living treatment, with slightly varied rhythms
     // so a row of avatars does not look like a synchronized animation loop.
-    val motionEnabled = animateMotion && ValueAnimator.areAnimatorsEnabled()
+    // ValueAnimator.areAnimatorsEnabled() exists from API 26 (Android 8.0).
+    // Older supported phones keep the lightweight avatar motion enabled without calling
+    // an unavailable framework method.
+    val systemAnimationsEnabled = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+        ValueAnimator.areAnimatorsEnabled()
+    } else {
+        true
+    }
+    val motionEnabled = animateMotion && systemAnimationsEnabled
     val motionProfile = nearerAvatarMotionProfile(avatar.id)
     val breathingDuration = motionProfile.breathingMillis
     val swayDuration = motionProfile.swayMillis
