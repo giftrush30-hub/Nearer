@@ -14,6 +14,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -150,6 +152,8 @@ fun LudoGamePanel(
     onBack: () -> Unit
 ) {
     var localHumanPlayers by remember { mutableIntStateOf(1) }
+    var showHowToPlay by remember { mutableStateOf(false) }
+    var guidePage by remember { mutableIntStateOf(0) }
     var localGame by remember { mutableStateOf(LudoEngine.newLocalGame(1)) }
     var message by remember { mutableStateOf("Roll a six to bring your first token out.") }
     var rolling by remember { mutableStateOf(false) }
@@ -237,6 +241,45 @@ fun LudoGamePanel(
         }
     }
 
+    if (showHowToPlay) {
+        val guide = listOf(
+            "1. YOUR GOAL" to "Move all 4 of your pieces from your starting area, around the board, and into your coloured home. The first player to get all 4 home wins.",
+            "2. ROLL THE DICE" to "Tap ROLL DICE on your turn. You need a 6 to bring a piece out of your starting area. A 6 gives you another roll.",
+            "3. MOVE A PIECE" to "After rolling, tap one of your glowing pieces to move it the number shown on the dice. If more than one piece can move, choose the one you want.",
+            "4. CAPTURE & STAY SAFE" to "Land on an opponent's piece to send it back to its starting area. Star squares are safe: pieces there cannot be captured.",
+            "5. REACH HOME" to "Follow your coloured path into the centre and get all 4 pieces home. You must roll the exact number needed to finish a piece.",
+            "6. PLAY TOGETHER" to "With a friend: connect to a nearby NeaRer player, invite them, and they tap ACCEPT. On one phone: choose PLAY ON ONE PHONE and take turns passing the phone. Alone: play against the computer."
+        )
+        AlertDialog(
+            onDismissRequest = { showHowToPlay = false },
+            containerColor = NeaRerPalette.Panel,
+            title = { Text("HOW TO PLAY LUDO", color = LudoGold, fontWeight = FontWeight.Black) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(guide[guidePage].first, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                    Text(guide[guidePage].second, color = NeaRerPalette.TextPrimary, fontSize = 13.sp, lineHeight = 19.sp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+                        guide.indices.forEach { index ->
+                            Surface(color = if (index == guidePage) LudoGold else NeaRerPalette.Border, shape = CircleShape, modifier = Modifier.size(if (index == guidePage) 8.dp else 6.dp)) {}
+                        }
+                        Spacer(Modifier.weight(1f))
+                        Text("${guidePage + 1} OF ${guide.size}", color = NeaRerPalette.TextMuted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    if (guidePage == guide.lastIndex) showHowToPlay = false else guidePage += 1
+                }) { Text(if (guidePage == guide.lastIndex) "GOT IT" else "NEXT", color = LudoGold, fontWeight = FontWeight.Black) }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    if (guidePage == 0) showHowToPlay = false else guidePage -= 1
+                }) { Text(if (guidePage == 0) "CLOSE" else "BACK", color = NeaRerPalette.TextPrimary) }
+            }
+        )
+    }
+
     Surface(color = LudoNavy, shape = RoundedCornerShape(26.dp), modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
@@ -261,6 +304,7 @@ fun LudoGamePanel(
                 Surface(color = NeaRerPalette.RaisedPanel, shape = RoundedCornerShape(30.dp)) {
                     Text(when { incomingInvite != null && !networkMode -> "INVITE"; networkMode -> "NEARBY GAME"; localHumanPlayers == 2 -> "ONE PHONE"; else -> "SOLO GAME" }, color = LudoGold, fontSize = 8.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 9.dp, vertical = 7.dp))
                 }
+                TextButton(onClick = { guidePage = 0; showHowToPlay = true }) { Text("HOW TO PLAY", color = LudoGold, fontSize = 9.sp, fontWeight = FontWeight.Black) }
             }
 
             if (incomingInvite != null && networkMatch == null) {
