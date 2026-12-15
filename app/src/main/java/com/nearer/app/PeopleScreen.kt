@@ -139,9 +139,7 @@ internal fun PeopleScreen(
     discovering: Boolean,
     onSelectMeshRecipient: (String) -> Unit,
     onOpenChat: () -> Unit,
-    onConnectNearby: (String) -> Unit,
-    onOpenShare: (String) -> Unit,
-    onOpenGames: (String, String) -> Unit
+    onConnectNearby: (String) -> Unit
 ) {
     val context = LocalContext.current
     val savedPeople = remember { mutableStateListOf<NeaRerPerson>() }
@@ -265,24 +263,6 @@ internal fun PeopleScreen(
                                 colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight),
                                 contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 7.dp)
                             ) { Text(if (route != null) "Chat" else "Connect", fontSize = 10.sp, fontWeight = FontWeight.Bold) }
-                            if (route != null && endpointId in connectedEndpointIds) {
-                                Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                                    Text(
-                                        "Share",
-                                        color = NeaRerPalette.Mint,
-                                        fontSize = 9.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        modifier = Modifier.clickable { onOpenShare(endpointId) }.padding(3.dp)
-                                    )
-                                    Text(
-                                        "Play",
-                                        color = NeaRerPalette.Gold,
-                                        fontSize = 9.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        modifier = Modifier.clickable { onOpenGames(route.peerId, peerName) }.padding(3.dp)
-                                    )
-                                }
-                            }
                         }
                     }
                 }
@@ -319,14 +299,6 @@ internal fun PeopleScreen(
                                     colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight),
                                     contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 6.dp)
                                 ) { Text("Chat", fontSize = 10.sp, fontWeight = FontWeight.Bold) }
-                                Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                                    Text("Share", color = if (endpoint != null) NeaRerPalette.Mint else NeaRerPalette.TextMuted,
-                                        fontSize = 10.sp, fontWeight = FontWeight.Bold,
-                                        modifier = Modifier.clickable(enabled = endpoint != null) { endpoint?.let(onOpenShare) }.padding(4.dp))
-                                    Text("Play", color = if (endpoint != null) NeaRerPalette.Gold else NeaRerPalette.TextMuted,
-                                        fontSize = 10.sp, fontWeight = FontWeight.Bold,
-                                        modifier = Modifier.clickable(enabled = endpoint != null) { onOpenGames(person.peerId, person.displayName) }.padding(4.dp))
-                                }
                             }
                         }
                     }
