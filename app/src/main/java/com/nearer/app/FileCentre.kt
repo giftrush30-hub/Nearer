@@ -1,6 +1,7 @@
 package com.nearer.app
 
 import android.content.ContentUris
+import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -827,6 +828,7 @@ internal fun FileCentreScreen(
         }
     }
     var loading by remember { mutableStateOf(false) }
+    var isPreparingShare by remember { mutableStateOf(false) }
     // The initial catalogue load already indexes all permitted media. Track it
     // so the category effect does not launch a second overlapping MediaStore scan.
     var initialCatalogReady by remember { mutableStateOf(false) }
@@ -1814,57 +1816,167 @@ internal fun FileCentreScreen(
                 }
                 Button(
                     onClick = {
+                        if (isPreparingShare) return@Button
                         if (!connected) {
-                            notice = "Connect to a nearby NeaRer phone to continue."
+                            notice = "Connect to a nearby NeaRer phone to send directly."
                             onFindNearby()
                         } else {
-                            notice = "Preparing your selection…"
+                            isPreparingShare = true
+                            notice = "Preparing and checking every selected file…"
+                            val selectionSnapshot = selectedItems.toList()
                             scope.launch {
-                                runCatching {
-                                    withContext(Dispatchers.IO) {
-                                        val contactItems = selectedItems.filter { it.contactId != null }
-                                        val fileItems = selectedItems.filter { it.contactId == null }
-                                        val preparedFiles = fileItems.mapNotNull { item ->
-                                            runCatching {
-                                                if (item.packageName != null && item.uri == null) {
-                                                    AndroidFileCatalog.exportAppBundle(context, item)
-                                                } else {
-                                                    val uri = requireNotNull(item.uri)
-                                                    context.contentResolver.openFileDescriptor(uri, "r")?.use { }
-                                                        ?: error("File is no longer accessible")
-                                                    item
+                                try {
+                                    val outcome = withContext(Dispatchers.IO) {
+                                        val ready = mutableListOf<FileCentreItem>()
+                                        val failures = mutableListOf<String>()
+                                        selectionSnapshot.forEach { item ->
+                                            try {
+                                                val prepared = when {
+                                                    item.contactId != null -> null
+                                                    item.packageName != null && item.uri == null ->
+                                                        AndroidFileCatalog.exportAppBundle(context, item)
+                                                    else -> {
+                                                        val uri = requireNotNull(item.uri) { "No file reference" }
+                                                        context.contentResolver.openFileDescriptor(uri, "r")?.use { }
+                                                            ?: error("File is no longer accessible")
+                                                        item
+                                                    }
                                                 }
-                                            }.getOrNull()
+                                                if (prepared != null) ready.add(prepared)
+                                            } catch (failure: Exception) {
+                                                failures.add("${item.name}: ${failure.localizedMessage ?: "unavailable"}")
+                                            }
                                         }
-                                        val contactBundle = if (contactItems.isNotEmpty()) {
-                                            runCatching { AndroidFileCatalog.exportContactsBundle(context, contactItems) }.getOrNull()
-                                        } else null
-                                        preparedFiles + listOfNotNull(contactBundle)
+                                        val contacts = selectionSnapshot.filter { it.contactId != null }
+                                        if (contacts.isNotEmpty()) {
+                                            try {
+                                                ready.add(AndroidFileCatalog.exportContactsBundle(context, contacts))
+                                            } catch (failure: Exception) {
+                                                failures.add("Contacts: ${failure.localizedMessage ?: "could not export"}")
+                                            }
+                                        }
+                                        Triple(ready, failures, selectionSnapshot.size)
                                     }
-                                }.onSuccess { prepared ->
-                                    val uris = prepared.mapNotNull { it.uri }.distinct()
+                                    val uris = outcome.first.mapNotNull { it.uri }.distinct()
                                     if (uris.isEmpty()) {
-                                        notice = "No selected files could be opened. Please select them again."
+                                        notice = "Nothing could be sent. " + outcome.second.take(2).joinToString("; ")
                                     } else {
-                                        val first = prepared.firstOrNull { it.uri != null }
+                                        val first = outcome.first.firstOrNull { it.uri != null }
                                         val preview = first?.takeIf {
                                             it.category == FileCentreCategory.PICTURES || it.category == FileCentreCategory.VIDEOS
                                         }?.uri
                                         onSendFilesWithPreview(uris, preview)
-                                        notice = "Sending ${uris.size} file(s) to nearby NeaRer."
+                                        notice = buildString {
+                                            append("Transfer started for ${uris.size} file(s). Awaiting transfer result.")
+                                            if (outcome.second.isNotEmpty()) append(" ${outcome.second.size} item(s) skipped: ${outcome.second.take(3).joinToString("; ")}")
+                                        }
                                     }
-                                }.onFailure { error ->
-                                    notice = "Could not prepare files: ${error.localizedMessage ?: "please try again"}"
+                                } catch (failure: Exception) {
+                                    notice = "Could not prepare selection: ${failure.localizedMessage ?: "please try again"}"
+                                } finally {
+                                    isPreparingShare = false
                                 }
                             }
                         }
                     },
+                    enabled = selectedItems.isNotEmpty() && !isPreparingShare,
                     modifier = Modifier.size(54.dp),
                     shape = RoundedCornerShape(18.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Midnight),
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)
                 ) {
-                    Text("➤", color = Midnight, fontSize = 25.sp, fontWeight = FontWeight.Black)
+                    if (isPreparingShare) {
+                        androidx.compose.material3.CircularProgressIndicator(
+                            modifier = Modifier.size(22.dp),
+                            color = Midnight,
+                            strokeWidth = 2.dp
+                        )
+                    } else {
+                        Text("➤", color = Midnight, fontSize = 25.sp, fontWeight = FontWeight.Black)
+                    }
+                }
+                Button(
+                    onClick = {
+                        if (isPreparingShare) return@Button
+                        isPreparingShare = true
+                        notice = "Preparing files for other apps…"
+                        val selectionSnapshot = selectedItems.toList()
+                        scope.launch {
+                            try {
+                                val outcome = withContext(Dispatchers.IO) {
+                                    val ready = mutableListOf<FileCentreItem>()
+                                    val failures = mutableListOf<String>()
+                                    selectionSnapshot.forEach { item ->
+                                        try {
+                                            val prepared = when {
+                                                item.contactId != null -> null
+                                                item.packageName != null && item.uri == null ->
+                                                    AndroidFileCatalog.exportAppBundle(context, item)
+                                                else -> {
+                                                    val uri = requireNotNull(item.uri) { "No file reference" }
+                                                    context.contentResolver.openFileDescriptor(uri, "r")?.use { }
+                                                        ?: error("File is no longer accessible")
+                                                    item
+                                                }
+                                            }
+                                            if (prepared != null) ready.add(prepared)
+                                        } catch (failure: Exception) {
+                                            failures.add("${item.name}: ${failure.localizedMessage ?: "unavailable"}")
+                                        }
+                                    }
+                                    val contacts = selectionSnapshot.filter { it.contactId != null }
+                                    if (contacts.isNotEmpty()) {
+                                        try {
+                                            ready.add(AndroidFileCatalog.exportContactsBundle(context, contacts))
+                                        } catch (failure: Exception) {
+                                            failures.add("Contacts: ${failure.localizedMessage ?: "could not export"}")
+                                        }
+                                    }
+                                    Triple(ready.mapNotNull { it.uri }.distinct(), failures, selectionSnapshot.size)
+                                }
+                                if (outcome.first.isEmpty()) {
+                                    notice = "No files are available to share. " + outcome.second.take(3).joinToString("; ")
+                                } else {
+                                    val mimeTypes = outcome.first.mapNotNull { context.contentResolver.getType(it) }.distinct()
+                                    val mime = when {
+                                        mimeTypes.isEmpty() -> "*/*"
+                                        mimeTypes.size == 1 -> mimeTypes.first()
+                                        else -> "*/*"
+                                    }
+                                    val intent = Intent(Intent.ACTION_SEND_MULTIPLE).apply {
+                                        type = mime
+                                        putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(outcome.first))
+                                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                        clipData = ClipData.newUri(context.contentResolver, "NeaRer shared files", outcome.first.first()).also { clip ->
+                                            outcome.first.drop(1).forEach { clip.addItem(ClipData.Item(it)) }
+                                        }
+                                    }
+                                    context.startActivity(Intent.createChooser(intent, "Share with"))
+                                    notice = "Opened Android sharing for ${outcome.first.size} file(s)." +
+                                        if (outcome.second.isNotEmpty()) " ${outcome.second.size} item(s) could not be prepared." else ""
+                                }
+                            } catch (failure: Exception) {
+                                notice = "Could not open sharing: ${failure.localizedMessage ?: "no compatible app found"}"
+                            } finally {
+                                isPreparingShare = false
+                            }
+                        }
+                    },
+                    enabled = selectedItems.isNotEmpty() && !isPreparingShare,
+                    modifier = Modifier.size(48.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF244B68), contentColor = White),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)
+                ) {
+                    if (isPreparingShare) {
+                        androidx.compose.material3.CircularProgressIndicator(
+                            modifier = Modifier.size(19.dp),
+                            color = White,
+                            strokeWidth = 2.dp
+                        )
+                    } else {
+                        Text("↗", color = White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+                    }
                 }
             }
         }
