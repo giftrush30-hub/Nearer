@@ -263,7 +263,7 @@ class MainActivity : ComponentActivity() {
     private val groupShareProgress = mutableStateMapOf<String, SharePeerProgress>()
     // Group sends are deliberately serialized. The transfer admission gate may
     // allow only one active file on low-RAM or thermally constrained phones.
-    private val pendingGroupBundleEndpoints = ArrayDeque<String>()
+    private val pendingGroupBundleEndpoints = java.util.ArrayDeque<String>()
     private var pendingGroupBundleSources: List<NearbyBundleSource> = emptyList()
     private var pendingGroupBundleName: String = "Shared files"
     private var groupBundleInFlightEndpoint: String? = null
