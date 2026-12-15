@@ -18,7 +18,7 @@ Every shortcut must preserve the selected person's stable ID. It must not merely
 - Show a green **Active now** dot only while a verified direct Nearby connection is established. A nearby advertisement alone is not proof that the person is connected or available.
 - When a previously connected endpoint disconnects, show a short in-screen notice naming the person and immediately reflect the saved person's state as **Disconnected**. The activity connection callback remains the source of truth and persists unavailable state in the local directory.
 - A discovered but not connected peer is labelled **Nearby · not connected**; never label it active.
-- Saved identities remain in the local directory after disconnect and are searchable without starting a global lookup. Saving requires a reachable/verified stable NeaRer identity; never persist temporary endpoint IDs.
+- Saved identities remain in the local directory after disconnect and are searchable without starting a global lookup. A discovery advertisement is not authenticated identity: a nearby card may be saved only after a direct authenticated connection, and the directory is always keyed by stable NeaRer ID, never a temporary endpoint ID.
 - Keep the visual indicator accessible: pair the green dot with the words **Active now**, and use text as well as colour for disconnected and nearby states.
 - Presence is a live local connection state, not a promise that the person is using the app generally. Do not imply global online presence or expose a last-seen timestamp that the app cannot verify.
 
@@ -31,6 +31,24 @@ Every shortcut must preserve the selected person's stable ID. It must not merely
 - Do not upload contact names or an address book as a side effect of nearby discovery.
 - Ask for Android Contacts permission only after an explicit user action. Keep contact rows in memory only and never transmit the address book.
 - Do not expose whether an arbitrary NeaRer ID or phone number belongs to an account to unauthenticated callers.
+
+## Multi-peer route ownership and recovery
+
+- The selected stable NeaRer ID owns the Chat direct route. The most recently connected endpoint must never silently replace the selected person.
+- When another person connects, keep the existing selection if that person is still directly connected. When the selected person connects, bind the route to that person's endpoint.
+- If the selected person is not directly connected, keep any other existing transport alive for its in-flight work, but do not let Chat files or voice notes borrow that other person's connection.
+- When one endpoint disconnects, preserve all other authenticated endpoints. Pause a Ludo match only if the lost stable ID is a participant/host in that match; clear an incoming invitation only if its sender disconnected; pause a queued transfer only when its exact recipient disconnected.
+- If the Nearby service dies or is rebound, clear all ephemeral endpoint/route state and mark affected saved people disconnected. Keep saved identities and local Chat history so the same people can reconnect.
+- A discovery-only loss must not clear an authenticated connection. A direct connection loss must clear that peer's connected state even when other peers remain connected.
+
+## Multi-phone acceptance checks
+
+1. Connect phones A and B to one host. Select A in People/Chats, then connect B. Confirm Chat file/voice actions still address A, not whichever phone connected last.
+2. Select B and confirm the direct route changes to B. Disconnect A; B must remain connected and usable.
+3. Start a Ludo match with A and receive an unrelated invite from B. Disconnect B; A's match must continue and B's invite must clear only if B was its sender.
+4. Queue a transfer to A, disconnect B, and confirm A's transfer is not paused or redirected. Disconnect A and confirm its own transfer is safely paused.
+5. Force the Nearby service to restart. Confirm all live presence disappears, saved people remain, and Chat history is preserved.
+6. Discover an unconnected advertisement. Confirm it cannot be saved as a trusted person until the direct identity handshake succeeds.
 
 ## Accessibility and small-screen usability
 
@@ -45,7 +63,7 @@ Every shortcut must preserve the selected person's stable ID. It must not merely
 - Saving a nearby person preserves their selected profile avatar in the local directory, including after rediscovery.
 - Android Back first clears People search, then returns from Saved to Nearby before leaving the department.
 - Removing a saved person works even while that person is disconnected and does not delete the Chats conversation history.
-- Nearby cards keep Save, Chat/Connect, Share and Play Ludo inside one grouped card; Share and Play Ludo appear only for a verified direct connection.
+- Nearby cards keep the relevant actions inside one grouped card. Save is available only after a verified direct connection; Chat may use the selected person's valid direct/mesh route; Share and Play Ludo appear only for a verified direct connection.
 
 1. Discover a nearby phone and authenticate its identity.
 2. Save the person and confirm the stable identity remains after disconnect.
