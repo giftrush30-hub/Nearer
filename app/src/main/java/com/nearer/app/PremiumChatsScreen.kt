@@ -985,6 +985,7 @@ private fun PremiumChatsInboxScreen(
             onValueChange = { searchQuery = it.take(80) },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
+            leadingIcon = { Text("⌕", color = NeaRerPalette.Gold, fontSize = 22.sp) },
             placeholder = { Text("Search names or messages", color = Color(0xFF9BA9BA), fontSize = 14.sp) },
             shape = RoundedCornerShape(18.dp),
             textStyle = androidx.compose.ui.text.TextStyle(color = White, fontSize = 14.sp, fontWeight = FontWeight.Medium),
@@ -1014,6 +1015,17 @@ private fun PremiumChatsInboxScreen(
                     )
                 }
             }
+        }
+
+        if (conversationIds.isNotEmpty() || visibleOnlineConversations.isNotEmpty()) {
+            Text(
+                "CONVERSATIONS",
+                color = NeaRerPalette.TextMuted,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 1.2.sp,
+                modifier = Modifier.padding(start = 3.dp, top = 2.dp)
+            )
         }
 
         if (conversationIds.isEmpty() && visibleOnlineConversations.isEmpty() && !onlineInboxLoading) {
