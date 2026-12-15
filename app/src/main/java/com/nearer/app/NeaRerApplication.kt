@@ -20,7 +20,6 @@ internal object NeaRerReleaseUpdates {
     private const val CHANNEL = "nearer_app_updates"
     private const val ID = 4105
     private const val INTERVAL = 4L * 60L * 60L * 1000L
-    private const val API = "https://api.github.com/repos/giftrush30-hub/Nearer/releases/latest"
 
     fun maybeCheck(context: Context) {
         val app = context.applicationContext
@@ -33,9 +32,16 @@ internal object NeaRerReleaseUpdates {
             !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)) return
         prefs.edit().putLong("checked_at", System.currentTimeMillis()).apply()
 
+        val releasesPage = BuildConfig.NEARER_RELEASES_URL.trimEnd('/')
+        val releasesUri = runCatching { Uri.parse(releasesPage) }.getOrNull() ?: return
+        if (releasesUri.scheme != "https" || releasesUri.host != "github.com" ||
+            !releasesUri.path.orEmpty().endsWith("/releases")) return
+        val apiUrl = "https://api.github.com/repos/" +
+            releasesUri.path.orEmpty().removePrefix("/").removeSuffix("/releases") + "/releases/latest"
+
         Thread({
             try {
-                val connection = URL(API).openConnection() as HttpURLConnection
+                val connection = URL(apiUrl).openConnection() as HttpURLConnection
                 val body = try {
                     connection.connectTimeout = 8000
                     connection.readTimeout = 10000
