@@ -58,6 +58,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.io.File
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.launch
 import org.json.JSONArray
@@ -108,6 +110,7 @@ internal fun OnlineChatsScreen(
     var profileLoading by remember { mutableStateOf(false) }
     var profileError by remember { mutableStateOf("") }
     var notice by remember { mutableStateOf("") }
+    var realtimeStatus by remember { mutableStateOf("Connecting") }
     var busy by remember { mutableStateOf(false) }
     val messageLoadMutex = remember { Mutex() }
     var pendingVoiceNotes by remember { mutableStateOf<List<PendingOnlineVoiceNote>>(emptyList()) }
@@ -243,6 +246,50 @@ internal fun OnlineChatsScreen(
         messages = emptyList()
         activeOnlinePeerId = ""
         activeOnlinePeerPhotoUrl = null
+    }
+
+    // Private Realtime events only wake the authenticated API loader; they are never rendered as messages.
+    LaunchedEffect(selectedConversationId, myUserId, token, newChatOnly, lifecycleOwner) {
+        val conversationId = selectedConversationId
+        val expectedId = conversationId ?: myUserId
+        if (token.isNullOrBlank() || expectedId.isBlank() || (newChatOnly && conversationId == null)) {
+            realtimeStatus = "Connecting"
+            return@LaunchedEffect
+        }
+        val inboxTopic = conversationId == null
+        val topic = if (inboxTopic) "nearer-chat-inbox:$myUserId" else "nearer-chat:$conversationId"
+        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            coroutineScope {
+                val liveScope = this
+                val realtime = NeaRerChatRealtimeClient(
+                    scope = liveScope,
+                    topic = topic,
+                    credentialsProvider = { NeaRerOnlineApi.chatRealtimeCredentials() },
+                    expectedId = expectedId,
+                    inboxTopic = inboxTopic,
+                    onMessage = {
+                        liveScope.launch {
+                            if (conversationId == null) loadConversations()
+                            else loadMessages(conversationId)
+                        }
+                    },
+                    onConnected = {
+                        liveScope.launch {
+                            if (conversationId == null) loadConversations()
+                            else loadMessages(conversationId)
+                        }
+                    },
+                    onStatus = { status -> realtimeStatus = status }
+                )
+                realtime.connect()
+                try {
+                    awaitCancellation()
+                } finally {
+                    realtime.close()
+                    realtimeStatus = "Connecting"
+                }
+            }
+        }
     }
 
     // The existing online API is request-based rather than a realtime socket.
