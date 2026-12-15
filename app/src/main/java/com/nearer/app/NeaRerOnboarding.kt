@@ -367,10 +367,10 @@ internal fun NeaRerAvatarBadge(
                         val w = size.width
                         val h = size.height
                         val lidLine = Path().apply {
-                            moveTo(w * 0.292f, h * 0.438f)
-                            quadraticTo(w * 0.365f, h * 0.452f, w * 0.438f, h * 0.438f)
-                            moveTo(w * 0.562f, h * 0.438f)
-                            quadraticTo(w * 0.635f, h * 0.452f, w * 0.708f, h * 0.438f)
+                            moveTo(w * 0.315f, h * 0.462f)
+                            quadraticTo(w * 0.365f, h * 0.480f, w * 0.415f, h * 0.462f)
+                            moveTo(w * 0.585f, h * 0.462f)
+                            quadraticTo(w * 0.635f, h * 0.480f, w * 0.685f, h * 0.462f)
                         }
                         onDrawBehind {
                             val amount = blink.value.coerceIn(0f, 1f)
@@ -399,9 +399,11 @@ internal fun NeaRerAvatarBadge(
                                 center = Offset(w * (0.635f + glint), h * 0.444f)
                             )
                             if (amount > 0.02f) {
-                                val lidPaint = avatar.skin.copy(alpha = amount * 0.96f)
-                                drawOval(lidPaint, Offset(w * 0.285f, h * 0.405f), Size(w * 0.16f, h * 0.067f * amount))
-                                drawOval(lidPaint, Offset(w * 0.555f, h * 0.405f), Size(w * 0.16f, h * 0.067f * amount))
+                                val lidPaint = avatar.skin.copy(alpha = amount)
+                                // Match the eye area exactly: the lids close fully, then reopen
+                                // without leaving dark bars or covering the cheeks.
+                                drawOval(lidPaint, Offset(w * 0.319f, h * 0.432f), Size(w * 0.092f, h * 0.058f * amount))
+                                drawOval(lidPaint, Offset(w * 0.589f, h * 0.432f), Size(w * 0.092f, h * 0.058f * amount))
                                 drawPath(
                                     lidLine,
                                     color = Color(0xFF49352F).copy(alpha = amount * 0.82f),
@@ -597,20 +599,34 @@ private fun NeaRerVectorAvatarPortrait(
                 }
             }
         }
-        // Soft, open eyes and gently lifted brows give every portrait a welcoming expression.
+        // Three gentle eye shapes give the eight portraits more individual character.
+        // Every option stays soft and open so no face reads as stern or frightening.
         for (x in listOf(0.365f, 0.635f)) {
             val brow = Path().apply {
                 moveTo(w * (x - 0.052f), h * 0.405f)
-                quadraticTo(w * x, h * 0.382f, w * (x + 0.052f), h * 0.405f)
+                quadraticTo(w * x, h * (if (avatar.eyeShape % 3 == 2) 0.378f else 0.384f), w * (x + 0.052f), h * 0.405f)
             }
-            drawPath(brow, avatar.hair.copy(alpha = 0.82f), style = Stroke(width = w * 0.012f))
-            drawOval(Color(0xFFFFF8F0), p(x - 0.046f, 0.432f), Size(w * 0.092f, h * 0.058f))
-            drawOval(Color(0xFF8A5A43), p(x - 0.021f + gazeOffsetX, 0.438f + gazeOffsetY), Size(w * 0.042f, h * 0.047f))
+            drawPath(brow, avatar.hair.copy(alpha = 0.76f), style = Stroke(width = w * 0.010f))
+            val eyeWhite = Path().apply {
+                when (avatar.eyeShape % 3) {
+                    0 -> addOval(androidx.compose.ui.geometry.Rect(w * (x - 0.046f), h * 0.432f, w * (x + 0.046f), h * 0.490f))
+                    1 -> {
+                        moveTo(w * (x - 0.049f), h * 0.458f)
+                        quadraticTo(w * x, h * 0.418f, w * (x + 0.049f), h * 0.458f)
+                        quadraticTo(w * x, h * 0.500f, w * (x - 0.049f), h * 0.458f)
+                        close()
+                    }
+                    else -> addOval(androidx.compose.ui.geometry.Rect(w * (x - 0.041f), h * 0.428f, w * (x + 0.041f), h * 0.494f))
+                }
+            }
+            drawPath(eyeWhite, Color(0xFFFFF8F0))
+            val irisWidth = if (avatar.eyeShape % 3 == 2) 0.039f else 0.042f
+            drawOval(Color(0xFF8A5A43), p(x - irisWidth / 2f + gazeOffsetX, 0.438f + gazeOffsetY), Size(w * irisWidth, h * 0.047f))
             drawOval(Color(0xFF30252A), p(x - 0.012f + gazeOffsetX, 0.441f + gazeOffsetY), Size(w * 0.024f, h * 0.039f))
             drawCircle(Color.White.copy(alpha = 0.98f), w * 0.011f, p(x - 0.010f + gazeOffsetX, 0.447f + gazeOffsetY))
             drawCircle(Color.White.copy(alpha = 0.62f), w * 0.0045f, p(x + 0.014f + gazeOffsetX, 0.463f + gazeOffsetY))
-            drawArc(avatar.hair.copy(alpha = 0.30f), 190f, 160f, false,
-                p(x - 0.048f, 0.427f), Size(w * 0.096f, h * 0.064f), style = Stroke(width = w * 0.006f))
+            drawArc(avatar.hair.copy(alpha = 0.24f), 190f, 160f, false,
+                p(x - 0.048f, 0.427f), Size(w * 0.096f, h * 0.064f), style = Stroke(width = w * 0.005f))
         }
         // Nose, warm cheeks and a clear friendly smile.
         drawLine(Color(0xFF805A4B).copy(alpha = 0.25f), p(0.505f, 0.475f), p(0.49f, 0.545f), w * 0.010f)
