@@ -63,6 +63,18 @@ class LudoNetworkStatePolicyTest {
         )))
     }
 
+    @Test fun snapshotCannotReassignAnExistingPlayersSeat() {
+        val valid = validState()
+        assertTrue(LudoNetworkStatePolicy.canApplySnapshot(valid, LudoColor.GREEN, LudoColor.GREEN))
+        assertFalse(LudoNetworkStatePolicy.canApplySnapshot(valid, LudoColor.GREEN, LudoColor.RED))
+        assertFalse(LudoNetworkStatePolicy.canApplySnapshot(valid, LudoColor.GREEN, LudoColor.BLUE))
+    }
+
+    @Test fun snapshotCannotRestoreASeatThatIsNotInTheRoster() {
+        val valid = validState()
+        assertFalse(LudoNetworkStatePolicy.canApplySnapshot(valid, LudoColor.BLUE, LudoColor.BLUE))
+    }
+
     @Test fun rejectsBlankPlayerNames() {
         val valid = validState()
         val players = valid.players.toMutableList()
