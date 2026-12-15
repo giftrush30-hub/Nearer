@@ -56,6 +56,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.io.File
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
@@ -104,6 +107,7 @@ internal fun OnlineChatsScreen(
     var profileLoading by remember { mutableStateOf(false) }
     var profileError by remember { mutableStateOf("") }
     var notice by remember { mutableStateOf("") }
+    var realtimeStatus by remember { mutableStateOf("Connecting") }
     var busy by remember { mutableStateOf(false) }
     var pendingVoiceNotes by remember { mutableStateOf<List<PendingOnlineVoiceNote>>(emptyList()) }
     var showCreateGroup by remember { mutableStateOf(false) }
@@ -135,6 +139,16 @@ internal fun OnlineChatsScreen(
         } catch (error: Exception) {
             notice = error.message ?: "Could not search online members."
         }
+    }
+
+    LaunchedEffect(searchText, selectedConversationId, token) {
+        val query = searchText.trim()
+        if (query.isBlank() || selectedConversationId != null || token.isNullOrBlank()) {
+            contacts = emptyList()
+            return@LaunchedEffect
+        }
+        delay(350L)
+        loadContacts(query)
     }
 
     fun openOnlineProfile(userId: String) {
@@ -214,6 +228,51 @@ internal fun OnlineChatsScreen(
                 if (myUserId.isNotBlank()) pendingVoiceNotes = OnlineVoiceNoteQueue(context).listForAccount(myUserId)
             } catch (error: Exception) {
                 notice = error.message ?: "Could not verify your online account."
+            }
+        }
+    }
+
+    // A private channel wakes the open conversation immediately. The payload
+    // is not rendered as a message; the authenticated API remains authoritative.
+    LaunchedEffect(selectedConversationId, myUserId, token, newChatOnly, lifecycleOwner) {
+        val conversationId = selectedConversationId
+        val expectedId = conversationId ?: myUserId
+        if (token.isNullOrBlank() || expectedId.isBlank() || (newChatOnly && conversationId == null)) {
+            realtimeStatus = "Connecting"
+            return@LaunchedEffect
+        }
+        val inboxTopic = conversationId == null
+        val topic = if (inboxTopic) "nearer-chat-inbox:$myUserId" else "nearer-chat:$conversationId"
+        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            coroutineScope {
+                val liveScope = this
+                val realtime = NeaRerChatRealtimeClient(
+                    scope = liveScope,
+                    topic = topic,
+                    credentialsProvider = { NeaRerOnlineApi.chatRealtimeCredentials() },
+                    expectedId = expectedId,
+                    inboxTopic = inboxTopic,
+                    onMessage = {
+                        liveScope.launch {
+                            if (conversationId == null) loadConversations()
+                            else loadMessages(conversationId)
+                        }
+                    },
+                    onConnected = {
+                        liveScope.launch {
+                            if (conversationId == null) loadConversations()
+                            else loadMessages(conversationId)
+                        }
+                    },
+                    onStatus = { status -> realtimeStatus = status }
+                )
+                realtime.connect()
+                try {
+                    awaitCancellation()
+                } finally {
+                    realtime.close()
+                    realtimeStatus = "Connecting"
+                }
             }
         }
     }
@@ -348,9 +407,11 @@ internal fun OnlineChatsScreen(
         if (selectedConversationId == null) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                 Text("Online", color = NeaRerPalette.TextMuted, fontSize = 12.sp, modifier = Modifier.weight(1f))
-                TextButton(onClick = { scope.launch { loadConversations() } }, enabled = !busy) {
-                    Text("Reload", color = NeaRerPalette.TextMuted, fontSize = 11.sp)
-                }
+                Text(
+                    if (realtimeStatus == "Connected") "Live updates" else "Updating automatically",
+                    color = NeaRerPalette.TextMuted,
+                    fontSize = 11.sp
+                )
                 Button(
                     onClick = {
                         scope.launch {
@@ -367,7 +428,7 @@ internal fun OnlineChatsScreen(
                     colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight)
                 ) { Text("Create group") }
             }
-            if (!newChatOnly && conversations.isNotEmpty()) {
+            if (!newChatOnly && searchText.isBlank() && conversations.isNotEmpty()) {
                 Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     conversations.take(30).forEach { conversation ->
                         val id = conversation.optString("id")
@@ -386,21 +447,14 @@ internal fun OnlineChatsScreen(
                     }
                 }
             }
-            Text("Start a chat", color = NeaRerPalette.TextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
-                    value = searchText,
-                    onValueChange = { searchText = it.take(80) },
-                    modifier = Modifier.weight(1f),
-                    singleLine = true,
-                    placeholder = { Text("Search by name") }
-                )
-                Button(
-                    onClick = { scope.launch { busy = true; loadContacts(searchText); busy = false } },
-                    enabled = !busy,
-                    colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight)
-                ) { Text("Search") }
-            }
+            Text(if (searchText.isBlank()) "Find someone" else "People", color = NeaRerPalette.TextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+            OutlinedTextField(
+                value = searchText,
+                onValueChange = { searchText = it.take(80) },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                placeholder = { Text("Search people by name") }
+            )
             contacts.take(20).forEach { person ->
                 val userId = person.optString("id")
                 val name = person.optString("fullName").ifBlank { person.optString("username", "NeaRer member") }
@@ -448,7 +502,7 @@ internal fun OnlineChatsScreen(
         } else {
             NeaRerChatConversationHeader(
                 title = selectedConversationTitle,
-                subtitle = "Online",
+                subtitle = if (realtimeStatus == "Connected") "Online · Live" else "Online",
                 avatarLabel = selectedConversationTitle,
                 onBack = { selectedConversationId = null; activeOnlinePeerId = ""; activeOnlinePeerPhotoUrl = null; messages = emptyList(); scope.launch { loadConversations() }; onBackToInbox() },
                 avatarPhotoUrl = activeOnlinePeerPhotoUrl,
@@ -459,9 +513,7 @@ internal fun OnlineChatsScreen(
                     TextButton(onClick = { showMessageSearch = !showMessageSearch; if (!showMessageSearch) messageSearchQuery = "" }) {
                         Text("⌕", color = NeaRerPalette.Gold, fontSize = 21.sp)
                     }
-                    TextButton(onClick = { scope.launch { selectedConversationId?.let { loadMessages(it) } } }, enabled = !busy) {
-                        Text("↻", color = NeaRerPalette.Gold, fontSize = 18.sp)
-                    }
+
                 }
             )
             val conversationOutbox = pendingVoiceNotes.filter { it.conversationId == selectedConversationId }
