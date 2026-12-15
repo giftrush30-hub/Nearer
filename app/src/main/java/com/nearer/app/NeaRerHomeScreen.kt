@@ -102,8 +102,9 @@ internal fun NeaRerHomeScreen(
                     )
                     Text(
                         "Your world, closer.",
-                        color = NeaRerPalette.TextMuted,
-                        style = NeaRerTypography.Supporting
+                        color = Color(0xFFD4DCE8),
+                        fontSize = 13.sp,
+                        lineHeight = 19.sp
                     )
                 }
                 Box(
@@ -183,9 +184,9 @@ internal fun NeaRerHomeScreen(
                 }
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text("More departments", color = NeaRerPalette.TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                    Text("Explore everything coming to NeaRer", color = NeaRerPalette.TextMuted, fontSize = 11.sp)
+                    Text("Explore everything coming to NeaRer", color = Color(0xFFD4DCE8), fontSize = 13.sp, lineHeight = 18.sp)
                 }
-                Text("VIEW ALL  ›", color = NeaRerPalette.Gold, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.5.sp)
+                Text("VIEW ALL  ›", color = NeaRerPalette.Gold, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.5.sp)
             }
         }
 
@@ -227,8 +228,9 @@ internal fun NeaRerHomeScreen(
                     )
                     Text(
                         nearbyStatus,
-                        color = NeaRerPalette.TextMuted,
-                        style = NeaRerTypography.Supporting,
+                        color = Color(0xFFD4DCE8),
+                        fontSize = 13.sp,
+                        lineHeight = 18.sp,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -282,13 +284,15 @@ private fun HomeActionTile(
                 Text(
                     title,
                     color = NeaRerPalette.TextPrimary,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Bold
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.Bold,
+                    lineHeight = 22.sp
                 )
                 Text(
                     subtitle,
-                    color = NeaRerPalette.TextMuted,
-                    fontSize = 11.sp,
+                    color = Color(0xFFD4DCE8),
+                    fontSize = 13.sp,
+                    lineHeight = 18.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -343,13 +347,15 @@ private fun HomeWideActionTile(
                 Text(
                     title,
                     color = NeaRerPalette.TextPrimary,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Bold
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
+                    lineHeight = 21.sp
                 )
                 Text(
                     subtitle,
-                    color = NeaRerPalette.TextMuted,
-                    fontSize = 11.sp
+                    color = Color(0xFFD4DCE8),
+                    fontSize = 13.sp,
+                    lineHeight = 18.sp
                 )
             }
             Text("›", color = NeaRerPalette.Gold, fontSize = 24.sp)
@@ -392,8 +398,9 @@ private fun ConnectionModeCard(
                 )
                 Text(
                     if (onlineMode) "Use online features" else "Use NeaRer without data",
-                    color = NeaRerPalette.TextMuted,
-                    fontSize = 10.sp
+                    color = Color(0xFFD4DCE8),
+                    fontSize = 12.sp,
+                    lineHeight = 17.sp
                 )
             }
             Switch(
