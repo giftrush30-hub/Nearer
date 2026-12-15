@@ -43,8 +43,19 @@ android {
     }
 
 
+    signingConfigs {
+        create("release") {
+            // Values are supplied only by GitHub Actions secrets at release-build time.
+            storeFile = file(System.getenv("ANDROID_KEYSTORE_PATH") ?: "nearer-release.jks")
+            storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD") ?: ""
+            keyAlias = System.getenv("ANDROID_KEY_ALIAS") ?: ""
+            keyPassword = System.getenv("ANDROID_KEY_PASSWORD") ?: ""
+        }
+    }
+
     buildTypes {
         getByName("release") {
+            signingConfig = signingConfigs.getByName("release")
             // Let R8 remove unreachable code and optimize bytecode for release APKs.
             // Resource shrinking is enabled only together with code shrinking.
             isMinifyEnabled = true
