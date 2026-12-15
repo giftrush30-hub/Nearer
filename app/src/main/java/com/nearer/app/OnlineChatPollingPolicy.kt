@@ -1,7 +1,7 @@
 package com.nearer.app
 
 /**
- * Keeps request-based online chat refreshes predictable and inexpensive.
+ * Keeps online chat refreshes responsive while bounding background and failure traffic.
  *
  * Polling is only scheduled for a signed-in inbox or an open conversation.
  * The UI additionally gates the loop on the Activity being RESUMED.
