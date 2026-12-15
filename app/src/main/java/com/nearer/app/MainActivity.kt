@@ -4993,16 +4993,18 @@ class MainActivity : ComponentActivity() {
                 fileSelectionCheckPending = false
                 if (isFinishing || isDestroyed) return@runOnUiThread
                 val groupSelectionUnchanged = pendingGroupShareEndpoints.distinct() == expectedGroupEndpoints
-                val connectionStillValid = groupSelectionUnchanged && if (groupShareRequested) {
-                    expectedGroupEndpoints.any { it in connectedNearbyPeers }
-                } else {
-                    val stillSelectedNearbyDirect = NearbyPeerDisconnectPolicy.isSelectedPeerDirectlyConnected(
-                        selectedMeshRecipientId, hybridConnectedStableId, hybridConnectedEndpoint, connectedNearbyPeers.keys
-                    )
-                    FilePreparationPolicy.sameConnection(
-                        selectedForNearby, expectedPeerId, stillSelectedNearbyDirect, hybridConnectedStableId
-                    )
-                }
+                val connectionStillValid = groupSelectionUnchanged && (
+                    if (groupShareRequested) {
+                        expectedGroupEndpoints.any { it in connectedNearbyPeers }
+                    } else {
+                        val stillSelectedNearbyDirect = NearbyPeerDisconnectPolicy.isSelectedPeerDirectlyConnected(
+                            selectedMeshRecipientId, hybridConnectedStableId, hybridConnectedEndpoint, connectedNearbyPeers.keys
+                        )
+                        FilePreparationPolicy.sameConnection(
+                            selectedForNearby, expectedPeerId, stillSelectedNearbyDirect, hybridConnectedStableId
+                        )
+                    }
+                )
                 if (!connectionStillValid) {
                     chatNotice = if (groupShareRequested && !groupSelectionUnchanged) {
                         "Your selected recipients changed while checking the files. Please choose the files again."
