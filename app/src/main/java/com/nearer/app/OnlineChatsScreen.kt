@@ -522,8 +522,8 @@ internal fun OnlineChatsScreen(
             }
             LazyColumn(
                 state = messageListState,
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(7.dp)
+                modifier = Modifier.weight(1f).padding(horizontal = 2.dp),
+                verticalArrangement = Arrangement.spacedBy(9.dp)
             ) {
                 items(visibleMessages, key = { it.id }) { message ->
                     Row(
@@ -531,11 +531,16 @@ internal fun OnlineChatsScreen(
                         horizontalArrangement = if (message.mine) Arrangement.End else Arrangement.Start
                     ) {
                         Surface(
-                            modifier = Modifier.fillMaxWidth(0.88f),
+                            modifier = Modifier.fillMaxWidth(0.86f),
                             color = NeaRerChatBubbleColor(message.mine),
-                            shape = NeaRerChatBubbleShape(message.mine)
+                            shape = NeaRerChatBubbleShape(message.mine),
+                            border = BorderStroke(
+                                1.dp,
+                                if (message.mine) NeaRerPalette.Gold.copy(alpha = 0.20f)
+                                else NeaRerPalette.Border.copy(alpha = 0.72f)
+                            )
                         ) {
-                            Column(modifier = Modifier.padding(horizontal = 13.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 11.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 if (!message.mine) Text(message.sender, color = NeaRerPalette.Gold, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
                                 if (message.text.isNotBlank()) Text(NeaRerFormattedMessage(message.text), color = NeaRerPalette.Midnight, fontSize = 14.sp, lineHeight = 19.sp)
                                 message.voiceUrl?.let { OnlineVoiceNotePlayer(it, message.durationSeconds) }
