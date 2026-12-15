@@ -6377,8 +6377,7 @@ private fun NeaRerHome(
                     connectedEndpointIds = connectedNearbyPeers.keys.toSet(),
                     nearbyDiscoverable = nearbyDiscoverable,
                     onNearbyDiscoverableChange = onNearbyDiscoverableChange,
-                    verifiedPeerPhoneNumbers = verifiedPeerPhoneNumbers.toMap(),
-                    scanning = scanning,
+                    scanning = nearbySearching,
                     onSelectMeshRecipient = onSelectMeshRecipient,
                     onOpenChat = { selectedTab = "Chats" },
                     onFindNearby = onFindNearby,
@@ -6387,10 +6386,6 @@ private fun NeaRerHome(
                         onSetGroupShareEndpoints(listOf(endpointId))
                         shareSection = "Files"
                         selectedTab = "Share"
-                    },
-                    onOpenGames = { peerId, peerName ->
-                        onOpenGameForPeer(peerId, peerName)
-                        selectedTab = "Games"
                     }
                 )
             }
