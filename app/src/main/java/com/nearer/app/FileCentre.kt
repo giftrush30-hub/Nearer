@@ -816,7 +816,10 @@ internal fun FileCentreScreen(
     }
     var search by remember { mutableStateOf("") }
     // Keep composition and thumbnail work bounded for very large phone libraries.
-    var displayLimit by remember { mutableStateOf(60) }
+    val lowRamDevice = remember(context) {
+        (context.getSystemService(Context.ACTIVITY_SERVICE) as? android.app.ActivityManager)?.isLowRamDevice == true
+    }
+    var displayLimit by remember(lowRamDevice) { mutableStateOf(if (lowRamDevice) 24 else 60) }
     var sortMode by remember { mutableStateOf("Recent") }
     var showSortOptions by remember { mutableStateOf(false) }
     var showBasketItems by remember { mutableStateOf(false) }
@@ -840,6 +843,17 @@ internal fun FileCentreScreen(
     // Keep recovery visible when only some Android media permissions were granted.
     val missingMediaCategories = AndroidFileCatalog.mediaCategoriesNeedingAccess(context)
     var notice by remember { mutableStateOf("Your phone's accessible media and apps will appear here.") }
+    LaunchedEffect(transferIdentity, transferStatus, transferCompleted, transferSentUnverified) {
+        if (transferIdentity != "idle" && transferStatus.isNotBlank()) {
+            notice = when {
+                transferCompleted -> "Transfer completed: receiver confirmation is available."
+                transferSentUnverified -> "Files were handed to the transport, but receiver delivery is not verified."
+                transferStatus.contains("fail", ignoreCase = true) || transferStatus.contains("error", ignoreCase = true) ->
+                    "Transfer problem: $transferStatus"
+                else -> transferStatus
+            }
+        }
+    }
     LaunchedEffect(Unit) {
         val saved = context.getSharedPreferences("nearer_file_centre", Context.MODE_PRIVATE)
             .getStringSet("favourites", emptySet()).orEmpty()
