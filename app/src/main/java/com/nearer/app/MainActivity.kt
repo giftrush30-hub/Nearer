@@ -1677,6 +1677,16 @@ class MainActivity : ComponentActivity() {
      */
     private fun startAlwaysReadyDiscovery() {
         if (!startupPreferencesLoaded) return
+        if (!onboardingComplete) return
+        if (!hasNearbyPermissions()) {
+            val permissions = nearbyPermissionList()
+            val preferences = getSharedPreferences("nearer_local", Context.MODE_PRIVATE)
+            val alreadyPrompted = preferences.getBoolean("nearby_permissions_requested", false)
+            if (!alreadyPrompted && permissions.isNotEmpty()) {
+                preferences.edit().putBoolean("nearby_permissions_requested", true).apply()
+                ActivityCompat.requestPermissions(this, permissions, REQUEST_DISCOVERY_PERMISSION)
+            }
+        }
         val bluetoothManager = getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager
         val bluetoothOn = try { bluetoothManager?.adapter?.isEnabled == true } catch (_: SecurityException) { false }
         val wifiOn = isWifiEnabled()
@@ -2008,7 +2018,11 @@ class MainActivity : ComponentActivity() {
             return
         }
         if (!hasNearbyPermissions()) {
-            ActivityCompat.requestPermissions(this, nearbyPermissionList(), REQUEST_DISCOVERY_PERMISSION)
+            val permissions = nearbyPermissionList()
+            getSharedPreferences("nearer_local", Context.MODE_PRIVATE).edit()
+                .putBoolean("nearby_permissions_requested", true)
+                .apply()
+            ActivityCompat.requestPermissions(this, permissions, REQUEST_DISCOVERY_PERMISSION)
             statusMessage = "Allow Nearby devices and Bluetooth permissions so NeaRer can find phones without internet."
             return
         }
