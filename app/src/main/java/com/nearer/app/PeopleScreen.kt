@@ -198,12 +198,12 @@ internal fun PeopleScreen(
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Surface(
-                    color = if (scanning) NeaRerPalette.Mint.copy(alpha = .15f) else NeaRerPalette.Gold.copy(alpha = .14f),
+                    color = if (discovering) NeaRerPalette.Mint.copy(alpha = .15f) else NeaRerPalette.Gold.copy(alpha = .14f),
                     shape = CircleShape,
                     modifier = Modifier.size(38.dp)
                 ) {
                     androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
-                        Text(if (scanning) "⌁" else "⌕", color = NeaRerPalette.Gold, fontSize = 21.sp)
+                        Text(if (discovering) "⌁" else "⌕", color = NeaRerPalette.Gold, fontSize = 21.sp)
                     }
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
