@@ -433,13 +433,24 @@ internal fun NeaRerAvatarBadge(
                             )
                             if (amount > 0.02f) {
                                 val lidPaint = avatar.skin.copy(alpha = amount)
-                                // Match the eye area exactly: the lids close fully, then reopen
-                                // without leaving dark bars or covering the cheeks.
-                                drawOval(lidPaint, Offset(w * 0.319f, h * 0.432f), Size(w * 0.092f, h * 0.058f * amount))
-                                drawOval(lidPaint, Offset(w * 0.589f, h * 0.432f), Size(w * 0.092f, h * 0.058f * amount))
+                                // Soft upper lids descend across the complete eye aperture.
+                                // Rounded rectangles cover the whites and pupils cleanly at full closure.
+                                val lidHeight = h * 0.058f * amount
+                                drawRoundRect(
+                                    color = lidPaint,
+                                    topLeft = Offset(w * 0.318f, h * 0.432f),
+                                    size = Size(w * 0.094f, lidHeight),
+                                    cornerRadius = CornerRadius(w * 0.026f, w * 0.026f)
+                                )
+                                drawRoundRect(
+                                    color = lidPaint,
+                                    topLeft = Offset(w * 0.588f, h * 0.432f),
+                                    size = Size(w * 0.094f, lidHeight),
+                                    cornerRadius = CornerRadius(w * 0.026f, w * 0.026f)
+                                )
                                 drawPath(
                                     lidLine,
-                                    color = Color(0xFF49352F).copy(alpha = amount * 0.82f),
+                                    color = Color(0xFF49352F).copy(alpha = amount * 0.88f),
                                     style = Stroke(width = w * 0.009f)
                                 )
                             }
@@ -655,16 +666,23 @@ private fun NeaRerVectorAvatarPortrait(
                 )
             }
             drawPath(brow, avatar.hair.copy(alpha = 0.70f), style = Stroke(width = w * 0.009f))
+            // A smile gently narrows the eyes, linking two facial features into one
+            // expression instead of animating the mouth in isolation.
+            val eyeRelaxation = (1f - smileAmount.coerceIn(0f, 1f) * 0.12f).coerceIn(0.88f, 1f)
+            val eyeCenterY = 0.461f
+            val eyeHalfHeight = 0.029f * eyeRelaxation
+            val eyeTop = eyeCenterY - eyeHalfHeight
+            val eyeBottom = eyeCenterY + eyeHalfHeight
             val eyeWhite = Path().apply {
                 when (avatar.eyeShape % 3) {
-                    0 -> addOval(androidx.compose.ui.geometry.Rect(w * (x - 0.046f), h * 0.432f, w * (x + 0.046f), h * 0.490f))
+                    0 -> addOval(androidx.compose.ui.geometry.Rect(w * (x - 0.046f), h * eyeTop, w * (x + 0.046f), h * eyeBottom))
                     1 -> {
-                        moveTo(w * (x - 0.049f), h * 0.458f)
-                        quadraticTo(w * x, h * 0.418f, w * (x + 0.049f), h * 0.458f)
-                        quadraticTo(w * x, h * 0.500f, w * (x - 0.049f), h * 0.458f)
+                        moveTo(w * (x - 0.049f), h * eyeCenterY)
+                        quadraticTo(w * x, h * (eyeTop - 0.014f), w * (x + 0.049f), h * eyeCenterY)
+                        quadraticTo(w * x, h * (eyeBottom + 0.010f), w * (x - 0.049f), h * eyeCenterY)
                         close()
                     }
-                    else -> addOval(androidx.compose.ui.geometry.Rect(w * (x - 0.041f), h * 0.428f, w * (x + 0.041f), h * 0.494f))
+                    else -> addOval(androidx.compose.ui.geometry.Rect(w * (x - 0.041f), h * (eyeTop - 0.004f), w * (x + 0.041f), h * (eyeBottom + 0.004f)))
                 }
             }
             drawPath(eyeWhite, Color(0xFFFFF8F0))
