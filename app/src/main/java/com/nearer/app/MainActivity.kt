@@ -261,6 +261,12 @@ class MainActivity : ComponentActivity() {
     private val hybridPeerStableIds = mutableStateMapOf<String, String>()
     private var pendingGroupShareEndpoints by mutableStateOf<List<String>>(emptyList())
     private val groupShareProgress = mutableStateMapOf<String, SharePeerProgress>()
+    // Group sends are deliberately serialized. The transfer admission gate may
+    // allow only one active file on low-RAM or thermally constrained phones.
+    private val pendingGroupBundleEndpoints = ArrayDeque<String>()
+    private var pendingGroupBundleSources: List<NearbyBundleSource> = emptyList()
+    private var pendingGroupBundleName: String = "Shared files"
+    private var groupBundleInFlightEndpoint: String? = null
     private val meshRecipients = mutableStateMapOf<String, MeshRecipient>()
     private var contactIdentitySharingEnabled by mutableStateOf(false)
     private var nearbyDiscoverable by mutableStateOf(false)
@@ -838,11 +844,9 @@ class MainActivity : ComponentActivity() {
                 runOnUiThread {
                     val previous = groupShareProgress[id] ?: return@runOnUiThread
                     groupShareProgress[id] = previous.copy(progress = 1f, status = "Saved")
-                    if (groupShareProgress.isNotEmpty() && groupShareProgress.values.all { it.status == "Saved" }) {
-                        outgoingTransferId = null
-                        outgoingProgress = 0f
-                        outgoingTransferPaused = false
-                        chatNotice = "Files sent and saved on all selected phones."
+                    if (groupBundleInFlightEndpoint == id) {
+                        groupBundleInFlightEndpoint = null
+                        startNextGroupBundleRecipient()
                     }
                 }
             }
@@ -851,11 +855,9 @@ class MainActivity : ComponentActivity() {
                     val previous = groupShareProgress[id]
                     if (previous != null) {
                         groupShareProgress[id] = previous.copy(status = "Not sent: " + reason.take(70))
-                        if (groupShareProgress.isNotEmpty() &&
-                            groupShareProgress.values.all { it.status == "Saved" || it.status.startsWith("Not sent:") }) {
-                            outgoingTransferId = null
-                            outgoingProgress = 0f
-                            chatNotice = "Group transfer finished. Check which phones saved the files."
+                        if (groupBundleInFlightEndpoint == id) {
+                            groupBundleInFlightEndpoint = null
+                            startNextGroupBundleRecipient()
                         }
                     } else if (outgoingTransferId == "bundle:preparing") {
                         outgoingTransferId = null
@@ -4726,6 +4728,62 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /**
+     * Drain a group share one recipient at a time. This avoids rejecting later
+     * recipients when the device's safe transfer-concurrency window is one.
+     * Each recipient still gets an independent transfer and saved/failed result.
+     */
+    private fun startNextGroupBundleRecipient() {
+        if (groupBundleInFlightEndpoint != null) return
+        while (pendingGroupBundleEndpoints.isNotEmpty()) {
+            val endpoint = pendingGroupBundleEndpoints.removeFirst()
+            val peerName = connectedNearbyPeers[endpoint]
+            if (peerName.isNullOrBlank()) {
+                groupShareProgress[endpoint]?.let {
+                    groupShareProgress[endpoint] = it.copy(status = "Not sent: phone disconnected")
+                }
+                continue
+            }
+            groupShareProgress[endpoint]?.let {
+                groupShareProgress[endpoint] = it.copy(
+                    progress = 0f,
+                    status = "Getting files ready",
+                    paused = false,
+                    canPause = false
+                )
+            }
+            groupBundleInFlightEndpoint = endpoint
+            val started = transferGateway?.sendBundle(
+                endpoint,
+                pendingGroupBundleName,
+                pendingGroupBundleSources
+            ) == true
+            if (started) {
+                outgoingTransferId = "group:preparing"
+                outgoingProgress = 0f
+                outgoingTransferPaused = false
+                chatNotice = "Sending to $peerName. NeaRer will continue with the next person when this phone is saved."
+                return
+            }
+            groupBundleInFlightEndpoint = null
+            groupShareProgress[endpoint]?.let {
+                groupShareProgress[endpoint] = it.copy(status = "Not sent: could not start")
+            }
+        }
+        pendingGroupBundleSources = emptyList()
+        groupBundleInFlightEndpoint = null
+        outgoingTransferId = null
+        outgoingProgress = 0f
+        outgoingTransferPaused = false
+        val saved = groupShareProgress.values.count { it.status == "Saved" }
+        val failed = groupShareProgress.values.count { it.status.startsWith("Not sent:") }
+        chatNotice = when {
+            failed == 0 -> "Files sent and saved on all selected phones."
+            saved == 0 -> "No files were saved. Check the phones marked Not sent and try again."
+            else -> "Group share finished: $saved saved, $failed not sent. Check each phone's result."
+        }
+    }
+
     private fun sendFiles(uris: List<Uri>) {
         val selected = uris.distinct()
         if (selected.isEmpty()) return
@@ -4825,27 +4883,23 @@ class MainActivity : ComponentActivity() {
                             val status = if (endpoint in activeEndpoints) "Getting files ready" else "Not sent: phone disconnected"
                             groupShareProgress[endpoint] = SharePeerProgress(peerName, "Shared files", 0f, status, endpointId = endpoint)
                         }
-                        val results = transferGateway?.sendBundleToPeers(activeEndpoints, "Shared files", bundleSources).orEmpty()
-                        val accepted = results.filterValues { it }.keys
-                        endpoints.filter { it !in accepted }.forEach { endpoint ->
-                            val previous = groupShareProgress[endpoint] ?: SharePeerProgress(
-                                connectedNearbyPeers[endpoint] ?: "Nearby phone", "Shared files", 0f, "Not sent", endpointId = endpoint
-                            )
-                            if (endpoint !in activeEndpoints) {
-                                groupShareProgress[endpoint] = previous.copy(status = "Not sent: phone disconnected")
-                            } else {
-                                groupShareProgress[endpoint] = previous.copy(status = "Not sent: could not start")
+                        endpoints.filter { it !in activeEndpoints }.forEach { endpoint ->
+                            groupShareProgress[endpoint]?.let {
+                                groupShareProgress[endpoint] = it.copy(status = "Not sent: phone disconnected")
                             }
                         }
+                        pendingGroupBundleEndpoints.clear()
+                        activeEndpoints.forEach(pendingGroupBundleEndpoints::addLast)
+                        pendingGroupBundleSources = bundleSources.toList()
+                        pendingGroupBundleName = "Shared files"
                         pendingGroupShareEndpoints = emptyList()
-                        if (accepted.isNotEmpty()) {
-                            outgoingTransferId = "group:preparing"
-                            outgoingProgress = 0f
-                            outgoingTransferPaused = false
-                            chatNotice = "Preparing to share with ${accepted.size} phones. Each phone has its own progress."
+                        if (pendingGroupBundleEndpoints.isNotEmpty()) {
+                            chatNotice = "Group share ready. Sending to each selected phone in turn."
+                            startNextGroupBundleRecipient()
                         } else {
+                            pendingGroupBundleSources = emptyList()
                             outgoingTransferId = null
-                            chatNotice = "No files were sent. Check the phones marked Not sent and try again."
+                            chatNotice = "No selected phone is connected. Reconnect and try again."
                         }
                         return@runOnUiThread
                     }
