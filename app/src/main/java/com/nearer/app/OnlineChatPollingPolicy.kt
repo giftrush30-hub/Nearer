@@ -14,10 +14,14 @@ internal object OnlineChatPollingPolicy {
     fun intervalMillis(
         hasSession: Boolean,
         conversationId: String?,
-        newChatOnly: Boolean
+        newChatOnly: Boolean,
+        hasAccountIdentity: Boolean = true
     ): Long? {
         if (!hasSession) return null
-        if (!conversationId.isNullOrBlank()) return OPEN_CONVERSATION_INTERVAL_MS
+        if (!conversationId.isNullOrBlank()) {
+            if (!hasAccountIdentity) return null
+            return OPEN_CONVERSATION_INTERVAL_MS
+        }
         if (newChatOnly) return null
         return INBOX_INTERVAL_MS
     }
