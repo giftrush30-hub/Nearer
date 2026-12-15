@@ -276,10 +276,9 @@ internal fun OnlineChatsScreen(
             }
         }
     }
-    // The existing online API is request-based rather than a realtime socket.
-    // Poll only while this screen is resumed. Android can keep a composed screen
-    // alive while backgrounded; without the lifecycle gate it would continue
-    // spending mobile data and waking the CPU after the user leaves NeaRer.
+    // Private Realtime Broadcast is the primary delivery path. Keep the
+    // three-second authenticated API refresh as recovery for missed events and
+    // temporary socket failures, and pause it whenever the screen is backgrounded.
     LaunchedEffect(selectedConversationId, token, newChatOnly, lifecycleOwner) {
         val interval = OnlineChatPollingPolicy.intervalMillis(
             hasSession = !token.isNullOrBlank(),
