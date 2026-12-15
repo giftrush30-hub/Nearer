@@ -395,13 +395,27 @@ internal fun OnlineChatsScreen(
                     onValueChange = { searchText = it.take(80) },
                     modifier = Modifier.weight(1f),
                     singleLine = true,
-                    placeholder = { Text("Search by name") }
+                    leadingIcon = { Text("⌕", color = NeaRerPalette.Gold, fontSize = 21.sp) },
+                    placeholder = { Text("Search by name", color = NeaRerPalette.TextMuted) },
+                    shape = RoundedCornerShape(16.dp),
+                    textStyle = androidx.compose.ui.text.TextStyle(
+                        color = NeaRerPalette.TextPrimary,
+                        fontSize = 13.sp
+                    ),
+                    colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = NeaRerPalette.Gold,
+                        unfocusedBorderColor = NeaRerPalette.Border,
+                        focusedContainerColor = NeaRerPalette.Panel,
+                        unfocusedContainerColor = NeaRerPalette.Panel,
+                        cursorColor = NeaRerPalette.Gold
+                    )
                 )
                 Button(
                     onClick = { scope.launch { busy = true; loadContacts(searchText); busy = false } },
                     enabled = !busy,
+                    shape = RoundedCornerShape(15.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight)
-                ) { Text("Search") }
+                ) { Text("Find", fontWeight = FontWeight.Bold) }
             }
             contacts.take(20).forEach { person ->
                 val userId = person.optString("id")
@@ -425,16 +439,28 @@ internal fun OnlineChatsScreen(
                         }
                     },
                     color = NeaRerPalette.Panel,
-                    shape = RoundedCornerShape(12.dp)
+                    shape = RoundedCornerShape(17.dp),
+                    border = BorderStroke(1.dp, NeaRerPalette.Border.copy(alpha = 0.8f))
                 ) {
                     Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 11.dp),
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 13.dp, vertical = 12.dp),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
                     ) {
-                        Surface(shape = RoundedCornerShape(50.dp), color = NeaRerPalette.AccentBlue) {
-                            Text(name.take(1).uppercase(), color = NeaRerPalette.TextPrimary, fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp))
+                        Surface(
+                            shape = CircleShape,
+                            color = NeaRerPalette.RaisedPanel,
+                            border = BorderStroke(1.dp, NeaRerPalette.Gold.copy(alpha = 0.28f)),
+                            modifier = Modifier.size(46.dp)
+                        ) {
+                            Box(contentAlignment = androidx.compose.ui.Alignment.Center) {
+                                Text(
+                                    name.trim().take(1).uppercase(),
+                                    color = NeaRerPalette.Gold,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 16.sp
+                                )
+                            }
                         }
                         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(name, color = NeaRerPalette.TextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, maxLines = 1)
