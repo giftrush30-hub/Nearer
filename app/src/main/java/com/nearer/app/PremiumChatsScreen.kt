@@ -306,9 +306,9 @@ internal fun PremiumChatsScreen(
                 }
             },
             trailingContent = {
-                Text("⌕", color = NeaRerPalette.Gold, fontSize = 23.sp, modifier = Modifier.clickable { showConversationSearch = !showConversationSearch }.padding(5.dp))
+                Text("⌕", color = NeaRerPalette.Gold, fontSize = 23.sp, modifier = Modifier.clickable { showConversationSearch = !showConversationSearch }.padding(9.dp))
                 Box {
-                    Text("⋮", color = NeaRerPalette.Gold, fontSize = 22.sp, modifier = Modifier.clickable { recipientMenuExpanded = true }.padding(5.dp))
+                    Text("⋮", color = NeaRerPalette.Gold, fontSize = 22.sp, modifier = Modifier.clickable { recipientMenuExpanded = true }.padding(9.dp))
                     DropdownMenu(expanded = recipientMenuExpanded, onDismissRequest = { recipientMenuExpanded = false }) {
                     DropdownMenuItem(
                         text = { Text(if (readReceiptsEnabled) "Turn read receipts off" else "Turn read receipts on") },
@@ -325,8 +325,9 @@ internal fun PremiumChatsScreen(
 
         Surface(
             modifier = Modifier.fillMaxWidth().weight(1f),
-            shape = RoundedCornerShape(24.dp),
-            color = Panel
+            shape = RoundedCornerShape(22.dp),
+            color = Panel,
+            border = BorderStroke(1.dp, NeaRerPalette.Border.copy(alpha = 0.78f))
         ) {
             Column(
                 modifier = Modifier.fillMaxSize().padding(12.dp),
