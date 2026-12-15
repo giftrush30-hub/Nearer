@@ -147,4 +147,37 @@ class FileCentreMediaCollectionPolicyTest {
             FileCentreMediaPermissionPolicy.missingCategories(32, emptySet())
         )
     }
+
+    @Test
+    fun partialAllFilesRefreshReplacesOnlySuccessfullyScannedCategories() {
+        val refreshed = FileCentreMediaPermissionPolicy.refreshedCategories(
+            FileCentreCategory.ALL_FILES,
+            setOf(FileCentreCategory.VIDEOS),
+            setOf(FileCentreCategory.MUSIC)
+        )
+        assertEquals(setOf(FileCentreCategory.PICTURES), refreshed)
+    }
+
+    @Test
+    fun failedSingleCategoryRefreshDoesNotDeletePreviouslyIndexedFiles() {
+        val refreshed = FileCentreMediaPermissionPolicy.refreshedCategories(
+            FileCentreCategory.PICTURES,
+            emptySet(),
+            setOf(FileCentreCategory.PICTURES)
+        )
+        assertEquals(emptySet<FileCentreCategory>(), refreshed)
+    }
+
+    @Test
+    fun successfulAllFilesRefreshCanReplaceAllMediaCategories() {
+        val refreshed = FileCentreMediaPermissionPolicy.refreshedCategories(
+            FileCentreCategory.ALL_FILES,
+            emptySet(),
+            emptySet()
+        )
+        assertEquals(
+            setOf(FileCentreCategory.PICTURES, FileCentreCategory.VIDEOS, FileCentreCategory.MUSIC),
+            refreshed
+        )
+    }
 }
