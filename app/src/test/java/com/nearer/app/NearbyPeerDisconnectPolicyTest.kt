@@ -27,6 +27,7 @@ class NearbyPeerDisconnectPolicyTest {
         val connected = setOf("endpoint-a", "endpoint-b")
         assertTrue(NearbyPeerDisconnectPolicy.isSelectedPeerDirectlyConnected(peerA, peerA, "endpoint-a", connected))
         assertFalse(NearbyPeerDisconnectPolicy.isSelectedPeerDirectlyConnected(peerB, peerA, "endpoint-a", connected))
+        assertFalse(NearbyPeerDisconnectPolicy.isSelectedPeerDirectlyConnected("not-valid", peerA, "endpoint-a", connected))
         assertFalse(NearbyPeerDisconnectPolicy.isSelectedPeerDirectlyConnected(peerA, peerA, "endpoint-gone", connected))
         assertTrue(NearbyPeerDisconnectPolicy.isSelectedPeerDirectlyConnected(null, peerA, "endpoint-a", connected))
     }
