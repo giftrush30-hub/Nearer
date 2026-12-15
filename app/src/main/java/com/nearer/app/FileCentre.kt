@@ -1995,6 +1995,7 @@ internal fun FileCentreScreen(
             }
         }
     }
+    }
 }
 
 @Composable
