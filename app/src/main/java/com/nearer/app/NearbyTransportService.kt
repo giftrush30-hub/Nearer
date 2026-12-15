@@ -443,6 +443,23 @@ class NearbyTransportService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        // Promote immediately: inbox decryption and transport construction below can
+        // take noticeable time on low-memory phones. Android should see the foreground
+        // service notification before that synchronous initialization begins.
+        createNotificationChannel()
+        val startupNotification = NotificationCompat.Builder(this, CHANNEL_ID)
+            .setSmallIcon(android.R.drawable.stat_sys_upload)
+            .setContentTitle("NeaRer nearby")
+            .setContentText("Preparing secure nearby messaging…")
+            .setCategory(NotificationCompat.CATEGORY_SERVICE)
+            .setOngoing(true)
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .build()
+        if (Build.VERSION.SDK_INT >= 29) {
+            startForeground(NOTIFICATION_ID, startupNotification, ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
+        } else {
+            startForeground(NOTIFICATION_ID, startupNotification)
+        }
         // These constructors restore encrypted state and build transport managers on the
         // service main thread. Trace them separately so a real-device system trace can
         // identify which initialization stage, if any, delays foreground promotion.
