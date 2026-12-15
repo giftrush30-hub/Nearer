@@ -1957,12 +1957,29 @@ internal fun FileCentreScreen(
                                         mimeTypes.size == 1 -> mimeTypes.first()
                                         else -> "*/*"
                                     }
-                                    val intent = Intent(Intent.ACTION_SEND_MULTIPLE).apply {
-                                        type = mime
-                                        putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(outcome.first))
-                                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                                        clipData = ClipData.newUri(context.contentResolver, "NeaRer shared files", outcome.first.first()).also { clip ->
-                                            outcome.first.drop(1).forEach { clip.addItem(ClipData.Item(it)) }
+                                    val intent = if (outcome.first.size == 1) {
+                                        Intent(Intent.ACTION_SEND).apply {
+                                            type = context.contentResolver.getType(outcome.first.first()) ?: mime
+                                            putExtra(Intent.EXTRA_STREAM, outcome.first.first())
+                                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                            clipData = ClipData.newUri(
+                                                context.contentResolver,
+                                                "NeaRer shared file",
+                                                outcome.first.first()
+                                            )
+                                        }
+                                    } else {
+                                        Intent(Intent.ACTION_SEND_MULTIPLE).apply {
+                                            type = mime
+                                            putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(outcome.first))
+                                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                            clipData = ClipData.newUri(
+                                                context.contentResolver,
+                                                "NeaRer shared files",
+                                                outcome.first.first()
+                                            ).also { clip ->
+                                                outcome.first.drop(1).forEach { clip.addItem(ClipData.Item(it)) }
+                                            }
                                         }
                                     }
                                     context.startActivity(Intent.createChooser(intent, "Share with"))
