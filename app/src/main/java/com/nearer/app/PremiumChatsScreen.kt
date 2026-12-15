@@ -73,6 +73,8 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import org.json.JSONArray
 
 @Composable
@@ -691,9 +693,10 @@ private fun PremiumChatsInboxScreen(
     var onlineInboxLoading by remember { mutableStateOf(false) }
     var onlineUserId by remember(onlineToken) { mutableStateOf("") }
     var onlineRealtimeStatus by remember { mutableStateOf("Connecting") }
+    val onlineInboxRefreshMutex = remember(onlineToken) { Mutex() }
 
-    suspend fun refreshOnlineInbox(): Boolean {
-        val activeToken = onlineToken ?: return false
+    suspend fun refreshOnlineInbox(): Boolean = onlineInboxRefreshMutex.withLock {
+        val activeToken = onlineToken ?: return@withLock false
         onlineInboxLoading = true
         return try {
             val response = NeaRerOnlineApi.getConversations(activeToken)
