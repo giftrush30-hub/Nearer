@@ -1577,7 +1577,7 @@ class MainActivity : ComponentActivity() {
             if (grantResults.isNotEmpty() && grantResults.all { it == PackageManager.PERMISSION_GRANTED }) {
                 startAlwaysReadyDiscovery()
             } else {
-                statusMessage = "Nearby access was not granted. You can enable it in Android app settings or tap Find nearby later."
+                statusMessage = "Nearby access was not granted. You can enable it in Android app settings whenever you're ready."
             }
         }
     }
@@ -1708,7 +1708,7 @@ class MainActivity : ComponentActivity() {
             hybridSearching = false
             statusMessage = when {
                 !onboardingComplete -> "Complete NeaRer setup before starting nearby discovery."
-                !permissionsGranted -> "Nearby discovery is paused until the required nearby-device permissions are granted."
+                !permissionsGranted -> "Nearby discovery is paused. Allow NeaRer Nearby-device permissions in the Android prompt or app settings."
                 !radioAvailable -> "NeaRer is ready. Turn on Bluetooth or Wi-Fi to discover nearby people; mobile data is not needed."
                 !locationServicesEnabled -> "Nearby discovery is paused. On Android 8–11, turn Location on to allow nearby radio discovery."
                 else -> "Nearby discovery is paused. Review your phone's nearby settings."
