@@ -11,6 +11,19 @@ internal object NearbyPeerDisconnectPolicy {
         return disconnected == candidate
     }
 
+    /** True only when the active endpoint is live and belongs to the selected stable identity. */
+    fun isSelectedPeerDirectlyConnected(
+        selectedPeerId: String?,
+        activePeerId: String?,
+        activeEndpointId: String?,
+        connectedEndpointIds: Set<String>
+    ): Boolean {
+        val endpoint = activeEndpointId?.takeIf { it in connectedEndpointIds } ?: return false
+        val active = NeaRerIdentity.normalize(activePeerId) ?: return false
+        val selected = NeaRerIdentity.normalize(selectedPeerId)
+        return selected == null || selected == active
+    }
+
     /** Finds the live endpoint for one selected stable person, never a different connected peer. */
     fun endpointForPeer(selectedPeerId: String?, endpointPeerIds: Map<String, String>): String? {
         val selected = NeaRerIdentity.normalize(selectedPeerId) ?: return null
