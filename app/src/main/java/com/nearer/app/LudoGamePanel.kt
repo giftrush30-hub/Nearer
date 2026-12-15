@@ -155,8 +155,6 @@ fun LudoGamePanel(
     var rolling by remember { mutableStateOf(false) }
     var rollingFace by remember { mutableIntStateOf(1) }
     var difficulty by remember { mutableStateOf(LudoDifficulty.NORMAL) }
-    var movementSpeed by remember { mutableStateOf(LudoMoveSpeed.NORMAL) }
-    var gameText by remember { mutableStateOf("") }
     var networkActionPending by remember(networkMatch?.matchId) { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -261,35 +259,21 @@ fun LudoGamePanel(
                 Column(Modifier.weight(1f).padding(start = 8.dp)) {
                     Text("NEARER LUDO", color = LudoGold, fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 1.6.sp)
                     Text("CLASSIC LUDO", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Black)
-                    Text(if (networkMode) "PLAYING WITH OTHERS • ${game.players.size}/4" else if (localHumanPlayers == 1) "YOU VS 3 COMPUTER PLAYERS" else "ONE PHONE • " + localHumanPlayers + " PLAYERS", color = NeaRerPalette.TextMuted, fontSize = 10.sp)
+                    Text(if (networkMode) "${game.players.size} PLAYERS" else "YOU VS 3 COMPUTER PLAYERS", color = NeaRerPalette.TextMuted, fontSize = 10.sp)
                 }
                 Surface(color = NeaRerPalette.RaisedPanel, shape = RoundedCornerShape(30.dp)) {
-                    Text(if (networkMode) "PLAYING NEARBY" else if (localHumanPlayers == 1) "NO INTERNET NEEDED" else "ONE PHONE", color = LudoGold, fontSize = 8.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 9.dp, vertical = 7.dp))
-                }
-            }
-
-            if (networkMode && networkMatch!!.isHost && game.players.size < 4 &&
-                game.turnNumber == 1L && game.diceValue == null && !game.isFinished) {
-                Surface(color = NeaRerPalette.RaisedPanel, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
-                    Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Column(Modifier.weight(1f)) {
-                            Text("PLAYERS • ${game.players.size}/4", color = LudoGold, fontWeight = FontWeight.Black, fontSize = 10.sp)
-                            Text("Add more players before you start.", color = Color.White, fontSize = 9.sp)
-                        }
-                        Button(onClick = onInviteNearby, enabled = nearbyConnected, colors = ButtonDefaults.buttonColors(containerColor = LudoGold, contentColor = LudoNavy)) {
-                            Text("ADD PLAYER", fontWeight = FontWeight.Black, fontSize = 10.sp)
-                        }
-                    }
+                    Text(if (networkMode) "NEARBY GAME" else "SOLO GAME", color = LudoGold, fontSize = 8.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 9.dp, vertical = 7.dp))
                 }
             }
 
             if (incomingInvite != null && networkMatch == null) {
                 Surface(color = NeaRerPalette.RaisedPanel, shape = RoundedCornerShape(15.dp), modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("${incomingInvite.sender} invited you to a Ludo match.", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        Text("Your friend wants to play Ludo with you.", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                        Text("${incomingInvite.sender} sent you a game invite. Accept to join.", color = NeaRerPalette.TextMuted, fontSize = 11.sp)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Button(onClick = onAcceptInvite, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = LudoGold, contentColor = LudoNavy)) { Text("JOIN GAME") }
-                            Button(onClick = onRejectInvite, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Border)) { Text("NO THANKS") }
+                            Button(onClick = onAcceptInvite, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = LudoGold, contentColor = LudoNavy)) { Text("ACCEPT") }
+                            Button(onClick = onRejectInvite, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Border)) { Text("NOT NOW") }
                         }
                     }
                 }
