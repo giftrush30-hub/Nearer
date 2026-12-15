@@ -386,7 +386,8 @@ internal fun NeaRerAvatarBadge(
             modifier = Modifier.fillMaxSize(),
             gazeX = { gazeX.value },
             gazeY = { gazeY.value },
-            smile = { expression.value }
+            smile = { expression.value },
+            blink = { blink.value }
         )
         // Lightweight eyelid pass: no extra bitmaps, network calls, or animation library.
         // Coordinates are normalized to the face crop and stay clipped to the portrait.
@@ -433,21 +434,8 @@ internal fun NeaRerAvatarBadge(
                             )
                             if (amount > 0.02f) {
                                 val lidPaint = avatar.skin.copy(alpha = amount)
-                                // Soft upper lids descend across the complete eye aperture.
-                                // Rounded rectangles cover the whites and pupils cleanly at full closure.
-                                val lidHeight = h * 0.058f * amount
-                                drawRoundRect(
-                                    color = lidPaint,
-                                    topLeft = Offset(w * 0.318f, h * 0.432f),
-                                    size = Size(w * 0.094f, lidHeight),
-                                    cornerRadius = CornerRadius(w * 0.026f, w * 0.026f)
-                                )
-                                drawRoundRect(
-                                    color = lidPaint,
-                                    topLeft = Offset(w * 0.588f, h * 0.432f),
-                                    size = Size(w * 0.094f, lidHeight),
-                                    cornerRadius = CornerRadius(w * 0.026f, w * 0.026f)
-                                )
+                                // The eye geometry itself closes below; this fine curved lid
+                                // line completes the closed-eye expression without a flat overlay.
                                 drawPath(
                                     lidLine,
                                     color = Color(0xFF49352F).copy(alpha = amount * 0.88f),
@@ -471,7 +459,8 @@ private fun NeaRerVectorAvatarPortrait(
     modifier: Modifier = Modifier,
     gazeX: () -> Float = { 0f },
     gazeY: () -> Float = { 0f },
-    smile: () -> Float = { 0.5f }
+    smile: () -> Float = { 0.5f },
+    blink: () -> Float = { 0f }
 ) {
     Canvas(modifier = modifier) {
         val w = size.width
@@ -481,6 +470,7 @@ private fun NeaRerVectorAvatarPortrait(
         val gazeOffsetX = gazeX().coerceIn(-0.014f, 0.014f)
         val gazeOffsetY = gazeY().coerceIn(-0.008f, 0.008f)
         val smileAmount = smile().coerceIn(0f, 1f)
+        val eyeOpening = (1f - blink().coerceIn(0f, 1f)).coerceAtLeast(0.015f)
         fun p(x: Float, y: Float) = Offset(w * x, h * y)
         val background = Brush.linearGradient(
             colors = listOf(avatar.tint.copy(alpha = 0.98f), avatar.tint.copy(alpha = 0.72f), Color(0xFF10233B)),
@@ -670,7 +660,7 @@ private fun NeaRerVectorAvatarPortrait(
             // expression instead of animating the mouth in isolation.
             val eyeRelaxation = (1f - smileAmount.coerceIn(0f, 1f) * 0.12f).coerceIn(0.88f, 1f)
             val eyeCenterY = 0.461f
-            val eyeHalfHeight = 0.029f * eyeRelaxation
+            val eyeHalfHeight = 0.029f * eyeRelaxation * eyeOpening
             val eyeTop = eyeCenterY - eyeHalfHeight
             val eyeBottom = eyeCenterY + eyeHalfHeight
             val eyeWhite = Path().apply {
@@ -687,11 +677,12 @@ private fun NeaRerVectorAvatarPortrait(
             }
             drawPath(eyeWhite, Color(0xFFFFF8F0))
             val irisWidth = if (avatar.eyeShape % 3 == 2) 0.038f else 0.041f
-            drawOval(irisColor.copy(red = (irisColor.red * 0.88f).coerceAtLeast(0f)), p(x - irisWidth / 2f + gazeOffsetX, 0.438f + gazeOffsetY), Size(w * irisWidth, h * 0.047f))
-            drawOval(irisColor, p(x - irisWidth * 0.39f + gazeOffsetX, 0.440f + gazeOffsetY), Size(w * irisWidth * 0.78f, h * 0.043f))
-            drawOval(Color(0xFF30252A), p(x - 0.0105f + gazeOffsetX, 0.442f + gazeOffsetY), Size(w * 0.021f, h * 0.036f))
-            drawCircle(Color.White.copy(alpha = 0.98f), w * 0.010f, p(x - 0.010f + gazeOffsetX, 0.447f + gazeOffsetY))
-            drawCircle(Color.White.copy(alpha = 0.58f), w * 0.004f, p(x + 0.013f + gazeOffsetX, 0.463f + gazeOffsetY))
+            val irisTop = 0.4615f - 0.0235f * eyeOpening + gazeOffsetY
+            drawOval(irisColor.copy(red = (irisColor.red * 0.88f).coerceAtLeast(0f)), p(x - irisWidth / 2f + gazeOffsetX, irisTop), Size(w * irisWidth, h * 0.047f * eyeOpening))
+            drawOval(irisColor, p(x - irisWidth * 0.39f + gazeOffsetX, irisTop + h * 0.002f * eyeOpening), Size(w * irisWidth * 0.78f, h * 0.043f * eyeOpening))
+            drawOval(Color(0xFF30252A), p(x - 0.0105f + gazeOffsetX, 0.461f - 0.019f * eyeOpening + gazeOffsetY), Size(w * 0.021f, h * 0.036f * eyeOpening))
+            drawCircle(Color.White.copy(alpha = 0.98f * eyeOpening), w * 0.010f * eyeOpening, p(x - 0.010f + gazeOffsetX, 0.461f - 0.014f * eyeOpening + gazeOffsetY))
+            drawCircle(Color.White.copy(alpha = 0.58f * eyeOpening), w * 0.004f * eyeOpening, p(x + 0.013f + gazeOffsetX, 0.461f + 0.002f * eyeOpening + gazeOffsetY))
             drawArc(avatar.hair.copy(alpha = 0.20f), 190f, 160f, false,
                 p(x - 0.048f, 0.427f), Size(w * 0.096f, h * 0.064f), style = Stroke(width = w * 0.004f))
         }
