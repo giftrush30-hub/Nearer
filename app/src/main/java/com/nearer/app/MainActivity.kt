@@ -4843,8 +4843,9 @@ class MainActivity : ComponentActivity() {
             chatNotice = "NeaRer is still checking the previous file selection."
             return
         }
-        val groupShareRequested = pendingGroupShareEndpoints.isNotEmpty()
-        val connectedGroupEndpoints = pendingGroupShareEndpoints.filter { it in connectedNearbyPeers }
+        val expectedGroupEndpoints = pendingGroupShareEndpoints.distinct()
+        val groupShareRequested = expectedGroupEndpoints.isNotEmpty()
+        val connectedGroupEndpoints = expectedGroupEndpoints.filter { it in connectedNearbyPeers }
         if (groupShareRequested && connectedGroupEndpoints.isEmpty()) {
             chatNotice = "The selected nearby person is no longer connected. Reconnect to them before sending."
             return
@@ -4861,7 +4862,10 @@ class MainActivity : ComponentActivity() {
         // explicitly selected live endpoints and never falls back to another peer.
         val selectedForNearby = if (groupShareRequested) true else selectedNearbyDirect
         val expectedPeerId = if (groupShareRequested) {
-            connectedGroupEndpoints.firstOrNull()?.let { messagingGateway?.stableIdentityForEndpoint(it) }
+            connectedGroupEndpoints.mapNotNull { endpoint ->
+                NeaRerIdentity.normalize(hybridPeerStableIds[endpoint])
+                    ?: NeaRerIdentity.normalize(messagingGateway?.stableIdentityForEndpoint(endpoint))
+            }.firstOrNull()
         } else if (selectedForNearby) {
             hybridConnectedStableId
         } else {
@@ -4928,8 +4932,9 @@ class MainActivity : ComponentActivity() {
             runOnUiThread {
                 fileSelectionCheckPending = false
                 if (isFinishing || isDestroyed) return@runOnUiThread
+                val groupSelectionUnchanged = pendingGroupShareEndpoints.distinct() == expectedGroupEndpoints
                 val connectionStillValid = if (groupShareRequested) {
-                    pendingGroupShareEndpoints.any { it in connectedNearbyPeers }
+                    groupSelectionUnchanged && expectedGroupEndpoints.any { it in connectedNearbyPeers }
                 } else {
                     val stillSelectedNearbyDirect = NearbyPeerDisconnectPolicy.isSelectedPeerDirectlyConnected(
                         selectedMeshRecipientId, hybridConnectedStableId, hybridConnectedEndpoint, connectedNearbyPeers.keys
@@ -4939,7 +4944,11 @@ class MainActivity : ComponentActivity() {
                     )
                 }
                 if (!connectionStillValid) {
-                    chatNotice = "Your nearby connection changed while checking the files. Please select them again."
+                    chatNotice = if (groupShareRequested && !groupSelectionUnchanged) {
+                        "Your selected recipients changed while checking the files. Please choose the files again."
+                    } else {
+                        "Your nearby connection changed while checking the files. Please select them again."
+                    }
                     return@runOnUiThread
                 }
                 if (readable.isEmpty()) {
@@ -4948,7 +4957,7 @@ class MainActivity : ComponentActivity() {
                 }
                 if (selectedForNearby) {
                     if (pendingGroupShareEndpoints.isNotEmpty()) {
-                        val endpoints = pendingGroupShareEndpoints.distinct()
+                        val endpoints = expectedGroupEndpoints
                         val activeEndpoints = endpoints.filter { it in connectedNearbyPeers }
                         groupShareProgress.clear()
                         endpoints.forEach { endpoint ->
