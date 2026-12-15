@@ -6492,7 +6492,13 @@ private fun NeaRerHome(
                     onNearbyDiscoverableChange = onNearbyDiscoverableChange,
                     scanning = nearbySearching,
                     onSelectMeshRecipient = onSelectMeshRecipient,
-                    onOpenChat = { selectedTab = "Chats" },
+                    onOpenChat = {
+                        // People always opens the selected local Nearby conversation,
+                        // never a stale Online conversation left open earlier.
+                        selectedOnlineConversationId = null
+                        showOnlineNewChat = false
+                        selectedTab = "Chats"
+                    },
                     onFindNearby = onFindNearby,
                     onConnectNearby = onHybridConnect,
                     onOpenShare = { endpointId ->
