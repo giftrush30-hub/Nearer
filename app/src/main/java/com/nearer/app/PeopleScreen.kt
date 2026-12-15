@@ -138,7 +138,8 @@ internal fun PeopleScreen(
     onOpenChat: () -> Unit,
     onFindNearby: () -> Unit,
     onConnectNearby: (String) -> Unit,
-    onOpenShare: (String) -> Unit
+    onOpenShare: (String) -> Unit,
+    onPlayGame: (String, String) -> Unit
 ) {
     val context = LocalContext.current
     val savedPeople = remember { mutableStateListOf<NeaRerPerson>() }
@@ -267,20 +268,34 @@ internal fun PeopleScreen(
                                 fontSize = 9.sp
                             )
                         }
-                        Button(
-                            onClick = {
-                                if (canChat && normalizedId != null) {
-                                    onSelectMeshRecipient(normalizedId)
-                                    onOpenChat()
-                                } else {
-                                    onConnectNearby(endpointId)
-                                }
-                            },
-                            shape = RoundedCornerShape(11.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight),
-                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 13.dp, vertical = 8.dp)
+                        Column(
+                            horizontalAlignment = Alignment.End,
+                            verticalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
-                            Text(if (canChat) "Chat" else "Connect", fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                            Button(
+                                onClick = {
+                                    if (canChat && normalizedId != null) {
+                                        onSelectMeshRecipient(normalizedId)
+                                        onOpenChat()
+                                    } else {
+                                        onConnectNearby(endpointId)
+                                    }
+                                },
+                                shape = RoundedCornerShape(11.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight),
+                                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 13.dp, vertical = 8.dp)
+                            ) {
+                                Text(if (canChat) "Chat" else "Connect", fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                            }
+                            if (directlyConnected && normalizedId != null) {
+                                Text(
+                                    "Play Ludo",
+                                    color = NeaRerPalette.Gold,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.clickable { onPlayGame(normalizedId, peerName) }.padding(horizontal = 5.dp, vertical = 3.dp)
+                                )
+                            }
                         }
                     }
                 }

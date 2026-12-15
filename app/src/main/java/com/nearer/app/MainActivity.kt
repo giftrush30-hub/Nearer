@@ -1271,6 +1271,7 @@ class MainActivity : ComponentActivity() {
                         pendingGameInvitePeerId = null
                         pendingGameInvitePeerName = null
                     },
+                    pendingGameInvitePeerId = pendingGameInvitePeerId,
                     onChatBackupRestored = { restoreLocalData() },
                     // Keep automatic SmartConnect discovery separate from the manual Wi-Fi Direct refresh spinner.
                     // Otherwise the screen would look permanently busy and disable its refresh action.
@@ -5583,6 +5584,7 @@ private fun NeaRerHome(
     onOnlineModeChange: (Boolean) -> Unit,
     onOpenGameForPeer: (String, String) -> Unit,
     onClearPendingGameInvite: () -> Unit,
+    pendingGameInvitePeerId: String?,
     onChatBackupRestored: () -> Unit,
     scanning: Boolean,
     devices: List<WifiP2pDevice>,
@@ -6386,6 +6388,10 @@ private fun NeaRerHome(
                         onSetGroupShareEndpoints(listOf(endpointId))
                         shareSection = "Files"
                         selectedTab = "Share"
+                    },
+                    onPlayGame = { peerId, peerName ->
+                        onOpenGameForPeer(peerId, peerName)
+                        selectedTab = "Games"
                     }
                 )
             }
@@ -6695,7 +6701,8 @@ private fun NeaRerHome(
                     onGameChat = onGameChat,
                     onGameRematch = onGameRematch,
                     onEndGame = onEndGame,
-                    localAvatarId = profileAvatarId
+                    localAvatarId = profileAvatarId,
+                    autoInvitePeer = pendingGameInvitePeerId != null
                 )
             }
 
@@ -7187,7 +7194,8 @@ private fun GamesHub(
     onGameChat: (String) -> Unit,
     onGameRematch: () -> Unit,
     onEndGame: () -> Unit,
-    localAvatarId: String
+    localAvatarId: String,
+    autoInvitePeer: Boolean
 ) {
     var showLudoGame by remember { mutableStateOf(game != null || invite != null) }
 
@@ -7195,6 +7203,12 @@ private fun GamesHub(
     // straight to the game, not leave it hidden behind the landing card.
     LaunchedEffect(game?.matchId, invite?.matchId) {
         showLudoGame = game != null || invite != null
+    }
+    LaunchedEffect(autoInvitePeer) {
+        if (autoInvitePeer && game == null && invite == null) {
+            showLudoGame = true
+            onInviteGame()
+        }
     }
 
     if (showLudoGame) {
