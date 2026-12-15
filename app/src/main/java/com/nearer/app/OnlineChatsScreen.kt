@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -22,6 +23,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -80,7 +82,8 @@ internal fun OnlineChatsScreen(
     initialConversationId: String? = null,
     initialConversationTitle: String? = null,
     newChatOnly: Boolean = false,
-    onBackToInbox: () -> Unit = {}
+    onBackToInbox: () -> Unit = {},
+    modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -294,7 +297,7 @@ internal fun OnlineChatsScreen(
         }
     }
 
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(modifier = modifier.fillMaxWidth().fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (selectedConversationId == null) {
             if (newChatOnly) {
                 Row(
@@ -393,13 +396,27 @@ internal fun OnlineChatsScreen(
                     onValueChange = { searchText = it.take(80) },
                     modifier = Modifier.weight(1f),
                     singleLine = true,
-                    placeholder = { Text("Search by name") }
+                    leadingIcon = { Text("⌕", color = NeaRerPalette.Gold, fontSize = 21.sp) },
+                    placeholder = { Text("Search by name", color = NeaRerPalette.TextMuted) },
+                    shape = RoundedCornerShape(16.dp),
+                    textStyle = androidx.compose.ui.text.TextStyle(
+                        color = NeaRerPalette.TextPrimary,
+                        fontSize = 13.sp
+                    ),
+                    colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = NeaRerPalette.Gold,
+                        unfocusedBorderColor = NeaRerPalette.Border,
+                        focusedContainerColor = NeaRerPalette.Panel,
+                        unfocusedContainerColor = NeaRerPalette.Panel,
+                        cursorColor = NeaRerPalette.Gold
+                    )
                 )
                 Button(
                     onClick = { scope.launch { busy = true; loadContacts(searchText); busy = false } },
                     enabled = !busy,
+                    shape = RoundedCornerShape(15.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight)
-                ) { Text("Search") }
+                ) { Text("Find", fontWeight = FontWeight.Bold) }
             }
             contacts.take(20).forEach { person ->
                 val userId = person.optString("id")
@@ -423,16 +440,28 @@ internal fun OnlineChatsScreen(
                         }
                     },
                     color = NeaRerPalette.Panel,
-                    shape = RoundedCornerShape(12.dp)
+                    shape = RoundedCornerShape(17.dp),
+                    border = BorderStroke(1.dp, NeaRerPalette.Border.copy(alpha = 0.8f))
                 ) {
                     Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 11.dp),
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 13.dp, vertical = 12.dp),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
                     ) {
-                        Surface(shape = RoundedCornerShape(50.dp), color = NeaRerPalette.AccentBlue) {
-                            Text(name.take(1).uppercase(), color = NeaRerPalette.TextPrimary, fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp))
+                        Surface(
+                            shape = CircleShape,
+                            color = NeaRerPalette.RaisedPanel,
+                            border = BorderStroke(1.dp, NeaRerPalette.Gold.copy(alpha = 0.28f)),
+                            modifier = Modifier.size(46.dp)
+                        ) {
+                            Box(contentAlignment = androidx.compose.ui.Alignment.Center) {
+                                Text(
+                                    name.trim().take(1).uppercase(),
+                                    color = NeaRerPalette.Gold,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 16.sp
+                                )
+                            }
                         }
                         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(name, color = NeaRerPalette.TextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, maxLines = 1)
@@ -520,8 +549,8 @@ internal fun OnlineChatsScreen(
             }
             LazyColumn(
                 state = messageListState,
-                modifier = Modifier.weight(1f, fill = false),
-                verticalArrangement = Arrangement.spacedBy(7.dp)
+                modifier = Modifier.weight(1f).padding(horizontal = 2.dp),
+                verticalArrangement = Arrangement.spacedBy(9.dp)
             ) {
                 items(visibleMessages, key = { it.id }) { message ->
                     Row(
@@ -529,11 +558,16 @@ internal fun OnlineChatsScreen(
                         horizontalArrangement = if (message.mine) Arrangement.End else Arrangement.Start
                     ) {
                         Surface(
-                            modifier = Modifier.fillMaxWidth(0.88f),
+                            modifier = Modifier.fillMaxWidth(0.86f),
                             color = NeaRerChatBubbleColor(message.mine),
-                            shape = NeaRerChatBubbleShape(message.mine)
+                            shape = NeaRerChatBubbleShape(message.mine),
+                            border = BorderStroke(
+                                1.dp,
+                                if (message.mine) NeaRerPalette.Gold.copy(alpha = 0.20f)
+                                else NeaRerPalette.Border.copy(alpha = 0.72f)
+                            )
                         ) {
-                            Column(modifier = Modifier.padding(horizontal = 13.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 11.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 if (!message.mine) Text(message.sender, color = NeaRerPalette.Gold, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
                                 if (message.text.isNotBlank()) Text(NeaRerFormattedMessage(message.text), color = NeaRerPalette.Midnight, fontSize = 14.sp, lineHeight = 19.sp)
                                 message.voiceUrl?.let { OnlineVoiceNotePlayer(it, message.durationSeconds) }

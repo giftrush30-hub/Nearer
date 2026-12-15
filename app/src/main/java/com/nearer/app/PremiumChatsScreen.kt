@@ -24,6 +24,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -111,7 +113,8 @@ internal fun PremiumChatsScreen(
     profileAvatarId: String,
     profilePhotoPath: String?,
     nearbyIdentityId: String,
-    onSaveProfile: (String, String, Uri?, Boolean) -> Unit
+    onSaveProfile: (String, String, Uri?, Boolean) -> Unit,
+    modifier: Modifier = Modifier
 ) {
     BackHandler(enabled = selectedMeshRecipientId != null) {
         onBackToInbox()
@@ -140,7 +143,8 @@ internal fun PremiumChatsScreen(
             profileAvatarId = profileAvatarId,
             profilePhotoPath = profilePhotoPath,
             nearbyIdentityId = nearbyIdentityId,
-            onSaveProfile = onSaveProfile
+            onSaveProfile = onSaveProfile,
+            modifier = modifier
         )
         return
     }
@@ -281,7 +285,7 @@ internal fun PremiumChatsScreen(
     )
 
     Column(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth().fillMaxHeight(),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         NeaRerChatConversationHeader(
@@ -302,9 +306,9 @@ internal fun PremiumChatsScreen(
                 }
             },
             trailingContent = {
-                Text("⌕", color = NeaRerPalette.Gold, fontSize = 23.sp, modifier = Modifier.clickable { showConversationSearch = !showConversationSearch }.padding(5.dp))
+                Text("⌕", color = NeaRerPalette.Gold, fontSize = 23.sp, modifier = Modifier.clickable { showConversationSearch = !showConversationSearch }.padding(9.dp))
                 Box {
-                    Text("⋮", color = NeaRerPalette.Gold, fontSize = 22.sp, modifier = Modifier.clickable { recipientMenuExpanded = true }.padding(5.dp))
+                    Text("⋮", color = NeaRerPalette.Gold, fontSize = 22.sp, modifier = Modifier.clickable { recipientMenuExpanded = true }.padding(9.dp))
                     DropdownMenu(expanded = recipientMenuExpanded, onDismissRequest = { recipientMenuExpanded = false }) {
                     DropdownMenuItem(
                         text = { Text(if (readReceiptsEnabled) "Turn read receipts off" else "Turn read receipts on") },
@@ -320,12 +324,13 @@ internal fun PremiumChatsScreen(
         )
 
         Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(24.dp),
-            color = Panel
+            modifier = Modifier.fillMaxWidth().weight(1f),
+            shape = RoundedCornerShape(22.dp),
+            color = Panel,
+            border = BorderStroke(1.dp, NeaRerPalette.Border.copy(alpha = 0.78f))
         ) {
             Column(
-                modifier = Modifier.padding(12.dp),
+                modifier = Modifier.fillMaxSize().padding(12.dp),
                 verticalArrangement = Arrangement.spacedBy(9.dp)
             ) {
                 if (chatAvailable || selectedRecipientUnavailable) {
@@ -375,7 +380,7 @@ internal fun PremiumChatsScreen(
                     } else {
                         Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = NeaRerPalette.Midnight) {
                             Column(
-                                modifier = Modifier.fillMaxWidth().heightIn(min = 340.dp, max = 520.dp).verticalScroll(messageScrollState).padding(horizontal = 11.dp, vertical = 12.dp),
+                                modifier = Modifier.fillMaxSize().verticalScroll(messageScrollState).padding(horizontal = 11.dp, vertical = 12.dp),
                                 verticalArrangement = Arrangement.spacedBy(9.dp)
                             ) {
                             filteredMessages.forEach { message ->
@@ -668,7 +673,8 @@ private fun PremiumChatsInboxScreen(
     profileAvatarId: String,
     profilePhotoPath: String?,
     nearbyIdentityId: String,
-    onSaveProfile: (String, String, Uri?, Boolean) -> Unit
+    onSaveProfile: (String, String, Uri?, Boolean) -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val latestMessages = messages
         .filter { it.conversationId.isNotBlank() }
@@ -813,7 +819,7 @@ private fun PremiumChatsInboxScreen(
     }
 
     Column(
-        modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+        modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         Row(
@@ -980,6 +986,7 @@ private fun PremiumChatsInboxScreen(
             onValueChange = { searchQuery = it.take(80) },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
+            leadingIcon = { Text("⌕", color = NeaRerPalette.Gold, fontSize = 22.sp) },
             placeholder = { Text("Search names or messages", color = Color(0xFF9BA9BA), fontSize = 14.sp) },
             shape = RoundedCornerShape(18.dp),
             textStyle = androidx.compose.ui.text.TextStyle(color = White, fontSize = 14.sp, fontWeight = FontWeight.Medium),
@@ -1009,6 +1016,17 @@ private fun PremiumChatsInboxScreen(
                     )
                 }
             }
+        }
+
+        if (conversationIds.isNotEmpty() || visibleOnlineConversations.isNotEmpty()) {
+            Text(
+                "CONVERSATIONS",
+                color = NeaRerPalette.TextMuted,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 1.2.sp,
+                modifier = Modifier.padding(start = 3.dp, top = 2.dp)
+            )
         }
 
         if (conversationIds.isEmpty() && visibleOnlineConversations.isEmpty() && !onlineInboxLoading) {
@@ -1073,22 +1091,30 @@ private fun PremiumChatsInboxScreen(
                     ?: latest?.conversationName?.takeIf { it.isNotBlank() }
                     ?: "NeaRer ${id.takeLast(4)}"
                 Surface(
-                    color = Color(0xFF19283E),
-                    shape = RoundedCornerShape(20.dp),
+                    color = NeaRerPalette.Panel,
+                    shape = RoundedCornerShape(18.dp),
+                    border = BorderStroke(1.dp, NeaRerPalette.Border.copy(alpha = 0.72f)),
                     modifier = Modifier.fillMaxWidth().clickable {
                         markConversationRead(id)
                         onSelectConversation(id)
                     }
                 ) {
                     Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 14.dp),
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(13.dp)
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Surface(color = Color(0xFF344B6B), shape = CircleShape, modifier = Modifier.size(54.dp)) {
-                            androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
-                                Text(displayName.take(1).uppercase(), color = White, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
-                            }
+                        Surface(
+                            color = NeaRerPalette.RaisedPanel,
+                            shape = CircleShape,
+                            border = BorderStroke(1.dp, NeaRerPalette.Gold.copy(alpha = 0.28f)),
+                            modifier = Modifier.size(52.dp)
+                        ) {
+                            ChatsProfileAvatar(
+                                savedPerson?.avatarId ?: "orbit",
+                                null,
+                                Modifier.size(50.dp)
+                            )
                         }
                         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                             Row(
