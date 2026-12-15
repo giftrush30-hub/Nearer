@@ -179,39 +179,41 @@ internal fun OnlineChatsScreen(
                 // replace the messages currently shown in the newly selected chat.
                 if (selectedConversationId != conversationId) return false
                 val conversation = response.optJSONObject("conversation")
-            activeOnlinePeerId = conversation?.optString("otherUserId").orEmpty()
-            activeOnlinePeerPhotoUrl = conversation?.optString("otherUserAvatar")
-                ?.takeIf { it.startsWith("https://") || it.startsWith("data:image/") }
-            val rows = response.optJSONArray("messages").toObjectList()
-            messages = rows.mapNotNull { row ->
-                val raw = row.optString("message")
-                val rich = runCatching { JSONObject(raw) }.getOrNull()
-                val voice = rich?.optJSONObject("voiceNote")
-                val plainText = rich?.optString("text").orEmpty().ifBlank {
-                    if (voice == null) raw else ""
+                activeOnlinePeerId = conversation?.optString("otherUserId").orEmpty()
+                activeOnlinePeerPhotoUrl = conversation?.optString("otherUserAvatar")
+                    ?.takeIf { it.startsWith("https://") || it.startsWith("data:image/") }
+                val rows = response.optJSONArray("messages").toObjectList()
+                messages = rows.mapNotNull { row ->
+                    val raw = row.optString("message")
+                    val rich = runCatching { JSONObject(raw) }.getOrNull()
+                    val voice = rich?.optJSONObject("voiceNote")
+                    val plainText = rich?.optString("text").orEmpty().ifBlank {
+                        if (voice == null) raw else ""
+                    }
+                    val voiceStoragePath = voice?.optString("storagePath")?.takeIf { it.isNotBlank() }
+                    if (plainText.isBlank() && voice?.optString("url").isNullOrBlank() && voiceStoragePath == null) {
+                        return@mapNotNull null
+                    }
+                    val senderId = row.optString("senderId")
+                    val mine = senderId.isNotBlank() && senderId == myUserId
+                    OnlineChatMessage(
+                        id = row.optString("id"),
+                        sender = if (mine) "You" else row.optString("senderName", "Member"),
+                        senderId = senderId,
+                        text = plainText,
+                        voiceUrl = voice?.optString("url")?.takeIf { it.startsWith("https://") },
+                        voiceStoragePath = voiceStoragePath,
+                        voiceWaveformData = voice?.optJSONArray("waveformData")?.let { values ->
+                            (0 until values.length()).map { index -> values.optInt(index).coerceIn(0, 100) }.take(48)
+                        }.orEmpty(),
+                        durationSeconds = voice?.optInt("duration", 0) ?: 0,
+                        mine = mine
+                    )
                 }
-                val voiceStoragePath = voice?.optString("storagePath")?.takeIf { it.isNotBlank() }
-                if (plainText.isBlank() && voice?.optString("url").isNullOrBlank() && voiceStoragePath == null) return@mapNotNull null
-                val senderId = row.optString("senderId")
-                val mine = senderId.isNotBlank() && senderId == myUserId
-                OnlineChatMessage(
-                    id = row.optString("id"),
-                    sender = if (mine) "You" else row.optString("senderName", "Member"),
-                    senderId = senderId,
-                    text = plainText,
-                    voiceUrl = voice?.optString("url")?.takeIf { it.startsWith("https://") },
-                    voiceStoragePath = voiceStoragePath,
-                    voiceWaveformData = voice?.optJSONArray("waveformData")?.let { values ->
-                        (0 until values.length()).map { index -> values.optInt(index).coerceIn(0, 100) }.take(48)
-                    }.orEmpty(),
-                    durationSeconds = voice?.optInt("duration", 0) ?: 0,
-                    mine = mine
-                )
-            }
-            notice = ""
-            true
-        } catch (cancelled: CancellationException) {
-            throw cancelled
+                notice = ""
+                true
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (error: Exception) {
                 notice = error.message ?: "Could not load this conversation."
                 false
