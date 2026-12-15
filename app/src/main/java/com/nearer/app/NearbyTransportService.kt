@@ -697,7 +697,11 @@ override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         hyperTransferTcpManager?.close()
         hyperTransferTcpManager = null
         hyperTransferApprovals.clearAll()
-        nearbyTransport.stop()
+        // A service can be created before either lifecycle entry point completes.
+        // Also clean up a partially completed initializer if transport construction succeeded.
+        if (this::nearbyTransport.isInitialized) {
+            nearbyTransport.stop()
+        }
         super.onDestroy()
     }
 }
