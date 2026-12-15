@@ -139,7 +139,6 @@ internal fun PeopleScreen(
     scanning: Boolean,
     onSelectMeshRecipient: (String) -> Unit,
     onOpenChat: () -> Unit,
-    onFindNearby: () -> Unit,
     onConnectNearby: (String) -> Unit,
     onOpenShare: (String) -> Unit,
     onOpenGames: (String, String) -> Unit
@@ -153,7 +152,6 @@ internal fun PeopleScreen(
     LaunchedEffect(Unit) {
         savedPeople.clear()
         savedPeople.addAll(NeaRerPeopleDirectory.saved(context))
-        if (!scanning) onFindNearby()
     }
 
     LaunchedEffect(hybridPeerStableIds, meshRecipients) {
