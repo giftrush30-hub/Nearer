@@ -599,14 +599,29 @@ private fun NeaRerVectorAvatarPortrait(
                 }
             }
         }
-        // Three gentle eye shapes give the eight portraits more individual character.
-        // Every option stays soft and open so no face reads as stern or frightening.
+        // Each portrait has its own gentle eye and brow character, while all expressions
+        // remain open, calm and welcoming at small avatar sizes.
+        val irisColor = when (avatar.id) {
+            "aurora" -> Color(0xFF80533F)
+            "spark" -> Color(0xFF56372F)
+            "wave" -> Color(0xFF967044)
+            "sun" -> Color(0xFF684332)
+            "orbit" -> Color(0xFF8B5B3D)
+            "bloom" -> Color(0xFF765044)
+            "leaf" -> Color(0xFF694A36)
+            else -> Color(0xFF94643E)
+        }
         for (x in listOf(0.365f, 0.635f)) {
             val brow = Path().apply {
                 moveTo(w * (x - 0.052f), h * 0.405f)
-                quadraticTo(w * x, h * (if (avatar.eyeShape % 3 == 2) 0.378f else 0.384f), w * (x + 0.052f), h * 0.405f)
+                quadraticTo(
+                    w * x,
+                    h * (if (avatar.eyeShape % 3 == 2) 0.379f else if (avatar.eyeShape % 3 == 1) 0.386f else 0.383f),
+                    w * (x + 0.052f),
+                    h * 0.405f
+                )
             }
-            drawPath(brow, avatar.hair.copy(alpha = 0.76f), style = Stroke(width = w * 0.010f))
+            drawPath(brow, avatar.hair.copy(alpha = 0.70f), style = Stroke(width = w * 0.009f))
             val eyeWhite = Path().apply {
                 when (avatar.eyeShape % 3) {
                     0 -> addOval(androidx.compose.ui.geometry.Rect(w * (x - 0.046f), h * 0.432f, w * (x + 0.046f), h * 0.490f))
@@ -620,37 +635,42 @@ private fun NeaRerVectorAvatarPortrait(
                 }
             }
             drawPath(eyeWhite, Color(0xFFFFF8F0))
-            val irisWidth = if (avatar.eyeShape % 3 == 2) 0.039f else 0.042f
-            drawOval(Color(0xFF8A5A43), p(x - irisWidth / 2f + gazeOffsetX, 0.438f + gazeOffsetY), Size(w * irisWidth, h * 0.047f))
-            drawOval(Color(0xFF30252A), p(x - 0.012f + gazeOffsetX, 0.441f + gazeOffsetY), Size(w * 0.024f, h * 0.039f))
-            drawCircle(Color.White.copy(alpha = 0.98f), w * 0.011f, p(x - 0.010f + gazeOffsetX, 0.447f + gazeOffsetY))
-            drawCircle(Color.White.copy(alpha = 0.62f), w * 0.0045f, p(x + 0.014f + gazeOffsetX, 0.463f + gazeOffsetY))
-            drawArc(avatar.hair.copy(alpha = 0.24f), 190f, 160f, false,
-                p(x - 0.048f, 0.427f), Size(w * 0.096f, h * 0.064f), style = Stroke(width = w * 0.005f))
+            val irisWidth = if (avatar.eyeShape % 3 == 2) 0.038f else 0.041f
+            drawOval(irisColor.copy(red = (irisColor.red * 0.88f).coerceAtLeast(0f)), p(x - irisWidth / 2f + gazeOffsetX, 0.438f + gazeOffsetY), Size(w * irisWidth, h * 0.047f))
+            drawOval(irisColor, p(x - irisWidth * 0.39f + gazeOffsetX, 0.440f + gazeOffsetY), Size(w * irisWidth * 0.78f, h * 0.043f))
+            drawOval(Color(0xFF30252A), p(x - 0.0105f + gazeOffsetX, 0.442f + gazeOffsetY), Size(w * 0.021f, h * 0.036f))
+            drawCircle(Color.White.copy(alpha = 0.98f), w * 0.010f, p(x - 0.010f + gazeOffsetX, 0.447f + gazeOffsetY))
+            drawCircle(Color.White.copy(alpha = 0.58f), w * 0.004f, p(x + 0.013f + gazeOffsetX, 0.463f + gazeOffsetY))
+            drawArc(avatar.hair.copy(alpha = 0.20f), 190f, 160f, false,
+                p(x - 0.048f, 0.427f), Size(w * 0.096f, h * 0.064f), style = Stroke(width = w * 0.004f))
         }
-        // Nose, warm cheeks and a clear friendly smile.
-        drawLine(Color(0xFF805A4B).copy(alpha = 0.25f), p(0.505f, 0.475f), p(0.49f, 0.545f), w * 0.010f)
-        drawArc(Color(0xFF805A4B).copy(alpha = 0.42f), 15f, 150f, false, p(0.465f, 0.535f), Size(w * 0.075f, h * 0.035f), style = Stroke(w * 0.009f))
-        drawCircle(Color(0xFF805A4B).copy(alpha = 0.30f), w * 0.006f, p(0.47f, 0.566f))
-        drawCircle(Color(0xFF805A4B).copy(alpha = 0.30f), w * 0.006f, p(0.53f, 0.566f))
-        drawCircle(Color(0xFFE98B83).copy(alpha = 0.30f), w * 0.055f, p(0.34f, 0.57f))
-        drawCircle(Color(0xFFE98B83).copy(alpha = 0.30f), w * 0.055f, p(0.66f, 0.57f))
-        // A small, softly rounded smile (not a wide open mouth or sharp grin).
-        val smileDepth = 0.030f + smileAmount * 0.018f
+        // A delicate nose, softly blended cheeks and a small relaxed smile.
+        drawLine(Color(0xFF805A4B).copy(alpha = 0.19f), p(0.505f, 0.478f), p(0.495f, 0.542f), w * 0.008f)
+        drawArc(Color(0xFF805A4B).copy(alpha = 0.32f), 15f, 150f, false, p(0.466f, 0.535f), Size(w * 0.068f, h * 0.032f), style = Stroke(w * 0.007f))
+        drawCircle(Color(0xFF805A4B).copy(alpha = 0.24f), w * 0.005f, p(0.475f, 0.565f))
+        drawCircle(Color(0xFF805A4B).copy(alpha = 0.24f), w * 0.005f, p(0.525f, 0.565f))
+        drawOval(Color(0xFFFFA39A).copy(alpha = 0.13f), p(0.285f, 0.548f), Size(w * 0.12f, h * 0.075f))
+        drawOval(Color(0xFFFFA39A).copy(alpha = 0.13f), p(0.595f, 0.548f), Size(w * 0.12f, h * 0.075f))
+        drawCircle(Color(0xFFE98B83).copy(alpha = 0.19f), w * 0.045f, p(0.34f, 0.57f))
+        drawCircle(Color(0xFFE98B83).copy(alpha = 0.19f), w * 0.045f, p(0.66f, 0.57f))
+        // A consistent closed, rounded smile; only its curve changes slightly over time.
+        val smileDepth = 0.029f + smileAmount * 0.014f
         val smile = Path().apply {
-            moveTo(w * 0.405f, h * 0.626f)
-            quadraticTo(w * 0.50f, h * (0.626f + smileDepth), w * 0.595f, h * 0.626f)
-            quadraticTo(w * 0.50f, h * (0.641f + smileAmount * 0.012f), w * 0.405f, h * 0.626f)
+            moveTo(w * 0.414f, h * 0.626f)
+            quadraticTo(w * 0.50f, h * (0.626f + smileDepth), w * 0.586f, h * 0.626f)
+            quadraticTo(w * 0.50f, h * (0.640f + smileAmount * 0.009f), w * 0.414f, h * 0.626f)
             close()
         }
-        drawPath(smile, Color(0xFF985C58).copy(alpha = 0.86f))
+        drawPath(smile, Color(0xFF985C58).copy(alpha = 0.78f))
+        drawCircle(Color(0xFF985C58).copy(alpha = 0.35f), w * 0.0045f, p(0.414f, 0.626f))
+        drawCircle(Color(0xFF985C58).copy(alpha = 0.35f), w * 0.0045f, p(0.586f, 0.626f))
         val softTeeth = Path().apply {
-            moveTo(w * 0.438f, h * 0.628f)
-            quadraticTo(w * 0.50f, h * 0.644f, w * 0.562f, h * 0.628f)
-            quadraticTo(w * 0.50f, h * 0.637f, w * 0.438f, h * 0.628f)
+            moveTo(w * 0.444f, h * 0.628f)
+            quadraticTo(w * 0.50f, h * 0.640f, w * 0.556f, h * 0.628f)
+            quadraticTo(w * 0.50f, h * 0.635f, w * 0.444f, h * 0.628f)
             close()
         }
-        drawPath(softTeeth, Color(0xFFFFEDE0).copy(alpha = 0.48f + smileAmount * 0.24f))
+        drawPath(softTeeth, Color(0xFFFFF0E4).copy(alpha = 0.42f + smileAmount * 0.20f))
         // Soft cheek and forehead highlights add dimension without a plastic 3D effect.
         drawOval(Color.White.copy(alpha = 0.12f), p(0.31f, 0.31f), Size(w * 0.10f, h * 0.19f))
         // Optional glasses / headwear details distinguish the selected identities.
