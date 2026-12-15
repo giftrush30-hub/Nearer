@@ -128,6 +128,12 @@ internal fun nearerAvatarMotionPhaseMillis(avatarId: String): Int =
 /** Animate only the active choice; the large selected portrait remains expressive. */
 internal fun nearerAvatarChoiceShouldAnimate(isSelected: Boolean): Boolean = isSelected
 
+/** Older Android releases do not expose ValueAnimator.areAnimatorsEnabled(). */
+internal fun nearerAvatarSystemAnimationsEnabled(
+    sdkInt: Int,
+    platformAnimationsEnabled: Boolean
+): Boolean = sdkInt < 26 || platformAnimationsEnabled
+
 internal data class NeaRerAvatarMotionProfile(
     val breathingMillis: Int,
     val swayMillis: Int,
@@ -214,11 +220,12 @@ internal fun NeaRerAvatarBadge(
     // ValueAnimator.areAnimatorsEnabled() exists from API 26 (Android 8.0).
     // Older supported phones keep the lightweight avatar motion enabled without calling
     // an unavailable framework method.
-    val systemAnimationsEnabled = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+    val platformAnimationsEnabled = Build.VERSION.SDK_INT < Build.VERSION_CODES.O ||
         ValueAnimator.areAnimatorsEnabled()
-    } else {
-        true
-    }
+    val systemAnimationsEnabled = nearerAvatarSystemAnimationsEnabled(
+        Build.VERSION.SDK_INT,
+        platformAnimationsEnabled
+    )
     val motionEnabled = animateMotion && systemAnimationsEnabled
     val motionProfile = nearerAvatarMotionProfile(avatar.id)
     val breathingDuration = motionProfile.breathingMillis
