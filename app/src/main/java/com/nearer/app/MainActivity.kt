@@ -449,6 +449,21 @@ class MainActivity : ComponentActivity() {
                             )
                         }
                     }
+                    val wasActiveEndpoint = hybridConnectedEndpoint == id
+                    val lostLudoPeer = activeGame?.let { game ->
+                        NearbyPeerDisconnectPolicy.shouldPauseLudo(
+                            disconnectedPeerId = stableId,
+                            isHost = game.isHost,
+                            hostPeerId = game.hostPeerId,
+                            remotePeerIds = game.remotePeerIds.values.toList()
+                        )
+                    } == true
+                    val lostInvitePeer = NearbyPeerDisconnectPolicy.isSamePeer(
+                        stableId, incomingGameInvite?.senderPeerId
+                    )
+                    val lostQueuedTransferPeer = NearbyPeerDisconnectPolicy.isSamePeer(
+                        stableId, nearbyQueuePeerStableId
+                    )
                     requeueInFlightChatMessages(stableId)
                     connectedNearbyPeers.remove(id)
                     hybridPeerAvatarIds.remove(id)
@@ -457,23 +472,71 @@ class MainActivity : ComponentActivity() {
                     contactIdentityPeerOptIns.remove(stableId)
                     contactIdentitySentForMutualOptIn.remove(stableId)
                     verifiedPeerPhoneNumbers.remove(stableId)
-                    hybridConnected = false
-                    hybridConnectedEndpoint = null
-                    hybridConnectedStableId = null
-                    if (outgoingTransferId?.startsWith("nearby:") == true) {
-                        outgoingTransferPaused = true
-                        chatNotice = "Connection ended. Your saved transfer can continue when the same phone reconnects."
-                    }
-                    activeGame = activeGame?.let { it.copy(ready = false) }
-                    incomingGameInvite = null
                     val lastName = hybridPeers.remove(id) ?: name
                     recordRecentlySeen(stableId.ifBlank { id }, lastName)
-                    pendingHybridEndpoint = null
-                    connectedDeviceName = null
-                    chatReady = false
-                    connectionMessage = "Not connected"
-                    chatNotice = if (activeGame != null) "Connection paused. Your Ludo match is saved here; reconnect to $lastName to continue." else "Nearby connection ended. Search again to reconnect."
-                    if (activeGame != null) communityNotice = "Ludo paused — waiting for $lastName to reconnect."
+
+                    // Keep the selected person's direct route when possible. Losing one
+                    // endpoint must not erase another authenticated connection or make
+                    // Chats/Share/Games appear globally disconnected.
+                    val selectedConnectedEndpoint = selectedMeshRecipientId?.let { selectedId ->
+                        connectedNearbyPeers.entries.firstOrNull { (endpointId, _) ->
+                            NearbyPeerDisconnectPolicy.isSamePeer(
+                                selectedId, hybridPeerStableIds[endpointId]
+                            )
+                        }
+                    }
+                    val currentActiveEndpointStillConnected =
+                        hybridConnectedEndpoint?.let { it in connectedNearbyPeers } == true
+                    when {
+                        selectedConnectedEndpoint != null -> {
+                            hybridConnected = true
+                            hybridConnectedEndpoint = selectedConnectedEndpoint.key
+                            hybridConnectedStableId = NeaRerIdentity.normalize(
+                                hybridPeerStableIds[selectedConnectedEndpoint.key]
+                            )
+                            connectedDeviceName = selectedConnectedEndpoint.value
+                            chatReady = true
+                            connectionMessage = "Connected securely nearby."
+                        }
+                        currentActiveEndpointStillConnected -> {
+                            hybridConnected = true
+                        }
+                        else -> {
+                            hybridConnectedEndpoint = null
+                            hybridConnectedStableId = null
+                            hybridConnected = connectedNearbyPeers.isNotEmpty()
+                            connectedDeviceName = null
+                            chatReady = false
+                            connectionMessage = if (hybridConnected) {
+                                "Another nearby person is still connected. Choose them in People or Chats."
+                            } else {
+                                "Not connected"
+                            }
+                        }
+                    }
+
+                    val lostActiveTransfer = wasActiveEndpoint || lostQueuedTransferPeer
+                    if (lostActiveTransfer && outgoingTransferId?.startsWith("nearby:") == true) {
+                        outgoingTransferPaused = true
+                    }
+                    if (lostLudoPeer) {
+                        activeGame = activeGame?.let { it.copy(ready = false) }
+                    }
+                    if (lostInvitePeer) incomingGameInvite = null
+                    if (pendingHybridEndpoint == id) {
+                        pendingHybridEndpoint = null
+                        incomingRequesterName = null
+                    }
+
+                    chatNotice = when {
+                        lostLudoPeer -> "Connection paused. Your Ludo match is saved here; reconnect to $lastName to continue."
+                        lostActiveTransfer && outgoingTransferId?.startsWith("nearby:") == true ->
+                            "Connection ended. Your saved transfer can continue when the same phone reconnects."
+                        else -> chatNotice
+                    }
+                    if (lostLudoPeer) {
+                        communityNotice = "Ludo paused — waiting for $lastName to reconnect."
+                    }
                 }
             }
             override fun onMessage(id: String, senderName: String, messageId: String, body: String, acknowledge: () -> Boolean) {
