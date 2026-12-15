@@ -2037,14 +2037,20 @@ class MainActivity : ComponentActivity() {
      */
     private fun clearNearbyPresenceAfterServiceLoss() {
         val lostPeers = hybridPeerStableIds.toMap()
-        lostPeers.forEach { (endpointId, rawPeerId) ->
-            val peerId = NeaRerIdentity.normalize(rawPeerId) ?: return@forEach
+        val lostPeerIds = (lostPeers.values + meshRecipients.keys)
+            .mapNotNull(NeaRerIdentity::normalize)
+            .toSet()
+        lostPeerIds.forEach { peerId ->
             requeueInFlightChatMessages(peerId)
             NeaRerPeopleDirectory.markUnavailable(this, peerId)
             contactIdentityPeerOptIns.remove(peerId)
             contactIdentitySentForMutualOptIn.remove(peerId)
             verifiedPeerPhoneNumbers.remove(peerId)
-            hybridPeers[endpointId]?.let { recordRecentlySeen(peerId, it) }
+            val directName = lostPeers.entries.firstOrNull { (_, value) ->
+                NeaRerIdentity.normalize(value) == peerId
+            }?.key?.let { hybridPeers[it] }
+            val peerName = directName ?: meshRecipients[peerId]?.displayName
+            peerName?.let { recordRecentlySeen(peerId, it) }
         }
         connectedNearbyPeers.clear()
         hybridPeers.clear()
