@@ -123,7 +123,9 @@ internal fun OnlineChatsScreen(
             true
         } catch (cancelled: CancellationException) {
             throw cancelled
-        } catch (error: Exception) {
+        } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
             notice = error.message ?: "Could not load your online conversations."
             false
         }
@@ -137,7 +139,9 @@ internal fun OnlineChatsScreen(
             if (contacts.isEmpty()) notice = "No matching members were found."
         } catch (cancelled: CancellationException) {
             throw cancelled
-        } catch (error: Exception) {
+        } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
             notice = error.message ?: "Could not search online members."
         }
     }
@@ -158,6 +162,8 @@ internal fun OnlineChatsScreen(
                     ?: throw IllegalStateException("This member profile is not available.")
             } catch (error: CancellationException) {
                 throw error
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (error: Exception) {
                 profileError = error.message ?: "Could not load this member's profile."
             } finally {
@@ -204,7 +210,9 @@ internal fun OnlineChatsScreen(
             true
         } catch (cancelled: CancellationException) {
             throw cancelled
-        } catch (error: Exception) {
+        } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
             notice = error.message ?: "Could not load this conversation."
             false
         }
@@ -217,6 +225,8 @@ internal fun OnlineChatsScreen(
                 val account = NeaRerOnlineApi.getMyAccount(token)
                 myUserId = account.optJSONObject("user")?.optString("id").orEmpty()
                 if (myUserId.isNotBlank()) pendingVoiceNotes = OnlineVoiceNoteQueue(context).listForAccount(myUserId)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (error: Exception) {
                 notice = error.message ?: "Could not verify your online account."
             }
@@ -291,6 +301,8 @@ internal fun OnlineChatsScreen(
                 NeaRerOnlineApi.sendMessage(accessToken, id, message = body)
                 draft = ""
                 loadMessages(id)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (error: Exception) {
                 notice = error.message ?: "Message could not be sent."
             } finally {
@@ -436,7 +448,9 @@ internal fun OnlineChatsScreen(
                                     selectedConversationId = id
                                     loadConversations()
                                 } else notice = "Could not start that conversation."
-                            } catch (error: Exception) {
+                            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
                                 notice = error.message ?: "Could not start that conversation."
                             } finally { busy = false }
                         }
@@ -517,7 +531,9 @@ internal fun OnlineChatsScreen(
                                             pendingVoiceNotes = OnlineVoiceNoteQueue(context).listForAccount(myUserId)
                                             loadMessages(pending.conversationId)
                                             notice = if (cleaned) "Saved voice note sent." else "The voice note was sent, but NeaRer could not fully clean its local queue. Check the conversation before retrying anything."
-                                        } catch (error: Exception) {
+                                        } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
                                             notice = error.message ?: "Voice note is still saved. Please retry."
                                         } finally { busy = false }
                                     }
@@ -636,7 +652,9 @@ internal fun OnlineChatsScreen(
                             pendingVoiceNotes = queue.listForAccount(myUserId)
                             loadMessages(id)
                             notice = if (cleaned) "Voice note sent to your online chat." else "The voice note was sent, but NeaRer could not fully clean its local queue. Check the conversation before retrying anything."
-                        } catch (error: Exception) {
+                        } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
                             pendingVoiceNotes = OnlineVoiceNoteQueue(context).listForAccount(myUserId)
                             notice = error.message ?: "Your recording is saved on this phone. Retry it when your connection is stable."
                         } finally {
@@ -697,7 +715,9 @@ internal fun OnlineChatsScreen(
                                                 }
                                                 forwardingMessage = null
                                                 notice = if (sourceMessage.voiceStoragePath != null) "Voice note forwarded to $destinationName." else "Message forwarded to $destinationName."
-                                            } catch (error: Exception) {
+                                            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
                                                 notice = error.message ?: "Message could not be forwarded."
                                             } finally {
                                                 busy = false
@@ -797,7 +817,9 @@ internal fun OnlineChatsScreen(
                                     loadConversations()
                                     loadMessages(id)
                                     notice = "Your online group is ready."
-                                } catch (error: Exception) {
+                                } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
                                     notice = error.message ?: "Could not create this group."
                                 } finally { busy = false }
                             }
