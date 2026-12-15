@@ -38,6 +38,7 @@ internal class NeaRerChatRealtimeClient(
     private var reconnectAttempt = 0
     private var reconnectJob: Job? = null
     private var heartbeatJob: Job? = null
+    private var joinTimeoutJob: Job? = null
 
     fun connect() {
         if (topic.isBlank() || expectedId.isBlank()) {
@@ -65,6 +66,14 @@ internal class NeaRerChatRealtimeClient(
                         }
                         socket = webSocket
                         refs.set(1)
+                        joinTimeoutJob?.cancel()
+                        joinTimeoutJob = scope.launch {
+                            delay(15_000L)
+                            if (!closed && attemptGeneration == generation && heartbeatJob == null) {
+                                onStatus("Reconnecting")
+                                scheduleReconnect()
+                            }
+                        }
                         val join = NeaRerChatRealtimeProtocol.joinFrame(
                             topic = "realtime:$topic",
                             accessToken = credentials.accessToken
@@ -80,6 +89,8 @@ internal class NeaRerChatRealtimeClient(
                         val frame = runCatching { JSONObject(text) }.getOrNull() ?: return
                         when {
                             NeaRerChatRealtimeProtocol.isJoinAccepted(frame) -> {
+                                joinTimeoutJob?.cancel()
+                                joinTimeoutJob = null
                                 reconnectAttempt = 0
                                 onStatus("Connected")
                                 onConnected()
@@ -94,7 +105,15 @@ internal class NeaRerChatRealtimeClient(
                                     frame, expectedId, inboxTopic
                                 )?.let(onMessage)
                             }
-                            frame.optString("event") in setOf("system", "phx_error", "phx_close") -> {
+                            frame.optString("event") == "system" -> {
+                                val status = frame.optJSONObject("payload")?.optString("status").orEmpty()
+                                if (status.equals("error", true) || status.equals("timeout", true)) {
+                                    onStatus("Reconnecting")
+                                    stopHeartbeat()
+                                    scheduleReconnect()
+                                }
+                            }
+                            frame.optString("event") in setOf("phx_error", "phx_close") -> {
                                 onStatus("Reconnecting")
                                 stopHeartbeat()
                                 scheduleReconnect()
@@ -146,6 +165,8 @@ internal class NeaRerChatRealtimeClient(
     private fun stopHeartbeat() {
         heartbeatJob?.cancel()
         heartbeatJob = null
+        joinTimeoutJob?.cancel()
+        joinTimeoutJob = null
     }
 
     @Synchronized
