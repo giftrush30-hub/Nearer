@@ -57,6 +57,10 @@ internal object NeaRerPeopleDirectoryPolicy {
     fun markUnavailable(existing: NeaRerPerson): NeaRerPerson =
         existing.copy(isNearby = false, isConnected = false)
 
+    /** A discovery miss clears nearby only; a lost authenticated endpoint clears both states. */
+    fun markEndpointLost(existing: NeaRerPerson, wasConnected: Boolean): NeaRerPerson =
+        if (wasConnected) markUnavailable(existing) else existing.copy(isNearby = false)
+
     /** Adds old saved IDs without overwriting richer records or inventing presence. */
     fun mergeLegacyIds(stored: List<NeaRerPerson>, legacyIds: Set<String>): List<NeaRerPerson> {
         val byId = stored.mapNotNull { person ->
@@ -162,6 +166,16 @@ internal object NeaRerPeopleDirectory {
         val index = entries.indexOfFirst { it.peerId == id }
         if (index < 0) return true
         entries[index] = NeaRerPeopleDirectoryPolicy.markUnavailable(entries[index])
+        return write(context, entries)
+    }
+
+    @Synchronized
+    fun markEndpointLost(context: Context, peerId: String?, wasConnected: Boolean): Boolean {
+        val id = NeaRerIdentity.normalize(peerId) ?: return false
+        val entries = read(context).toMutableList()
+        val index = entries.indexOfFirst { it.peerId == id }
+        if (index < 0) return true
+        entries[index] = NeaRerPeopleDirectoryPolicy.markEndpointLost(entries[index], wasConnected)
         return write(context, entries)
     }
 
