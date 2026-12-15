@@ -443,16 +443,31 @@ class NearbyTransportService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        inbox = NearbyIncomingMessageInbox(applicationContext)
+        // These constructors restore encrypted state and build transport managers on the
+        // service main thread. Trace them separately so a real-device system trace can
+        // identify which initialization stage, if any, delays foreground promotion.
+        android.os.Trace.beginSection("NeaRer.NearbyService.inboxInit")
+        try {
+            inbox = NearbyIncomingMessageInbox(applicationContext)
+        } finally {
+            android.os.Trace.endSection()
+        }
         createNotificationChannel()
         val preferences = getSharedPreferences("nearer_local", Context.MODE_PRIVATE)
         val ultraSpeedMode = preferences.getBoolean("ultra_speed_mode", false)
-        nearbyTransport = NearbyConnectionsTransport(
-            applicationContext,
-            ultraSpeedMode,
-            serviceListener
-        )
-        hyperTransferTcpManager = HyperTransferTcpSessionManager(
+        android.os.Trace.beginSection("NeaRer.NearbyService.transportInit")
+        try {
+            nearbyTransport = NearbyConnectionsTransport(
+                applicationContext,
+                ultraSpeedMode,
+                serviceListener
+            )
+        } finally {
+            android.os.Trace.endSection()
+        }
+        android.os.Trace.beginSection("NeaRer.NearbyService.hyperTransferInit")
+        hyperTransferTcpManager = try {
+            HyperTransferTcpSessionManager(
             context = applicationContext,
             coordinator = { wifiDirectCoordinator },
             currentLink = { wifiDirectLink },
@@ -498,6 +513,9 @@ class NearbyTransportService : Service() {
                 }
             }
         )
+        } finally {
+            android.os.Trace.endSection()
+        }
     }
 
 override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
