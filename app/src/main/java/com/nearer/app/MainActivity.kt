@@ -2051,6 +2051,19 @@ class MainActivity : ComponentActivity() {
         hybridPeerAvatarIds.clear()
         hybridPeerStableIds.clear()
         meshRecipients.clear()
+        groupShareProgress.keys.toList().forEach { endpointId ->
+            val progress = groupShareProgress[endpointId] ?: return@forEach
+            if (!progress.status.contains("saved", ignoreCase = true) &&
+                !progress.status.startsWith("Not sent:", ignoreCase = true)
+            ) {
+                groupShareProgress[endpointId] = progress.copy(
+                    status = "Connection lost. Waiting to reconnect…",
+                    paused = false,
+                    canPause = false
+                )
+            }
+        }
+        pendingHyperTransferOffer = null
         hybridSearching = false
         pendingHybridEndpoint = null
         incomingRequesterName = null
