@@ -138,6 +138,10 @@ internal fun nearerAvatarSystemAnimationsEnabled(
 internal fun nearerAvatarEyeOpening(blinkAmount: Float): Float =
     1f - blinkAmount.coerceIn(0f, 1f)
 
+/** Scale eyelid contour offsets with the aperture so every eye shape closes cleanly. */
+internal fun nearerAvatarEyeContourOffset(offset: Float, blinkAmount: Float): Float =
+    offset * nearerAvatarEyeOpening(blinkAmount)
+
 internal data class NeaRerAvatarMotionProfile(
     val breathingMillis: Int,
     val swayMillis: Int,
@@ -356,19 +360,30 @@ internal fun NeaRerAvatarBadge(
         label = "avatar-changing-smile"
     ) else remember { mutableFloatStateOf(0.22f) }
 
-    // A relaxed blink with a long open-eye interval and a quick close/open.
+    // Mostly single blinks, with an occasional paired blink in a longer three-beat cycle.
+    // The extra pause makes the pattern less metronomic without adding random state or work.
     val blink = if (motionEnabled) motion.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
             animation = keyframes {
-                durationMillis = blinkDuration
+                durationMillis = blinkDuration * 3
                 0f at 0
+                // First relaxed blink.
                 0f at blinkDuration - blinkLead
                 0.82f at blinkDuration - blinkLead + 80
                 1f at blinkDuration - blinkLead + 140
                 0f at blinkDuration - blinkLead + 230
-                0f at blinkDuration
+                // A second single blink, then a short double-blink flourish.
+                0f at blinkDuration * 2 - blinkLead
+                0.82f at blinkDuration * 2 - blinkLead + 80
+                1f at blinkDuration * 2 - blinkLead + 140
+                0f at blinkDuration * 2 - blinkLead + 230
+                0f at blinkDuration * 2 - blinkLead + 360
+                0.82f at blinkDuration * 2 - blinkLead + 440
+                1f at blinkDuration * 2 - blinkLead + 500
+                0f at blinkDuration * 2 - blinkLead + 590
+                0f at blinkDuration * 3
             },
             initialStartOffset = StartOffset(nearerAvatarMotionPhaseMillis(avatar.id), StartOffsetType.FastForward)
         ),
@@ -663,8 +678,18 @@ private fun NeaRerVectorAvatarPortrait(
                     0 -> addOval(androidx.compose.ui.geometry.Rect(w * (x - 0.046f), h * eyeTop, w * (x + 0.046f), h * eyeBottom))
                     1 -> {
                         moveTo(w * (x - 0.049f), h * eyeCenterY)
-                        quadraticTo(w * x, h * (eyeTop - 0.014f), w * (x + 0.049f), h * eyeCenterY)
-                        quadraticTo(w * x, h * (eyeBottom + 0.010f), w * (x - 0.049f), h * eyeCenterY)
+                        quadraticTo(
+                            w * x,
+                            h * (eyeTop - nearerAvatarEyeContourOffset(0.014f, blinkAmount)),
+                            w * (x + 0.049f),
+                            h * eyeCenterY
+                        )
+                        quadraticTo(
+                            w * x,
+                            h * (eyeBottom + nearerAvatarEyeContourOffset(0.010f, blinkAmount)),
+                            w * (x - 0.049f),
+                            h * eyeCenterY
+                        )
                         close()
                     }
                     else -> addOval(androidx.compose.ui.geometry.Rect(w * (x - 0.041f), h * (eyeTop - 0.004f), w * (x + 0.041f), h * (eyeBottom + 0.004f)))
