@@ -30,6 +30,18 @@ class NeaRerAvatarMotionProfileTest {
     }
 
     @Test
+    fun olderAndroidVersionsDoNotCallTheUnavailableAnimatorSettingsApi() {
+        assertEquals(true, nearerAvatarSystemAnimationsEnabled(24, false))
+        assertEquals(true, nearerAvatarSystemAnimationsEnabled(25, false))
+    }
+
+    @Test
+    fun newerAndroidVersionsRespectTheSystemAnimationSetting() {
+        assertEquals(false, nearerAvatarSystemAnimationsEnabled(26, false))
+        assertEquals(true, nearerAvatarSystemAnimationsEnabled(35, true))
+    }
+
+    @Test
     fun onlyTheSelectedAvatarChoiceAnimatesInThePicker() {
         assertTrue(nearerAvatarChoiceShouldAnimate(true))
         assertEquals(false, nearerAvatarChoiceShouldAnimate(false))
