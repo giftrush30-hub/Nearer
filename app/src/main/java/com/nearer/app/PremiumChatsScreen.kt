@@ -735,9 +735,10 @@ private fun PremiumChatsInboxScreen(
         }
     }
 
-    LaunchedEffect(onlineToken) {
+    LaunchedEffect(onlineMode, onlineToken) {
         onlineUserId = ""
-        if (!onlineToken.isNullOrBlank()) {
+        // Offline mode must not make even an account-identity request.
+        if (onlineMode && !onlineToken.isNullOrBlank()) {
             try {
                 val account = NeaRerOnlineApi.getMyAccount(onlineToken)
                 onlineUserId = account.optJSONObject("user")?.optString("id").orEmpty()
