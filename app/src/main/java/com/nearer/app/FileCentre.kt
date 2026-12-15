@@ -1335,9 +1335,13 @@ internal fun FileCentreScreen(
             mediaPageOffsets = scanReport.nextOffsets
             mediaHasMore = scanReport.hasMoreCategories
             val refreshedItems = scanReport.items
-            val refreshedCategories = if (category == FileCentreCategory.ALL_FILES) {
-                setOf(FileCentreCategory.PICTURES, FileCentreCategory.VIDEOS, FileCentreCategory.MUSIC)
-            } else setOf(category)
+            // Category navigation can trigger a partial scan too. Keep the last
+            // known-good entries for categories whose access/provider query failed.
+            val refreshedCategories = FileCentreMediaPermissionPolicy.refreshedCategories(
+                category,
+                scanReport.unavailableCategories,
+                scanReport.failedCategories
+            )
             items.removeAll { it.category in refreshedCategories }
             items.addAll(refreshedItems)
             lastMediaScanCategory = category
