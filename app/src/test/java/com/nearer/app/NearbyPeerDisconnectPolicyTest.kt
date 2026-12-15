@@ -23,6 +23,14 @@ class NearbyPeerDisconnectPolicyTest {
         assertTrue(NearbyPeerDisconnectPolicy.endpointForPeer(null, endpoints) == null)
     }
 
+    @Test fun selectedPeerRouteCannotBorrowAnotherConnectedEndpoint() {
+        val connected = setOf("endpoint-a", "endpoint-b")
+        assertTrue(NearbyPeerDisconnectPolicy.isSelectedPeerDirectlyConnected(peerA, peerA, "endpoint-a", connected))
+        assertFalse(NearbyPeerDisconnectPolicy.isSelectedPeerDirectlyConnected(peerB, peerA, "endpoint-a", connected))
+        assertFalse(NearbyPeerDisconnectPolicy.isSelectedPeerDirectlyConnected(peerA, peerA, "endpoint-gone", connected))
+        assertTrue(NearbyPeerDisconnectPolicy.isSelectedPeerDirectlyConnected(null, peerA, "endpoint-a", connected))
+    }
+
     @Test fun hostGamePausesOnlyWhenAnActualRemotePlayerDisconnects() {
         assertTrue(NearbyPeerDisconnectPolicy.shouldPauseLudo(peerA, true, null, listOf(peerA, peerB)))
         assertFalse(NearbyPeerDisconnectPolicy.shouldPauseLudo("23456789ABCF", true, null, listOf(peerA, peerB)))
