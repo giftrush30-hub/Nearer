@@ -46,7 +46,7 @@ Every shortcut must preserve the selected person's stable ID. It must not merely
 1. Connect phones A and B to one host. Select A in People/Chats, then connect B. Confirm Chat file/voice actions still address A, not whichever phone connected last.
 2. Select B and confirm the direct route changes to B. Disconnect A; B must remain connected and usable.
 3. Start a Ludo match with A and receive an unrelated invite from B. Disconnect B; A's match must continue and B's invite must clear only if B was its sender.
-4. Queue a transfer to A, disconnect B, and confirm A's transfer is not paused or redirected. Disconnect A and confirm its own transfer is safely paused.
+4. Queue a single file, a multi-file batch, and a folder to A. Disconnect B and confirm none is redirected to B or paused by B's loss. Disconnect A and confirm A's own transfer is safely paused. For group Share, disconnect one selected recipient during preparation and confirm only the remaining selected recipients receive the files.
 5. Force the Nearby service to restart. Confirm all live presence disappears, saved people remain, and Chat history is preserved.
 6. Discover an unconnected advertisement. Confirm it cannot be saved as a trusted person until the direct identity handshake succeeds.
 
