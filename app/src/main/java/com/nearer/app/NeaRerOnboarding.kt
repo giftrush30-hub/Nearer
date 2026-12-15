@@ -134,6 +134,10 @@ internal fun nearerAvatarSystemAnimationsEnabled(
     platformAnimationsEnabled: Boolean
 ): Boolean = sdkInt < 26 || platformAnimationsEnabled
 
+/** Convert blink progress into the remaining visible eye aperture. */
+internal fun nearerAvatarEyeOpening(blinkAmount: Float): Float =
+    1f - blinkAmount.coerceIn(0f, 1f)
+
 internal data class NeaRerAvatarMotionProfile(
     val breathingMillis: Int,
     val swayMillis: Int,
@@ -214,7 +218,6 @@ internal fun NeaRerAvatarBadge(
 ) {
     // Keep stable IDs so existing saved profile choices continue to resolve.
     val avatar = NeaRerAvatarChoices.firstOrNull { it.id == avatarId } ?: NeaRerAvatarChoices.first()
-    val portraitIndex = nearerAvatarPortraitIndex(avatar.id)
     // Every illustrated identity receives the same living treatment, with slightly varied rhythms
     // so a row of avatars does not look like a synchronized animation loop.
     // ValueAnimator.areAnimatorsEnabled() exists from API 26 (Android 8.0).
@@ -387,7 +390,8 @@ internal fun NeaRerAvatarBadge(
             gazeX = { gazeX.value },
             gazeY = { gazeY.value },
             smile = { expression.value },
-            blink = { blink.value }
+            blink = { blink.value },
+            glint = { eyeGlint.value }
         )
         // Lightweight eyelid pass: no extra bitmaps, network calls, or animation library.
         // Coordinates are normalized to the face crop and stay clipped to the portrait.
@@ -420,20 +424,7 @@ internal fun NeaRerAvatarBadge(
                                 topLeft = Offset(w * 0.615f, h * 0.535f),
                                 size = Size(w * 0.15f, h * 0.055f)
                             )
-                            // Small catchlights drift gently inside the illustrated eye area.
-                            val glint = eyeGlint.value
-                            drawCircle(
-                                color = Color.White.copy(alpha = 0.48f * (1f - amount)),
-                                radius = w * 0.007f,
-                                center = Offset(w * (0.365f + glint), h * 0.444f)
-                            )
-                            drawCircle(
-                                color = Color.White.copy(alpha = 0.48f),
-                                radius = w * 0.007f,
-                                center = Offset(w * (0.635f + glint), h * 0.444f)
-                            )
                             if (amount > 0.02f) {
-                                val lidPaint = avatar.skin.copy(alpha = amount)
                                 // The eye geometry itself closes below; this fine curved lid
                                 // line completes the closed-eye expression without a flat overlay.
                                 drawPath(
@@ -460,7 +451,8 @@ private fun NeaRerVectorAvatarPortrait(
     gazeX: () -> Float = { 0f },
     gazeY: () -> Float = { 0f },
     smile: () -> Float = { 0.5f },
-    blink: () -> Float = { 0f }
+    blink: () -> Float = { 0f },
+    glint: () -> Float = { 0f }
 ) {
     Canvas(modifier = modifier) {
         val w = size.width
@@ -469,10 +461,11 @@ private fun NeaRerVectorAvatarPortrait(
         // the onboarding/profile UI on every animation frame.
         val blinkAmount = blink().coerceIn(0f, 1f)
         // Close the eye aperture completely at the blink peak; gaze settles as the lids meet.
-        val eyeOpening = 1f - blinkAmount
+        val eyeOpening = nearerAvatarEyeOpening(blinkAmount)
         val gazeOffsetX = gazeX().coerceIn(-0.014f, 0.014f) * eyeOpening
         val gazeOffsetY = gazeY().coerceIn(-0.008f, 0.008f) * eyeOpening
         val smileAmount = smile().coerceIn(0f, 1f)
+        val glintOffset = glint().coerceIn(-0.012f, 0.012f)
         fun p(x: Float, y: Float) = Offset(w * x, h * y)
         val background = Brush.linearGradient(
             colors = listOf(avatar.tint.copy(alpha = 0.98f), avatar.tint.copy(alpha = 0.72f), Color(0xFF10233B)),
@@ -683,8 +676,10 @@ private fun NeaRerVectorAvatarPortrait(
             drawOval(irisColor.copy(red = (irisColor.red * 0.88f).coerceAtLeast(0f)), p(x - irisWidth / 2f + gazeOffsetX, irisTop), Size(w * irisWidth, h * 0.047f * eyeOpening))
             drawOval(irisColor, p(x - irisWidth * 0.39f + gazeOffsetX, irisTop + h * 0.002f * eyeOpening), Size(w * irisWidth * 0.78f, h * 0.043f * eyeOpening))
             drawOval(Color(0xFF30252A), p(x - 0.0105f + gazeOffsetX, 0.461f - 0.019f * eyeOpening + gazeOffsetY), Size(w * 0.021f, h * 0.036f * eyeOpening))
-            drawCircle(Color.White.copy(alpha = 0.98f * eyeOpening), w * 0.010f * eyeOpening, p(x - 0.010f + gazeOffsetX, 0.461f - 0.014f * eyeOpening + gazeOffsetY))
-            drawCircle(Color.White.copy(alpha = 0.58f * eyeOpening), w * 0.004f * eyeOpening, p(x + 0.013f + gazeOffsetX, 0.461f + 0.002f * eyeOpening + gazeOffsetY))
+            // Catchlights live inside the eye geometry, so they follow gaze and disappear
+            // completely at full closure instead of floating over a closed eyelid.
+            drawCircle(Color.White.copy(alpha = 0.98f * eyeOpening), w * 0.010f * eyeOpening, p(x - 0.010f + gazeOffsetX + glintOffset, 0.461f - 0.014f * eyeOpening + gazeOffsetY))
+            drawCircle(Color.White.copy(alpha = 0.58f * eyeOpening), w * 0.004f * eyeOpening, p(x + 0.013f + gazeOffsetX + glintOffset, 0.461f + 0.002f * eyeOpening + gazeOffsetY))
             drawArc(avatar.hair.copy(alpha = 0.20f), 190f, 160f, false,
                 p(x - 0.048f, 0.427f), Size(w * 0.096f, h * 0.064f), style = Stroke(width = w * 0.004f))
         }
