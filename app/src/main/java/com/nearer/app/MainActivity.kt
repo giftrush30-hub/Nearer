@@ -3907,7 +3907,8 @@ class MainActivity : ComponentActivity() {
                         !game.state.isFinished && game.state.players.size < 4
                     val alreadyJoined = if (senderPeerId.isNotBlank()) senderPeerId in game.remotePeerIds.values
                         else sender in game.remotePlayers.values
-                    if (rosterOpen && !alreadyJoined) {
+                    val invitedPeer = LudoInviteAdmissionPolicy.canAccept(game.restrictedInvitePeerIds, senderPeerId)
+                    if (rosterOpen && invitedPeer && !alreadyJoined) {
                         val nextColor = LudoColor.entries.firstOrNull { color -> game.state.players.none { it.color == color } }
                         if (nextColor != null) {
                             val names = game.state.players.associate { it.color to it.name }.toMutableMap()
@@ -3922,14 +3923,17 @@ class MainActivity : ComponentActivity() {
                                 ready = true,
                                 revision = game.revision + 1L,
                                 remotePlayers = remotes,
-                                remotePeerIds = remoteIds
+                                remotePeerIds = remoteIds,
+                                restrictedInvitePeerIds = LudoInviteAdmissionPolicy.afterAccept(
+                                    game.restrictedInvitePeerIds, senderPeerId
+                                )
                             )
                             activeGame = updated
                             sendLudoState(updated)
                             communityNotice = "$sender joined as ${nextColor.name}. ${expanded.players.size}/4 seats filled."
                         }
                     } else if (game.isHost && game.matchId == packet.optString("matchId") &&
-                        (if (senderPeerId.isNotBlank()) senderPeerId !in game.remotePeerIds.values else sender !in game.remotePlayers.values)) {
+                        !alreadyJoined) {
                         val rejection = "NR_COMMUNITY:" + JSONObject().put("type", "ludo_reject")
                             .put("matchId", game.matchId).put("reason", "room_closed")
                         if (senderPeerId.isNotBlank()) sendCommunityToPeerIds(rejection, setOf(senderPeerId))
@@ -4123,6 +4127,9 @@ class MainActivity : ComponentActivity() {
                 JSONObject().put("type", "ludo_invite")
                     .put("matchId", existing.matchId).put("sender", displayName)
             )
+            if (sent && targetPeerId != null && existing.restrictedInvitePeerIds != null) {
+                activeGame = existing.copy(restrictedInvitePeerIds = existing.restrictedInvitePeerIds + targetPeerId)
+            }
             clearTarget()
             communityNotice = when {
                 sent && targetName != null -> "Invitation sent to $targetName. ${existing.state.players.size}/4 seats filled."
@@ -4139,7 +4146,10 @@ class MainActivity : ComponentActivity() {
         }
         val id = UUID.randomUUID().toString()
         val initial = LudoEngine.newGame(mapOf(LudoColor.RED to displayName), playerColors = listOf(LudoColor.RED))
-        activeGame = LudoNetworkMatch(id, initial, LudoColor.RED, true, "Waiting for players…", false)
+        activeGame = LudoNetworkMatch(
+            id, initial, LudoColor.RED, true, "Waiting for players…", false,
+            restrictedInvitePeerIds = targetPeerId?.let { setOf(it) }
+        )
         gameChatMessages.clear()
         val sent = sendInvite(
             JSONObject().put("type", "ludo_invite").put("matchId", id).put("sender", displayName)

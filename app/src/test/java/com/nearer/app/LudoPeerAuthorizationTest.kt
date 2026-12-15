@@ -45,3 +45,31 @@ class LudoPeerAuthorizationTest {
         assertEquals(null, LudoPeerAuthorization.findRemoteColor(emptyMap(), names, "", "Alex", true))
     }
 }
+
+
+class LudoInviteAdmissionPolicyTest {
+    @Test fun openRoomsKeepTheirExistingJoinBehaviour() {
+        assertTrue(LudoInviteAdmissionPolicy.canAccept(null, "peer-a"))
+        assertTrue(LudoInviteAdmissionPolicy.canAccept(null, ""))
+    }
+
+    @Test fun targetedRoomOnlyAdmitsTheInvitedStablePeer() {
+        val invited = setOf("peer-a")
+        assertTrue(LudoInviteAdmissionPolicy.canAccept(invited, " peer-a "))
+        assertFalse(LudoInviteAdmissionPolicy.canAccept(invited, "peer-b"))
+        assertFalse(LudoInviteAdmissionPolicy.canAccept(invited, ""))
+    }
+
+    @Test fun acceptedPeerIsRemovedButRoomRemainsRestricted() {
+        val remaining = LudoInviteAdmissionPolicy.afterAccept(setOf("peer-a", "peer-b"), "peer-a")
+        assertEquals(setOf("peer-b"), remaining)
+        assertFalse(LudoInviteAdmissionPolicy.canAccept(remaining, "peer-a"))
+        assertTrue(LudoInviteAdmissionPolicy.canAccept(remaining, "peer-b"))
+    }
+
+    @Test fun emptyRestrictedSetDoesNotBecomeAnOpenRoom() {
+        val remaining = LudoInviteAdmissionPolicy.afterAccept(setOf("peer-a"), "peer-a")
+        assertEquals(emptySet<String>(), remaining)
+        assertFalse(LudoInviteAdmissionPolicy.canAccept(remaining, "peer-b"))
+    }
+}
