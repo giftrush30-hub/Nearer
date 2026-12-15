@@ -42,7 +42,7 @@ class OnlineChatPollingPolicyTest {
     @Test
     fun inboxRefreshesEveryThreeSeconds() {
         assertEquals(
-            30_000L,
+            3_000L,
             OnlineChatPollingPolicy.intervalMillis(
                 hasSession = true,
                 conversationId = null,
@@ -53,14 +53,13 @@ class OnlineChatPollingPolicyTest {
 
     @Test
     fun failedRefreshesBackOffAndAreCappedAtTwoMinutes() {
-        assertEquals(10_000L, OnlineChatPollingPolicy.nextDelayMillis(10_000L, 0))
-        assertEquals(6_000L, OnlineChatPollingPolicy.nextDelayMillis(10_000L, 1))
-        assertEquals(12_000L, OnlineChatPollingPolicy.nextDelayMillis(10_000L, 2))
-        assertEquals(24_000L, OnlineChatPollingPolicy.nextDelayMillis(10_000L, 3))
-        assertEquals(120_000L, OnlineChatPollingPolicy.nextDelayMillis(10_000L, 4))
-        assertEquals(120_000L, OnlineChatPollingPolicy.nextDelayMillis(10_000L, 10))
+        assertEquals(3_000L, OnlineChatPollingPolicy.nextDelayMillis(3_000L, 0))
+        assertEquals(6_000L, OnlineChatPollingPolicy.nextDelayMillis(3_000L, 1))
+        assertEquals(12_000L, OnlineChatPollingPolicy.nextDelayMillis(3_000L, 2))
+        assertEquals(24_000L, OnlineChatPollingPolicy.nextDelayMillis(3_000L, 3))
+        assertEquals(48_000L, OnlineChatPollingPolicy.nextDelayMillis(3_000L, 4))
+        assertEquals(120_000L, OnlineChatPollingPolicy.nextDelayMillis(3_000L, 10))
     }
-
     @Test
     fun successfulRefreshCanReturnToBaseInterval() {
         assertEquals(3_000L, OnlineChatPollingPolicy.nextDelayMillis(3_000L, 0))
