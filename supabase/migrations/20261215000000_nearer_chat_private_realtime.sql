@@ -41,7 +41,10 @@ declare
   participant record;
   event_payload jsonb;
 begin
-  event_payload := jsonb_build_object(
+  -- This entire trigger is best-effort. A broken topic lookup, permission
+  -- change, missing partition or Realtime outage must never block chat writes.
+  begin
+    event_payload := jsonb_build_object(
     'message_id', new.id,
     'conversation_id', new.conversation_id,
     'sender_id', new.sender_id,
@@ -89,11 +92,14 @@ begin
     exception when others then
       raise warning 'NeaRer inbox broadcast was skipped: %', SQLERRM;
     end;
-  end loop;
+    end loop;
+  exception when others then
+    raise warning 'NeaRer chat broadcast trigger skipped: %', SQLERRM;
+  end;
 
   return new;
 end;
-$$;
+$;
 
 revoke all on function public.broadcast_nearer_chat_message() from public, anon, authenticated;
 grant execute on function public.broadcast_nearer_chat_message() to service_role;
