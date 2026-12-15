@@ -1,0 +1,49 @@
+package com.nearer.app
+
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class NearbyPeerDisconnectPolicyTest {
+    private val peerA = "23456789ABCD"
+    private val peerB = "23456789ABCE"
+
+    @Test fun comparesStablePeerIdsAfterNormalization() {
+        assertTrue(NearbyPeerDisconnectPolicy.isSamePeer(peerA.lowercase(), peerA))
+        assertFalse(NearbyPeerDisconnectPolicy.isSamePeer(peerA, peerB))
+        assertFalse(NearbyPeerDisconnectPolicy.isSamePeer("", peerA))
+        assertFalse(NearbyPeerDisconnectPolicy.isSamePeer(peerA, null))
+    }
+
+    @Test fun selectedPeerResolvesOnlyToItsOwnConnectedEndpoint() {
+        val endpoints = mapOf("endpoint-a" to peerA, "endpoint-b" to peerB)
+        assertTrue(NearbyPeerDisconnectPolicy.endpointForPeer(peerA, endpoints) == "endpoint-a")
+        assertTrue(NearbyPeerDisconnectPolicy.endpointForPeer(peerB, endpoints) == "endpoint-b")
+        assertTrue(NearbyPeerDisconnectPolicy.endpointForPeer("23456789ABCF", endpoints) == null)
+        assertTrue(NearbyPeerDisconnectPolicy.endpointForPeer(null, endpoints) == null)
+    }
+
+    @Test fun selectedPeerRouteCannotBorrowAnotherConnectedEndpoint() {
+        val connected = setOf("endpoint-a", "endpoint-b")
+        assertTrue(NearbyPeerDisconnectPolicy.isSelectedPeerDirectlyConnected(peerA, peerA, "endpoint-a", connected))
+        assertFalse(NearbyPeerDisconnectPolicy.isSelectedPeerDirectlyConnected(peerB, peerA, "endpoint-a", connected))
+        assertFalse(NearbyPeerDisconnectPolicy.isSelectedPeerDirectlyConnected("not-valid", peerA, "endpoint-a", connected))
+        assertFalse(NearbyPeerDisconnectPolicy.isSelectedPeerDirectlyConnected(peerA, peerA, "endpoint-gone", connected))
+        assertTrue(NearbyPeerDisconnectPolicy.isSelectedPeerDirectlyConnected(null, peerA, "endpoint-a", connected))
+    }
+
+    @Test fun hostGamePausesOnlyWhenAnActualRemotePlayerDisconnects() {
+        assertTrue(NearbyPeerDisconnectPolicy.shouldPauseLudo(peerA, true, null, listOf(peerA, peerB)))
+        assertFalse(NearbyPeerDisconnectPolicy.shouldPauseLudo("23456789ABCF", true, null, listOf(peerA, peerB)))
+    }
+
+    @Test fun guestGamePausesOnlyWhenItsHostDisconnects() {
+        assertTrue(NearbyPeerDisconnectPolicy.shouldPauseLudo(peerA, false, peerA, emptyList()))
+        assertFalse(NearbyPeerDisconnectPolicy.shouldPauseLudo(peerB, false, peerA, emptyList()))
+    }
+
+    @Test fun aDisconnectedUnrelatedPeerDoesNotClearAnIncomingInvite() {
+        assertFalse(NearbyPeerDisconnectPolicy.isSamePeer(peerA, peerB))
+        assertTrue(NearbyPeerDisconnectPolicy.isSamePeer(peerA, peerA))
+    }
+}

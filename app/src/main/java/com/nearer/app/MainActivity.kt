@@ -224,11 +224,7 @@ class MainActivity : ComponentActivity() {
             nearbyServiceBinding = false
             nearbyServiceStarted = false
             nearbyTransport = null
-            hybridSearching = false
-            hybridConnected = false
-            hybridConnectedEndpoint = null
-            hybridConnectedStableId = null
-            chatReady = false
+            clearNearbyPresenceAfterServiceLoss()
             connectionMessage = "Nearby service is restarting. NeaRer will reconnect automatically."
             statusMessage = connectionMessage
         }
@@ -241,7 +237,7 @@ class MainActivity : ComponentActivity() {
             nearbyServiceBinding = false
             nearbyServiceStarted = false
             nearbyTransport = null
-            hybridSearching = false
+            clearNearbyPresenceAfterServiceLoss()
             runCatching { unbindService(this) }
             ensureNearbyServiceBound()
         }
@@ -249,6 +245,7 @@ class MainActivity : ComponentActivity() {
         override fun onNullBinding(name: ComponentName?) {
             nearbyServiceBinding = false
             nearbyServiceStarted = false
+            clearNearbyPresenceAfterServiceLoss()
             statusMessage = "Android did not provide the nearby service. Reopen NeaRer and try again."
         }
     }
@@ -352,14 +349,12 @@ class MainActivity : ComponentActivity() {
                     verifiedPeerPhoneNumbers.remove(stableId)
                 }
                 if (name != null) recordRecentlySeen(stableId.ifBlank { id }, name)
-                if (hybridConnectedEndpoint == id) {
-                    hybridConnected = false
-                    hybridConnectedEndpoint = null
-                    hybridConnectedStableId = null
-                    chatReady = false
-                    connectedDeviceName = null
-                    connectionMessage = "Direct link lost. Checking available mesh routes…"
+                if (pendingHybridEndpoint == id) {
+                    pendingHybridEndpoint = null
+                    incomingRequesterName = null
+                    pairingCode = null
                 }
+                reconcileSelectedNearbyConnection()
             } }
             override fun onRequest(id: String, name: String, token: String) {
                 runOnUiThread {
@@ -394,13 +389,11 @@ class MainActivity : ComponentActivity() {
                     val savedName = NeaRerPeopleDirectory.find(this@MainActivity, stableId)?.displayName
                     val canonicalName = savedName ?: name
                     connectedNearbyPeers[id] = canonicalName
-                    hybridConnected = true
-                    hybridConnectedEndpoint = id
-                    hybridConnectedStableId = stableId.ifBlank { null }
-                    NeaRerPeopleDirectory.recordConnection(this@MainActivity, stableId, name, hybridPeerAvatarIds[id])
                     if (selectedMeshRecipientId == null) {
-                        selectedMeshRecipientId = stableId.takeIf { it.isNotBlank() }
+                        selectedMeshRecipientId = NeaRerIdentity.normalize(stableId)
                     }
+                    reconcileSelectedNearbyConnection()
+                    NeaRerPeopleDirectory.recordConnection(this@MainActivity, stableId, name, hybridPeerAvatarIds[id])
                     val requestedIncomingResume = nearbyTransport?.requestPendingIncomingFilesForPeer(stableId, id) == true
                     val hasQueuedOutgoingFile = currentNearbyQueuedFile != null || pendingNearbyFileQueue.isNotEmpty()
                     if (hasQueuedOutgoingFile) {
@@ -449,6 +442,21 @@ class MainActivity : ComponentActivity() {
                             )
                         }
                     }
+                    val wasActiveEndpoint = hybridConnectedEndpoint == id
+                    val lostLudoPeer = activeGame?.let { game ->
+                        NearbyPeerDisconnectPolicy.shouldPauseLudo(
+                            disconnectedPeerId = stableId,
+                            isHost = game.isHost,
+                            hostPeerId = game.hostPeerId,
+                            remotePeerIds = game.remotePeerIds.values.toList()
+                        )
+                    } == true
+                    val lostInvitePeer = NearbyPeerDisconnectPolicy.isSamePeer(
+                        stableId, incomingGameInvite?.senderPeerId
+                    )
+                    val lostQueuedTransferPeer = NearbyPeerDisconnectPolicy.isSamePeer(
+                        stableId, nearbyQueuePeerStableId
+                    )
                     requeueInFlightChatMessages(stableId)
                     connectedNearbyPeers.remove(id)
                     hybridPeerAvatarIds.remove(id)
@@ -457,23 +465,37 @@ class MainActivity : ComponentActivity() {
                     contactIdentityPeerOptIns.remove(stableId)
                     contactIdentitySentForMutualOptIn.remove(stableId)
                     verifiedPeerPhoneNumbers.remove(stableId)
-                    hybridConnected = false
-                    hybridConnectedEndpoint = null
-                    hybridConnectedStableId = null
-                    if (outgoingTransferId?.startsWith("nearby:") == true) {
-                        outgoingTransferPaused = true
-                        chatNotice = "Connection ended. Your saved transfer can continue when the same phone reconnects."
-                    }
-                    activeGame = activeGame?.let { it.copy(ready = false) }
-                    incomingGameInvite = null
                     val lastName = hybridPeers.remove(id) ?: name
                     recordRecentlySeen(stableId.ifBlank { id }, lastName)
-                    pendingHybridEndpoint = null
-                    connectedDeviceName = null
-                    chatReady = false
-                    connectionMessage = "Not connected"
-                    chatNotice = if (activeGame != null) "Connection paused. Your Ludo match is saved here; reconnect to $lastName to continue." else "Nearby connection ended. Search again to reconnect."
-                    if (activeGame != null) communityNotice = "Ludo paused — waiting for $lastName to reconnect."
+
+                    // Keep the selected person's direct route when possible. Losing one
+                    // endpoint must not erase another authenticated connection or make
+                    // Chats/Share/Games appear globally disconnected.
+                    reconcileSelectedNearbyConnection()
+
+                    val lostActiveTransfer = wasActiveEndpoint || lostQueuedTransferPeer
+                    if (lostActiveTransfer && outgoingTransferId?.startsWith("nearby:") == true) {
+                        outgoingTransferPaused = true
+                    }
+                    if (lostLudoPeer) {
+                        activeGame = activeGame?.let { it.copy(ready = false) }
+                    }
+                    if (lostInvitePeer) incomingGameInvite = null
+                    if (pendingHybridEndpoint == id) {
+                        pendingHybridEndpoint = null
+                        incomingRequesterName = null
+                        pairingCode = null
+                    }
+
+                    chatNotice = when {
+                        lostLudoPeer -> "Connection paused. Your Ludo match is saved here; reconnect to $lastName to continue."
+                        lostActiveTransfer && outgoingTransferId?.startsWith("nearby:") == true ->
+                            "Connection ended. Your saved transfer can continue when the same phone reconnects."
+                        else -> chatNotice
+                    }
+                    if (lostLudoPeer) {
+                        communityNotice = "Ludo paused — waiting for $lastName to reconnect."
+                    }
                 }
             }
             override fun onMessage(id: String, senderName: String, messageId: String, body: String, acknowledge: () -> Boolean) {
@@ -1291,7 +1313,10 @@ class MainActivity : ComponentActivity() {
                     usingNearbyConnections = hybridConnected,
                     meshRecipients = meshRecipients.values.toList(),
                     selectedMeshRecipientId = selectedMeshRecipientId,
-                    onSelectMeshRecipient = { selectedMeshRecipientId = it },
+                    onSelectMeshRecipient = { peerId ->
+                        selectedMeshRecipientId = peerId
+                        reconcileSelectedNearbyConnection()
+                    },
                     connectedPeerStableId = hybridConnectedStableId,
                     hybridPeerStableIds = hybridPeerStableIds.toMap(),
                     hybridPeerAvatarIds = hybridPeerAvatarIds.toMap(),
@@ -1410,6 +1435,10 @@ class MainActivity : ComponentActivity() {
                     meshRelayEnabled = meshRelayEnabled,
                     onMeshRelayChange = ::updateMeshRelayEnabled,
                     onHybridConnect = { id ->
+                        NeaRerIdentity.normalize(hybridPeerStableIds[id])?.let {
+                            selectedMeshRecipientId = it
+                            reconcileSelectedNearbyConnection()
+                        }
                         val transport = nearbyTransport
                         if (transport == null) {
                             statusMessage = "Nearby is waking up. Please try again in a moment."
@@ -2005,6 +2034,102 @@ class MainActivity : ComponentActivity() {
             "Ultra Speed Mode saved. Restart NeaRer on BOTH phones before searching. It uses a one-to-one connection strategy; actual speed depends on both phones and their link."
         } else {
             "Standard mode saved. Restart NeaRer to use flexible nearby connections again."
+        }
+    }
+
+    /**
+     * A service restart invalidates every endpoint handle. Clear live presence,
+     * but preserve saved identities and local chat history for later reconnection.
+     */
+    private fun clearNearbyPresenceAfterServiceLoss() {
+        val lostPeers = hybridPeerStableIds.toMap()
+        val lostPeerIds = (lostPeers.values + meshRecipients.keys)
+            .mapNotNull { NeaRerIdentity.normalize(it) }
+            .toSet()
+        lostPeerIds.forEach { peerId ->
+            requeueInFlightChatMessages(peerId)
+            NeaRerPeopleDirectory.markUnavailable(this, peerId)
+            contactIdentityPeerOptIns.remove(peerId)
+            contactIdentitySentForMutualOptIn.remove(peerId)
+            verifiedPeerPhoneNumbers.remove(peerId)
+            val directName = lostPeers.entries.firstOrNull { (_, value) ->
+                NeaRerIdentity.normalize(value) == peerId
+            }?.key?.let { hybridPeers[it] }
+            val peerName = directName ?: meshRecipients[peerId]?.displayName
+            peerName?.let { recordRecentlySeen(peerId, it) }
+        }
+        connectedNearbyPeers.clear()
+        hybridPeers.clear()
+        hybridPeerAvatarIds.clear()
+        hybridPeerStableIds.clear()
+        meshRecipients.clear()
+        groupShareProgress.keys.toList().forEach { endpointId ->
+            val progress = groupShareProgress[endpointId] ?: return@forEach
+            if (!progress.status.contains("saved", ignoreCase = true) &&
+                !progress.status.startsWith("Not sent:", ignoreCase = true)
+            ) {
+                groupShareProgress[endpointId] = progress.copy(
+                    status = "Connection lost. Waiting to reconnect…",
+                    paused = false,
+                    canPause = false
+                )
+            }
+        }
+        pendingHyperTransferOffer = null
+        hybridSearching = false
+        pendingHybridEndpoint = null
+        incomingRequesterName = null
+        pairingCode = null
+        if (outgoingTransferId?.startsWith("nearby:") == true) {
+            outgoingTransferPaused = true
+            chatNotice = "Nearby service restarted. Your saved transfer can continue when the same phone reconnects."
+        }
+        activeGame = activeGame?.let { it.copy(ready = false) }
+        incomingGameInvite = null
+        reconcileSelectedNearbyConnection()
+    }
+
+    /**
+     * Rebinds the direct transport handle to the selected stable person.
+     * Multiple connected endpoints must never make Chats use whichever peer
+     * happened to connect last.
+     */
+    private fun reconcileSelectedNearbyConnection() {
+        val rawSelectedId = selectedMeshRecipientId?.trim().orEmpty()
+        val selectedId = if (rawSelectedId.isEmpty()) null else NeaRerIdentity.normalize(rawSelectedId)
+        val hasInvalidSelection = rawSelectedId.isNotEmpty() && selectedId == null
+        val selectedEndpoint = selectedId?.let { wanted ->
+            NearbyPeerDisconnectPolicy.endpointForPeer(
+                wanted,
+                connectedNearbyPeers.keys.associateWith { hybridPeerStableIds[it].orEmpty() }
+            )
+        }
+        val existingEndpoint = hybridConnectedEndpoint?.takeIf { it in connectedNearbyPeers }
+        // Keep an existing transport handle alive while the user views a different
+        // saved/offline person. Chat's exact-peer policy still blocks sending to the
+        // wrong person, while in-flight work to the currently connected peer can finish.
+        val resolvedEndpoint = selectedEndpoint ?: existingEndpoint
+        hybridConnected = connectedNearbyPeers.isNotEmpty()
+        if (resolvedEndpoint != null) {
+            hybridConnectedEndpoint = resolvedEndpoint
+            hybridConnectedStableId = NeaRerIdentity.normalize(hybridPeerStableIds[resolvedEndpoint])
+            connectedDeviceName = connectedNearbyPeers[resolvedEndpoint]
+            chatReady = !hasInvalidSelection && (selectedId == null || selectedEndpoint != null)
+            connectionMessage = when {
+                hasInvalidSelection -> "The selected nearby identity is not valid. Choose the person again."
+                chatReady -> "Connected securely nearby."
+                else -> "Your selected person is not directly connected. Another nearby connection is still available."
+            }
+        } else {
+            hybridConnectedEndpoint = null
+            hybridConnectedStableId = null
+            connectedDeviceName = null
+            chatReady = false
+            connectionMessage = if (hybridConnected) {
+                "Another nearby person is connected. Select them to chat or share directly."
+            } else {
+                "Not connected"
+            }
         }
     }
 
@@ -4647,6 +4772,20 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun prepareAndSendFolder(treeUri: Uri) {
+        val expectedGroupEndpoints = pendingGroupShareEndpoints.distinct()
+        val groupShareRequested = expectedGroupEndpoints.isNotEmpty()
+        val expectedSelectedPeerId = NeaRerIdentity.normalize(hybridConnectedStableId)
+        if (groupShareRequested && expectedGroupEndpoints.none { it in connectedNearbyPeers }) {
+            chatNotice = "The selected nearby person is no longer connected. Reconnect before sharing this folder."
+            return
+        }
+        if (!groupShareRequested && !NearbyPeerDisconnectPolicy.isSelectedPeerDirectlyConnected(
+                selectedMeshRecipientId, hybridConnectedStableId, hybridConnectedEndpoint, connectedNearbyPeers.keys
+            )
+        ) {
+            chatNotice = "Connect directly to the selected person before sharing this folder."
+            return
+        }
         try {
             contentResolver.takePersistableUriPermission(treeUri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
         } catch (_: Exception) {
@@ -4700,13 +4839,59 @@ class MainActivity : ComponentActivity() {
                 addChildren(rootId, safeSegment(rootName), 0)
                 if (sources.isEmpty()) throw IllegalStateException("The selected folder is empty or has no readable files.")
                 runOnUiThread {
-                    val endpoint = hybridConnectedEndpoint
-                    if (!hybridConnected || endpoint == null) {
-                        chatNotice = "Connect to a nearby phone before sending this folder. Your folder has not been changed."
+                    if (nearbyQueueRestorePending || outgoingTransferId != null ||
+                        pendingNearbyFileQueue.isNotEmpty() || currentNearbyQueuedFile != null ||
+                        nearbyQueueMetadataLookupPending
+                    ) {
+                        chatNotice = "Finish or cancel the current transfer job before sharing this folder."
                         return@runOnUiThread
                     }
-                    if (outgoingTransferId != null) {
-                        chatNotice = "Finish or pause the current transfer before sending another folder."
+                    if (pendingGroupShareEndpoints.distinct() != expectedGroupEndpoints) {
+                        chatNotice = "Your selected recipients changed while preparing the folder. Please choose it again."
+                        return@runOnUiThread
+                    }
+                    if (groupShareRequested) {
+                        val activeEndpoints = expectedGroupEndpoints.filter { it in connectedNearbyPeers }
+                        if (activeEndpoints.isEmpty()) {
+                            chatNotice = "The selected people are no longer connected. Reconnect and choose the folder again."
+                            return@runOnUiThread
+                        }
+                        groupShareProgress.clear()
+                        expectedGroupEndpoints.forEach { endpointId ->
+                            val peerName = connectedNearbyPeers[endpointId] ?: "Nearby phone"
+                            val status = if (endpointId in activeEndpoints) "Getting files ready" else "Not sent: phone disconnected"
+                            groupShareProgress[endpointId] = SharePeerProgress(peerName, rootName, 0f, status, endpointId = endpointId)
+                        }
+                        val results = transferGateway?.sendBundleToPeers(activeEndpoints, rootName, sources).orEmpty()
+                        val accepted = results.filterValues { it }.keys
+                        expectedGroupEndpoints.filter { it !in accepted }.forEach { endpointId ->
+                            val previous = groupShareProgress[endpointId] ?: SharePeerProgress(
+                                connectedNearbyPeers[endpointId] ?: "Nearby phone", rootName, 0f, "Not sent", endpointId = endpointId
+                            )
+                            groupShareProgress[endpointId] = previous.copy(
+                                status = if (endpointId !in activeEndpoints) "Not sent: phone disconnected" else "Not sent: could not start"
+                            )
+                        }
+                        pendingGroupShareEndpoints = emptyList()
+                        if (accepted.isNotEmpty()) {
+                            outgoingTransferId = "group:preparing"
+                            outgoingProgress = 0f
+                            outgoingTransferPaused = false
+                            chatNotice = "Preparing this folder for ${accepted.size} phones. Each phone has its own progress."
+                        } else {
+                            outgoingTransferId = null
+                            chatNotice = "No folder was sent. Check the phones marked Not sent and try again."
+                        }
+                        return@runOnUiThread
+                    }
+                    val stillSelectedDirect = NearbyPeerDisconnectPolicy.isSelectedPeerDirectlyConnected(
+                        selectedMeshRecipientId, hybridConnectedStableId, hybridConnectedEndpoint, connectedNearbyPeers.keys
+                    )
+                    val endpoint = hybridConnectedEndpoint
+                    if (!stillSelectedDirect || endpoint == null ||
+                        NeaRerIdentity.normalize(hybridConnectedStableId) != expectedSelectedPeerId
+                    ) {
+                        chatNotice = "Your selected person's connection changed while preparing the folder. Please choose it again."
                         return@runOnUiThread
                     }
                     val started = transferGateway?.sendBundle(endpoint, rootName, sources) == true
@@ -4733,12 +4918,34 @@ class MainActivity : ComponentActivity() {
             chatNotice = "NeaRer is still checking the previous file selection."
             return
         }
-        val groupShareRequested = pendingGroupShareEndpoints.isNotEmpty()
-        val selectedForNearby = hybridConnected ||
-            (groupShareRequested && pendingGroupShareEndpoints.any { it in connectedNearbyPeers })
-        val expectedPeerId = if (hybridConnected) hybridConnectedStableId else
-            pendingGroupShareEndpoints.firstOrNull { it in connectedNearbyPeers }
-                ?.let { messagingGateway?.stableIdentityForEndpoint(it) }
+        val expectedGroupEndpoints = pendingGroupShareEndpoints.distinct()
+        val groupShareRequested = expectedGroupEndpoints.isNotEmpty()
+        val connectedGroupEndpoints = expectedGroupEndpoints.filter { it in connectedNearbyPeers }
+        if (groupShareRequested && connectedGroupEndpoints.isEmpty()) {
+            chatNotice = "The selected nearby person is no longer connected. Reconnect to them before sending."
+            return
+        }
+        val selectedNearbyDirect = NearbyPeerDisconnectPolicy.isSelectedPeerDirectlyConnected(
+            selectedMeshRecipientId, hybridConnectedStableId, hybridConnectedEndpoint, connectedNearbyPeers.keys
+        )
+        if (!groupShareRequested && NeaRerIdentity.normalize(selectedMeshRecipientId) != null && !selectedNearbyDirect) {
+            chatNotice = "The selected person is not directly connected. Reconnect to them before sending."
+            return
+        }
+        // A general Nearby connection is not enough: non-group Share sends only
+        // through the exact selected direct Chat route. Group Share uses only its
+        // explicitly selected live endpoints and never falls back to another peer.
+        val selectedForNearby = if (groupShareRequested) true else selectedNearbyDirect
+        val expectedPeerId = if (groupShareRequested) {
+            connectedGroupEndpoints.mapNotNull { endpoint ->
+                NeaRerIdentity.normalize(hybridPeerStableIds[endpoint])
+                    ?: NeaRerIdentity.normalize(messagingGateway?.stableIdentityForEndpoint(endpoint))
+            }.firstOrNull()
+        } else if (selectedForNearby) {
+            hybridConnectedStableId
+        } else {
+            null
+        }
         val expectedDirectSocket = if (selectedForNearby) null else peerSocket
         if (selectedForNearby) {
             if (nearbyQueueRestorePending) {
@@ -4800,15 +5007,25 @@ class MainActivity : ComponentActivity() {
             runOnUiThread {
                 fileSelectionCheckPending = false
                 if (isFinishing || isDestroyed) return@runOnUiThread
-                val connectionStillValid = if (groupShareRequested) {
-                    pendingGroupShareEndpoints.any { it in connectedNearbyPeers }
-                } else {
-                    FilePreparationPolicy.sameConnection(
-                        selectedForNearby, expectedPeerId, hybridConnected, hybridConnectedStableId
-                    )
-                }
+                val groupSelectionUnchanged = pendingGroupShareEndpoints.distinct() == expectedGroupEndpoints
+                val connectionStillValid = groupSelectionUnchanged && (
+                    if (groupShareRequested) {
+                        expectedGroupEndpoints.any { it in connectedNearbyPeers }
+                    } else {
+                        val stillSelectedNearbyDirect = NearbyPeerDisconnectPolicy.isSelectedPeerDirectlyConnected(
+                            selectedMeshRecipientId, hybridConnectedStableId, hybridConnectedEndpoint, connectedNearbyPeers.keys
+                        )
+                        FilePreparationPolicy.sameConnection(
+                            selectedForNearby, expectedPeerId, stillSelectedNearbyDirect, hybridConnectedStableId
+                        )
+                    }
+                )
                 if (!connectionStillValid) {
-                    chatNotice = "Your nearby connection changed while checking the files. Please select them again."
+                    chatNotice = if (groupShareRequested && !groupSelectionUnchanged) {
+                        "Your selected recipients changed while checking the files. Please choose the files again."
+                    } else {
+                        "Your nearby connection changed while checking the files. Please select them again."
+                    }
                     return@runOnUiThread
                 }
                 if (readable.isEmpty()) {
@@ -4816,8 +5033,8 @@ class MainActivity : ComponentActivity() {
                     return@runOnUiThread
                 }
                 if (selectedForNearby) {
-                    if (pendingGroupShareEndpoints.isNotEmpty()) {
-                        val endpoints = pendingGroupShareEndpoints.distinct()
+                    if (groupShareRequested) {
+                        val endpoints = expectedGroupEndpoints
                         val activeEndpoints = endpoints.filter { it in connectedNearbyPeers }
                         groupShareProgress.clear()
                         endpoints.forEach { endpoint ->
@@ -5247,7 +5464,14 @@ class MainActivity : ComponentActivity() {
         }
     }
     private fun sendFile(uri: Uri) {
-        if (hybridConnected) {
+        if (pendingGroupShareEndpoints.isNotEmpty()) {
+            sendFiles(listOf(uri))
+            return
+        }
+        val selectedNearbyDirect = NearbyPeerDisconnectPolicy.isSelectedPeerDirectlyConnected(
+            selectedMeshRecipientId, hybridConnectedStableId, hybridConnectedEndpoint, connectedNearbyPeers.keys
+        )
+        if (selectedNearbyDirect) {
             val endpoint = hybridConnectedEndpoint
             if (endpoint == null) {
                 chatNotice = "The nearby connection is not ready. Reconnect and try again."
@@ -5279,6 +5503,10 @@ class MainActivity : ComponentActivity() {
                 outgoingProgress = 0f
                 chatNotice = "Getting $fileName ready to send…"
             }
+            return
+        }
+        if (NeaRerIdentity.normalize(selectedMeshRecipientId) != null) {
+            chatNotice = "The selected person is not directly connected. Reconnect to them before sending a file."
             return
         }
         if (!chatReady) return
@@ -6395,7 +6623,13 @@ private fun NeaRerHome(
                     onNearbyDiscoverableChange = onNearbyDiscoverableChange,
                     scanning = nearbySearching,
                     onSelectMeshRecipient = onSelectMeshRecipient,
-                    onOpenChat = { selectedTab = "Chats" },
+                    onOpenChat = {
+                        // People always opens the selected local Nearby conversation,
+                        // never a stale Online conversation left open earlier.
+                        selectedOnlineConversationId = null
+                        showOnlineNewChat = false
+                        selectedTab = "Chats"
+                    },
                     onFindNearby = onFindNearby,
                     onConnectNearby = onHybridConnect,
                     onOpenShare = { endpointId ->

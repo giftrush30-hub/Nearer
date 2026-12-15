@@ -16,6 +16,12 @@ class FilePreparationPolicyTest {
         assertFalse(FilePreparationPolicy.sameConnection(true, "peer-a", false, null))
     }
 
+    @Test fun nearbySendCannotBorrowAnotherConnectedPeersRoute() {
+        // The selected peer B is offline while peer A remains generally connected.
+        assertFalse(FilePreparationPolicy.sameConnection(true, "peer-b", false, "peer-a"))
+        assertFalse(FilePreparationPolicy.sameConnection(true, "peer-b", true, "peer-a"))
+    }
+
     @Test fun nearbyModeRejectsMissingIdentity() {
         assertFalse(FilePreparationPolicy.sameConnection(true, null, true, null))
         assertFalse(FilePreparationPolicy.sameConnection(true, "", true, "peer-a"))

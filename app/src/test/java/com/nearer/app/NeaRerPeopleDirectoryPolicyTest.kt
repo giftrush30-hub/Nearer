@@ -9,6 +9,12 @@ import org.junit.Test
 class NeaRerPeopleDirectoryPolicyTest {
     private val id = "23456789ABCD"
 
+    @Test fun nearbyCardCannotSaveAnUnverifiedDiscoveryAdvertisement() {
+        assertFalse(NeaRerPeopleDirectoryPolicy.maySaveFromNearbyCard(id, isDirectlyConnected = false))
+        assertFalse(NeaRerPeopleDirectoryPolicy.maySaveFromNearbyCard("invalid", isDirectlyConnected = true))
+        assertTrue(NeaRerPeopleDirectoryPolicy.maySaveFromNearbyCard(id, isDirectlyConnected = true))
+    }
+
     @Test fun rejectsInvalidIdsAndNegativeTimestamps() {
         assertNull(NeaRerPeopleDirectoryPolicy.merge(null, "not-valid", "A", 1L, connected = true))
         assertNull(NeaRerPeopleDirectoryPolicy.merge(null, id, "A", -1L, connected = true))
