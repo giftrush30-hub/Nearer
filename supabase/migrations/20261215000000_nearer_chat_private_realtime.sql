@@ -104,4 +104,4 @@ after insert on public.messages
 for each row
 execute function public.broadcast_nearer_chat_message();
 
--- Supabase Dashboard requirement: disable public Realtime channel access.
+-- The Android client joins these topics as private channels; this migration does not change project-wide public-channel settings.
