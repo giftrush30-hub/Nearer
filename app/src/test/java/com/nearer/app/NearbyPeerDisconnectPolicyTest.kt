@@ -15,6 +15,14 @@ class NearbyPeerDisconnectPolicyTest {
         assertFalse(NearbyPeerDisconnectPolicy.isSamePeer(peerA, null))
     }
 
+    @Test fun selectedPeerResolvesOnlyToItsOwnConnectedEndpoint() {
+        val endpoints = mapOf("endpoint-a" to peerA, "endpoint-b" to peerB)
+        assertTrue(NearbyPeerDisconnectPolicy.endpointForPeer(peerA, endpoints) == "endpoint-a")
+        assertTrue(NearbyPeerDisconnectPolicy.endpointForPeer(peerB, endpoints) == "endpoint-b")
+        assertTrue(NearbyPeerDisconnectPolicy.endpointForPeer("23456789ABCF", endpoints) == null)
+        assertTrue(NearbyPeerDisconnectPolicy.endpointForPeer(null, endpoints) == null)
+    }
+
     @Test fun hostGamePausesOnlyWhenAnActualRemotePlayerDisconnects() {
         assertTrue(NearbyPeerDisconnectPolicy.shouldPauseLudo(peerA, true, null, listOf(peerA, peerB)))
         assertFalse(NearbyPeerDisconnectPolicy.shouldPauseLudo("23456789ABCF", true, null, listOf(peerA, peerB)))
