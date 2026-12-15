@@ -163,6 +163,19 @@ internal data class FileCentreItem(
 )
 
 internal object FileCentreMediaPermissionPolicy {
+    fun refreshedCategories(
+        requestedCategory: FileCentreCategory,
+        unavailableCategories: Set<FileCentreCategory>,
+        failedCategories: Set<FileCentreCategory>
+    ): Set<FileCentreCategory> {
+        val requested = if (requestedCategory == FileCentreCategory.ALL_FILES) {
+            setOf(FileCentreCategory.PICTURES, FileCentreCategory.VIDEOS, FileCentreCategory.MUSIC)
+        } else {
+            setOf(requestedCategory)
+        }
+        return requested - unavailableCategories - failedCategories
+    }
+
     /**
      * Reports media categories that still need a permission request.
      * Android 13+ permissions are independent; one granted category must not
@@ -998,9 +1011,14 @@ internal fun FileCentreScreen(
                 val media = report.items
                 mediaPageOffsets = report.nextOffsets
                 mediaHasMore = report.hasMoreCategories
-                val refreshedCategories = if (requestedCategory == FileCentreCategory.ALL_FILES) {
-                    setOf(FileCentreCategory.PICTURES, FileCentreCategory.VIDEOS, FileCentreCategory.MUSIC)
-                } else setOf(requestedCategory)
+                // Replace only categories the provider successfully refreshed.
+                // A denied permission or transient MediaStore failure must not erase
+                // previously indexed files from that category.
+                val refreshedCategories = FileCentreMediaPermissionPolicy.refreshedCategories(
+                    requestedCategory,
+                    report.unavailableCategories,
+                    report.failedCategories
+                )
                 items.removeAll { it.category in refreshedCategories }
                 items.addAll(media)
                 val snapshot = items.toList()
