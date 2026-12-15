@@ -167,7 +167,8 @@ internal object FileCentreMediaPermissionPolicy {
      * Reports media categories that still need a permission request.
      * Android 13+ permissions are independent; one granted category must not
      * hide the recovery action for videos or music. Android 14 selected-visual
-     * access is valid partial access for both visual categories.
+     * access keeps chosen images/videos visible, but is still partial access and
+     * must not be mistaken for full-library permission.
      */
     fun missingCategories(sdkInt: Int, grantedPermissions: Set<String>): Set<FileCentreCategory> {
         if (sdkInt < 33) {
@@ -177,13 +178,11 @@ internal object FileCentreMediaPermissionPolicy {
                 setOf(FileCentreCategory.PICTURES, FileCentreCategory.VIDEOS, FileCentreCategory.MUSIC)
             }
         }
-        val selectedVisualAccess = sdkInt >= 34 &&
-            android.Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED in grantedPermissions
         return buildSet {
-            if (!selectedVisualAccess && android.Manifest.permission.READ_MEDIA_IMAGES !in grantedPermissions) {
+            if (android.Manifest.permission.READ_MEDIA_IMAGES !in grantedPermissions) {
                 add(FileCentreCategory.PICTURES)
             }
-            if (!selectedVisualAccess && android.Manifest.permission.READ_MEDIA_VIDEO !in grantedPermissions) {
+            if (android.Manifest.permission.READ_MEDIA_VIDEO !in grantedPermissions) {
                 add(FileCentreCategory.VIDEOS)
             }
             if (android.Manifest.permission.READ_MEDIA_AUDIO !in grantedPermissions) {
