@@ -235,5 +235,7 @@ data class LudoNetworkMatch(
     val revision: Long = 0L,
     val remotePlayers: Map<LudoColor, String> = emptyMap(),
     val hostPeerId: String = "",
-    val remotePeerIds: Map<LudoColor, String> = emptyMap()
+    val remotePeerIds: Map<LudoColor, String> = emptyMap(),
+    /** null keeps an intentionally open room; a set restricts joins to invited stable identities. */
+    val restrictedInvitePeerIds: Set<String>? = null
 )
