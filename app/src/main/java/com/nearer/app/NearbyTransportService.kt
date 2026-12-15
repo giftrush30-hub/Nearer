@@ -466,8 +466,8 @@ class NearbyTransportService : Service() {
             android.os.Trace.endSection()
         }
         android.os.Trace.beginSection("NeaRer.NearbyService.hyperTransferInit")
-        hyperTransferTcpManager = try {
-            HyperTransferTcpSessionManager(
+        try {
+            hyperTransferTcpManager = HyperTransferTcpSessionManager(
             context = applicationContext,
             coordinator = { wifiDirectCoordinator },
             currentLink = { wifiDirectLink },
