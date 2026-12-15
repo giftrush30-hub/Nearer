@@ -90,7 +90,7 @@ internal fun PremiumChatsScreen(
     onContactIdentitySharingEnabledChange: (Boolean) -> Unit,
     draft: String,
     onDraftChange: (String) -> Unit,
-    onSendMessage: (String, ChatMessage?) -> Unit,
+    onSendMessage: (String, ChatMessage?) -> Boolean,
     isChatVisible: Boolean,
     onMarkConversationRead: (String?) -> Unit,
     readReceiptsEnabled: Boolean,
@@ -592,8 +592,9 @@ internal fun PremiumChatsScreen(
                                             onDraftChange("")
                                         }
                                     } else {
-                                        onSendMessage(draft, replyingTo)
-                                        replyingTo = null
+                                        if (onSendMessage(draft, replyingTo)) {
+                                            replyingTo = null
+                                        }
                                     }
                                 }
                             }
