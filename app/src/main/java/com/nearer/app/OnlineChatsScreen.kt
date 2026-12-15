@@ -238,6 +238,13 @@ internal fun OnlineChatsScreen(
             }
         }
     }
+    LaunchedEffect(selectedConversationId) {
+        // Never flash the previous conversation's history while a new thread loads.
+        messages = emptyList()
+        activeOnlinePeerId = ""
+        activeOnlinePeerPhotoUrl = null
+    }
+
     // The existing online API is request-based rather than a realtime socket.
     // Poll only while this screen is resumed. Android can keep a composed screen
     // alive while backgrounded; without the lifecycle gate it would continue
