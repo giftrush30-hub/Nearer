@@ -240,7 +240,8 @@ internal fun OnlineChatsScreen(
         val interval = OnlineChatPollingPolicy.intervalMillis(
             hasSession = !token.isNullOrBlank(),
             conversationId = selectedConversationId,
-            newChatOnly = newChatOnly
+            newChatOnly = newChatOnly,
+            hasAccountIdentity = selectedConversationId.isNullOrBlank() || myUserId.isNotBlank()
         ) ?: return@LaunchedEffect
 
         lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
