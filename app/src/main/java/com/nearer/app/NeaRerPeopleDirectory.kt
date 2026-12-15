@@ -22,6 +22,10 @@ internal data class NeaRerPerson(
 
 /** Pure merge rules shared by discovery, Chats, Share and Games. */
 internal object NeaRerPeopleDirectoryPolicy {
+    /** A discovery advertisement is not authenticated identity; explicit saving requires a live direct handshake. */
+    fun maySaveFromNearbyCard(peerId: String?, isDirectlyConnected: Boolean): Boolean =
+        isDirectlyConnected && NeaRerIdentity.normalize(peerId) != null
+
     fun merge(
         existing: NeaRerPerson?,
         peerId: String?,
