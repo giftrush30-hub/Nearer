@@ -4148,7 +4148,7 @@ class MainActivity : ComponentActivity() {
         val initial = LudoEngine.newGame(mapOf(LudoColor.RED to displayName), playerColors = listOf(LudoColor.RED))
         activeGame = LudoNetworkMatch(
             id, initial, LudoColor.RED, true, "Waiting for players…", false,
-            restrictedInvitePeerIds = targetPeerId?.let(::setOf)
+            restrictedInvitePeerIds = targetPeerId?.let { setOf(it) }
         )
         gameChatMessages.clear()
         val sent = sendInvite(
