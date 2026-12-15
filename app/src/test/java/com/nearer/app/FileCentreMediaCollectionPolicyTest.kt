@@ -109,7 +109,7 @@ class FileCentreMediaCollectionPolicyTest {
     }
 
     @Test
-    fun android14SelectedVisualAccessStillRequestsMissingAudioPermission() {
+    fun android14SelectedVisualAccessStillOffersFullVisualLibraryAccess() {
         val missing = FileCentreMediaPermissionPolicy.missingCategories(
             34,
             setOf(
@@ -117,16 +117,20 @@ class FileCentreMediaCollectionPolicyTest {
                 android.Manifest.permission.READ_MEDIA_AUDIO
             )
         )
-        assertEquals(emptySet<FileCentreCategory>(), missing)
+        assertEquals(setOf(FileCentreCategory.PICTURES, FileCentreCategory.VIDEOS), missing)
     }
 
     @Test
-    fun android14SelectedVisualAccessDoesNotHideMissingAudio() {
+    fun android14SelectedVisualAccessDoesNotHideMissingVisualCategories() {
         val missing = FileCentreMediaPermissionPolicy.missingCategories(
             34,
-            setOf(android.Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED)
+            setOf(
+                android.Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED,
+                android.Manifest.permission.READ_MEDIA_IMAGES,
+                android.Manifest.permission.READ_MEDIA_AUDIO
+            )
         )
-        assertEquals(setOf(FileCentreCategory.MUSIC), missing)
+        assertEquals(setOf(FileCentreCategory.VIDEOS), missing)
     }
 
     @Test
