@@ -98,4 +98,86 @@ class FileCentreMediaCollectionPolicyTest {
         )
     }
 
+
+    @Test
+    fun android13PartialMediaPermissionDoesNotHideMissingCategories() {
+        val missing = FileCentreMediaPermissionPolicy.missingCategories(
+            33,
+            setOf(android.Manifest.permission.READ_MEDIA_IMAGES)
+        )
+        assertEquals(setOf(FileCentreCategory.VIDEOS, FileCentreCategory.MUSIC), missing)
+    }
+
+    @Test
+    fun android14SelectedVisualAccessStillOffersFullVisualLibraryAccess() {
+        val missing = FileCentreMediaPermissionPolicy.missingCategories(
+            34,
+            setOf(
+                android.Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED,
+                android.Manifest.permission.READ_MEDIA_AUDIO
+            )
+        )
+        assertEquals(setOf(FileCentreCategory.PICTURES, FileCentreCategory.VIDEOS), missing)
+    }
+
+    @Test
+    fun android14SelectedVisualAccessDoesNotHideMissingVisualCategories() {
+        val missing = FileCentreMediaPermissionPolicy.missingCategories(
+            34,
+            setOf(
+                android.Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED,
+                android.Manifest.permission.READ_MEDIA_IMAGES,
+                android.Manifest.permission.READ_MEDIA_AUDIO
+            )
+        )
+        assertEquals(setOf(FileCentreCategory.VIDEOS), missing)
+    }
+
+    @Test
+    fun preAndroid13UsesLegacyStoragePermissionForAllMedia() {
+        assertEquals(
+            emptySet<FileCentreCategory>(),
+            FileCentreMediaPermissionPolicy.missingCategories(
+                32,
+                setOf(android.Manifest.permission.READ_EXTERNAL_STORAGE)
+            )
+        )
+        assertEquals(
+            setOf(FileCentreCategory.PICTURES, FileCentreCategory.VIDEOS, FileCentreCategory.MUSIC),
+            FileCentreMediaPermissionPolicy.missingCategories(32, emptySet())
+        )
+    }
+
+    @Test
+    fun partialAllFilesRefreshReplacesOnlySuccessfullyScannedCategories() {
+        val refreshed = FileCentreMediaPermissionPolicy.refreshedCategories(
+            FileCentreCategory.ALL_FILES,
+            setOf(FileCentreCategory.VIDEOS),
+            setOf(FileCentreCategory.MUSIC)
+        )
+        assertEquals(setOf(FileCentreCategory.PICTURES), refreshed)
+    }
+
+    @Test
+    fun failedSingleCategoryRefreshDoesNotDeletePreviouslyIndexedFiles() {
+        val refreshed = FileCentreMediaPermissionPolicy.refreshedCategories(
+            FileCentreCategory.PICTURES,
+            emptySet(),
+            setOf(FileCentreCategory.PICTURES)
+        )
+        assertEquals(emptySet<FileCentreCategory>(), refreshed)
+    }
+
+    @Test
+    fun successfulAllFilesRefreshCanReplaceAllMediaCategories() {
+        val refreshed = FileCentreMediaPermissionPolicy.refreshedCategories(
+            FileCentreCategory.ALL_FILES,
+            emptySet(),
+            emptySet()
+        )
+        assertEquals(
+            setOf(FileCentreCategory.PICTURES, FileCentreCategory.VIDEOS, FileCentreCategory.MUSIC),
+            refreshed
+        )
+    }
 }
