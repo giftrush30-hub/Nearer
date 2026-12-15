@@ -6566,7 +6566,11 @@ private fun NeaRerHome(
                             onContactIdentitySharingEnabledChange = onContactIdentitySharingEnabledChange,
                             draft = draft,
                             onDraftChange = { draft = it.take(ChatEditPolicy.MAX_BODY_LENGTH) },
-                            onSendMessage = { text, reply -> if (onSendMessage(text, reply)) draft = "" },
+                            onSendMessage = { text, reply ->
+                                val accepted = onSendMessage(text, reply)
+                                if (accepted) draft = ""
+                                accepted
+                            },
                             isChatVisible = activityResumed && selectedTab == "Chats",
                             onMarkConversationRead = onMarkConversationRead,
                             readReceiptsEnabled = readReceiptsEnabled,
