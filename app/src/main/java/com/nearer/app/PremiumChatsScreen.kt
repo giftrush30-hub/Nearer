@@ -921,7 +921,12 @@ private fun PremiumChatsInboxScreen(
             }
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text("NeaRer Chats", color = White, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
-                Text("Your conversations, all in one place", color = NeaRerPalette.TextMuted, fontSize = 10.sp)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("Your conversations, all in one place", color = NeaRerPalette.TextMuted, fontSize = 10.sp)
+                    if (onlineMode && onlineRealtimeStatus == "Connected") {
+                        Text("LIVE", color = NeaRerPalette.Mint, fontSize = 8.sp, fontWeight = FontWeight.ExtraBold)
+                    }
+                }
             }
             Surface(
                 modifier = Modifier.size(42.dp).clickable { showChatsSettings = true },
