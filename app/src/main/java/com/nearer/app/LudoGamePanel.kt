@@ -441,24 +441,9 @@ fun LudoGamePanel(
             }
 
             if (networkMode) {
-                Text("GAME CHAT", color = LudoGold, fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
-                Column(Modifier.fillMaxWidth().height(70.dp).background(NeaRerPalette.Panel, RoundedCornerShape(12.dp)).padding(8.dp)) {
-                    gameChat.takeLast(8).forEach { Text(it, color = Color.White, fontSize = 10.sp) }
-                    if (gameChat.isEmpty()) Text("Say hello while you play.", color = NeaRerPalette.TextMuted, fontSize = 10.sp)
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    androidx.compose.material3.OutlinedTextField(gameText, { gameText = it.take(300) }, Modifier.weight(1f), singleLine = true, placeholder = { Text("Write a message") })
-                    Button(onClick = { onGameChat(gameText); gameText = "" }, enabled = gameText.isNotBlank(), colors = ButtonDefaults.buttonColors(containerColor = LudoGold, contentColor = LudoNavy)) { Text("SEND") }
-                }
                 if (game.isFinished) {
-                    Surface(color = NeaRerPalette.RaisedPanel, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
-                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("GAME OVER", color = LudoGold, fontWeight = FontWeight.Black, fontSize = 12.sp)
-                            Text("Well played! Start another game.", color = Color.White, fontSize = 10.sp)
-                            Button(onClick = onRematch, enabled = ready, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = LudoGold, contentColor = LudoNavy)) {
-                                Text("PLAY AGAIN", fontWeight = FontWeight.Black)
-                            }
-                        }
+                    Button(onClick = onRematch, enabled = ready, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = LudoGold, contentColor = LudoNavy)) {
+                        Text("PLAY AGAIN", fontWeight = FontWeight.Black)
                     }
                 }
                 Button(onClick = onEndMatch, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF6B3541))) { Text("LEAVE GAME") }
@@ -472,13 +457,13 @@ fun LudoGamePanel(
                     }
                     Button(onClick = onInviteNearby, enabled = nearbyConnected && incomingInvite == null, modifier = Modifier.weight(1f), shape = RoundedCornerShape(13.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.RaisedPanel)) {
-                        Text(if (nearbyConnected) "ADD NEARBY PLAYER" else "FIND PLAYER", color = LudoGold, fontWeight = FontWeight.Bold, fontSize = 10.sp)
+                        Text(if (nearbyConnected) "INVITE FRIEND" else "CONNECT A FRIEND", color = LudoGold, fontWeight = FontWeight.Bold, fontSize = 10.sp)
                     }
                 }
                 if (!nearbyConnected) Text("Find a nearby NeaRer player to play together without internet.", color = NeaRerPalette.TextMuted, fontSize = 9.sp)
             }
             }
-            Text("RULES: ROLL A 6 TO START • SAFE SPOTS • SEND PIECES HOME • REACH HOME EXACTLY", color = NeaRerPalette.TextMuted, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = .35.sp)
+            Text(if (incomingInvite != null && networkMatch == null) "Accept the invite to join the game." else "Roll a 6 to start. Move all 4 pieces home to win.", color = NeaRerPalette.TextMuted, fontSize = 9.sp)
         }
     }
 }
