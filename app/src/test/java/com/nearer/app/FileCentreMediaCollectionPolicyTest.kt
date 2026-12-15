@@ -98,4 +98,49 @@ class FileCentreMediaCollectionPolicyTest {
         )
     }
 
+
+    @Test
+    fun android13PartialMediaPermissionDoesNotHideMissingCategories() {
+        val missing = FileCentreMediaPermissionPolicy.missingCategories(
+            33,
+            setOf(android.Manifest.permission.READ_MEDIA_IMAGES)
+        )
+        assertEquals(setOf(FileCentreCategory.VIDEOS, FileCentreCategory.MUSIC), missing)
+    }
+
+    @Test
+    fun android14SelectedVisualAccessStillRequestsMissingAudioPermission() {
+        val missing = FileCentreMediaPermissionPolicy.missingCategories(
+            34,
+            setOf(
+                android.Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED,
+                android.Manifest.permission.READ_MEDIA_AUDIO
+            )
+        )
+        assertEquals(emptySet<FileCentreCategory>(), missing)
+    }
+
+    @Test
+    fun android14SelectedVisualAccessDoesNotHideMissingAudio() {
+        val missing = FileCentreMediaPermissionPolicy.missingCategories(
+            34,
+            setOf(android.Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED)
+        )
+        assertEquals(setOf(FileCentreCategory.MUSIC), missing)
+    }
+
+    @Test
+    fun preAndroid13UsesLegacyStoragePermissionForAllMedia() {
+        assertEquals(
+            emptySet<FileCentreCategory>(),
+            FileCentreMediaPermissionPolicy.missingCategories(
+                32,
+                setOf(android.Manifest.permission.READ_EXTERNAL_STORAGE)
+            )
+        )
+        assertEquals(
+            setOf(FileCentreCategory.PICTURES, FileCentreCategory.VIDEOS, FileCentreCategory.MUSIC),
+            FileCentreMediaPermissionPolicy.missingCategories(32, emptySet())
+        )
+    }
 }
