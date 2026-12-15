@@ -16,6 +16,8 @@ android {
         versionCode = 14
         versionName = "0.5.5"
         buildConfigField("String", "NEARER_API_BASE_URL", "\"${project.findProperty("nearerApiBaseUrl") ?: ""}\"")
+        buildConfigField("String", "NEARER_SUPABASE_URL", "\"${project.findProperty("nearerSupabaseUrl") ?: "https://pyajonhdhrmxcfrngqsx.supabase.co"}\"")
+        buildConfigField("String", "NEARER_SUPABASE_PUBLISHABLE_KEY", "\"${project.findProperty("nearerSupabasePublishableKey") ?: "sb_publishable_2_iohj8wZbvGQGJtGV1MQA_58jzf25H"}\"")
         buildConfigField("String", "NEARER_UPDATE_DOWNLOAD_HOST", "\"${project.findProperty("nearerUpdateDownloadHost") ?: ""}\"")
         buildConfigField("String", "NEARER_RELEASES_URL", "\"${project.findProperty("nearerReleasesUrl") ?: listOf("https:", "", "github.com", "giftrush30-hub", "Nearer", "releases").joinToString("/")}\"")
         buildConfigField("String", "NEARER_VOICE_BUCKET_NAME", "\"${project.findProperty("nearerVoiceBucketName") ?: ""}\"")
