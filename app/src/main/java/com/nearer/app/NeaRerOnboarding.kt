@@ -699,8 +699,11 @@ private fun NeaRerVectorAvatarPortrait(
             }
             2 -> {
                 // A slim gold headband follows the hairline.
-                drawArc(Color(0xFFFFD84D).copy(alpha = 0.92f), 188f, 164f, false,
-                    p(0.18f, 0.075f), Size(w * 0.64f, h * 0.36f), style = Stroke(width = w * 0.018f))
+                val band = Path().apply {
+                    moveTo(w * 0.23f, h * 0.30f)
+                    quadraticTo(w * 0.50f, h * 0.16f, w * 0.77f, h * 0.30f)
+                }
+                drawPath(band, Color(0xFFFFD84D).copy(alpha = 0.92f), style = Stroke(width = w * 0.018f))
             }
             else -> {
                 // Small matching earrings are visible but remain secondary to the face.
