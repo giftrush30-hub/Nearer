@@ -54,6 +54,25 @@ class NeaRerPeopleDirectoryPolicyTest {
         assertEquals(id, unavailable.peerId)
     }
 
+    @Test fun losingOneAuthenticatedEndpointClearsConnectedPresence() {
+        val connected = NeaRerPeopleDirectoryPolicy.merge(
+            null, id, "Ada", 100L, nearby = true, connected = true, saveConnection = true
+        )!!
+        val lost = NeaRerPeopleDirectoryPolicy.markEndpointLost(connected, wasConnected = true)
+        assertTrue(lost.isSaved)
+        assertFalse(lost.isNearby)
+        assertFalse(lost.isConnected)
+    }
+
+    @Test fun losingOnlyADiscoveryAdvertisementDoesNotClearAnExistingDirectConnection() {
+        val connected = NeaRerPeopleDirectoryPolicy.merge(
+            null, id, "Ada", 100L, nearby = true, connected = true, saveConnection = true
+        )!!
+        val lost = NeaRerPeopleDirectoryPolicy.markEndpointLost(connected, wasConnected = false)
+        assertTrue(lost.isNearby.not())
+        assertTrue(lost.isConnected)
+    }
+
     @Test fun unknownDiscoveryDoesNotBecomeSavedWithoutConnection() {
         val discovered = NeaRerPeopleDirectoryPolicy.merge(null, id, "Ada", 100L, nearby = true)
         assertFalse(discovered!!.isSaved)
