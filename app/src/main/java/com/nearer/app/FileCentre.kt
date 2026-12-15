@@ -1644,7 +1644,9 @@ internal fun FileCentreScreen(
                     )
                     Text(
                         if (category == FileCentreCategory.ALL_FILES && hasAccess) {
-                            "Some media access is still off" + if (missingLabels.isNotEmpty()) ": " + missingLabels.joinToString(", ") else "" + ". Files already available will stay visible."
+                            "Some media access is still off" +
+                                (if (missingLabels.isNotEmpty()) ": " + missingLabels.joinToString(", ") else "") +
+                                ". Files already available will stay visible."
                         } else {
                             "Android will ask for permission to read the photos, videos and music you choose to make available. NeaRer cannot switch this on without your approval."
                         },
