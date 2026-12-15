@@ -682,7 +682,10 @@ override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         )
     }
 
-    override fun onBind(intent: Intent?): IBinder {\n        ensureInitialized()\n        return binder\n    }
+    override fun onBind(intent: Intent?): IBinder {
+        ensureInitialized()
+        return binder
+    }
 
     override fun onDestroy() {
         uiListener = null
