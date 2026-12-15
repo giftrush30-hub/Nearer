@@ -31,3 +31,19 @@ internal object LudoPeerAuthorization {
         return remoteNames.entries.filter { it.value == incomingName }.map { it.key }.singleOrNull()
     }
 }
+
+
+/** Keeps a targeted private invitation bound to the stable identity it was sent to. */
+internal object LudoInviteAdmissionPolicy {
+    fun canAccept(restrictedPeerIds: Set<String>?, incomingPeerId: String?): Boolean {
+        if (restrictedPeerIds == null) return true
+        val peerId = incomingPeerId?.trim().orEmpty()
+        return peerId.isNotEmpty() && peerId in restrictedPeerIds
+    }
+
+    fun afterAccept(restrictedPeerIds: Set<String>?, incomingPeerId: String?): Set<String>? {
+        if (restrictedPeerIds == null) return null
+        val peerId = incomingPeerId?.trim().orEmpty()
+        return if (peerId.isEmpty()) restrictedPeerIds else restrictedPeerIds - peerId
+    }
+}
