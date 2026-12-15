@@ -1591,45 +1591,88 @@ internal fun FileCentreScreen(
                 FileCentreCategory.DOWNLOADS -> "Pick the files you want from Downloads."
                 else -> "Choose the files or folders you want to share."
             }
+            // Keep Android's document/folder pickers available without a large
+            // boxed panel that pushes the actual phone library down the screen.
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Button(
+                    onClick = { documentPicker.launch(arrayOf("*/*")) },
+                    modifier = Modifier.weight(1f).height(42.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Panel, contentColor = Mint)
+                ) { Text("＋ Choose files", fontSize = 11.sp, fontWeight = FontWeight.SemiBold) }
+                Button(
+                    onClick = { folderPicker.launch(null) },
+                    modifier = Modifier.weight(1f).height(42.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Panel, contentColor = Gold)
+                ) { Text("Browse folder", fontSize = 11.sp, fontWeight = FontWeight.SemiBold) }
+            }
+        }
+
+        // Selection actions stay immediately below the category controls,
+        // so users never have to scroll to the bottom to send selected files.
+        if (selectedItems.isNotEmpty()) {
             Surface(
-                color = Panel,
-                shape = RoundedCornerShape(20.dp),
+                color = Midnight,
+                shape = RoundedCornerShape(16.dp),
+                border = BorderStroke(1.dp, Gold.copy(alpha = 0.42f)),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 9.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(9.dp)
                 ) {
-                    Text(browseTitle, color = White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                    Text(
-                        text = browseDescription,
-                        color = Muted,
-                        fontSize = 12.sp,
-                        lineHeight = 17.sp
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(
-                            onClick = { documentPicker.launch(arrayOf("*/*")) },
-                            modifier = Modifier.weight(1f).height(54.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = Mint,
-                                contentColor = Midnight,
-                            ),
-                        ) {
-                            Text("Choose files", fontSize = 11.sp)
-                        }
-                        Button(
-                            onClick = { folderPicker.launch(null) },
-                            modifier = Modifier.weight(1f).height(54.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = Panel,
-                                contentColor = Gold,
-                            ),
-                        ) {
-                            Text("Browse folder", fontSize = 11.sp)
-                        }
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("${selectedItems.size} selected", color = White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                        Text(AndroidFileCatalog.formatSize(selectedItems.sumOf { it.sizeBytes }), color = Muted, fontSize = 10.sp)
                     }
-
+                    TextButton(onClick = { selected.clear(); showBasketItems = false }) {
+                        Text("Clear", color = Muted, fontSize = 11.sp)
+                    }
+                    Button(
+                        onClick = {
+                            if (!connected) {
+                                notice = "No NeaRer phone is connected yet. Find a nearby phone, then send your selection."
+                                onFindNearby()
+                            } else {
+                                notice = "Preparing files for nearby NeaRer…"
+                                scope.launch {
+                                    runCatching {
+                                        withContext(Dispatchers.IO) {
+                                            val contactItems = selectedItems.filter { it.contactId != null }
+                                            val fileItems = selectedItems.filter { it.contactId == null }
+                                            val preparedFiles = fileItems.map { item ->
+                                                if (item.packageName == null || item.uri != null) item
+                                                else AndroidFileCatalog.exportAppBundle(context, item)
+                                            }
+                                            val contactBundle = if (contactItems.isNotEmpty()) AndroidFileCatalog.exportContactsBundle(context, contactItems) else null
+                                            preparedFiles + listOfNotNull(contactBundle)
+                                        }
+                                    }.onSuccess { prepared ->
+                                        val uris = prepared.mapNotNull { it.uri }.distinct()
+                                        if (uris.isNotEmpty()) {
+                                            val first = prepared.firstOrNull { it.uri != null }
+                                            val preview = first?.takeIf { it.category == FileCentreCategory.PICTURES || it.category == FileCentreCategory.VIDEOS }?.uri
+                                            onSendFilesWithPreview(uris, preview)
+                                            notice = "Sending to nearby NeaRer."
+                                        } else {
+                                            notice = "No shareable files were prepared. Check file access and try again."
+                                        }
+                                    }.onFailure { error ->
+                                        notice = "Could not prepare the files: ${error.localizedMessage ?: "check file access and try again"}"
+                                    }
+                                }
+                            }
+                        },
+                        modifier = Modifier.height(44.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Midnight)
+                    ) { Text("SEND  ↗", fontWeight = FontWeight.ExtraBold, fontSize = 12.sp) }
                 }
             }
         }
