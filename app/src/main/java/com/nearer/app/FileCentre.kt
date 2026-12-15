@@ -1629,7 +1629,7 @@ internal fun FileCentreScreen(
         if (loading) LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), color = Mint)
         val needsMediaPermission = when (category) {
             FileCentreCategory.ALL_FILES -> missingMediaCategories.isNotEmpty()
-            FileCentreCategory.PICTURES, FileCentreCategory.VIDEOS, FileCentreCategory.MUSIC -> !hasAccess
+            FileCentreCategory.PICTURES, FileCentreCategory.VIDEOS, FileCentreCategory.MUSIC -> category in missingMediaCategories
             else -> false
         }
         if (needsMediaPermission) {
