@@ -1,14 +1,16 @@
 package com.nearer.app
 
 /**
- * Keeps online chat refreshes responsive while bounding background and failure traffic.
+ * Realtime Broadcast is the fast path for online delivery. These slower polls
+ * reconcile canonical API history and recover missed events without wasting
+ * mobile data when the socket is already connected.
  *
- * Polling is only scheduled for a signed-in inbox or an open conversation.
- * The UI additionally gates the loop on the Activity being RESUMED.
+ * Polling only runs for a signed-in inbox or open conversation, and the UI
+ * additionally gates it on the Activity being RESUMED.
  */
 internal object OnlineChatPollingPolicy {
-    const val OPEN_CONVERSATION_INTERVAL_MS = 3_000L
-    const val INBOX_INTERVAL_MS = 3_000L
+    const val OPEN_CONVERSATION_INTERVAL_MS = 10_000L
+    const val INBOX_INTERVAL_MS = 30_000L
     const val MAX_RETRY_INTERVAL_MS = 120_000L
 
     fun intervalMillis(
@@ -23,9 +25,9 @@ internal object OnlineChatPollingPolicy {
     }
 
     /**
-     * Back off failed refreshes so an unavailable connection does not trigger
-     * repeated mobile-data requests. A successful request resets the caller's
-     * failure counter and therefore returns to the normal interval.
+     * Back off failed reconciliation requests so an unavailable connection
+     * cannot trigger repeated mobile-data requests. Success resets the caller's
+     * failure counter and returns to the normal reconciliation interval.
      */
     fun nextDelayMillis(baseIntervalMillis: Long, consecutiveFailures: Int): Long {
         val base = baseIntervalMillis.coerceAtLeast(1L)
