@@ -18,7 +18,7 @@ internal object NearbyPeerDisconnectPolicy {
         activeEndpointId: String?,
         connectedEndpointIds: Set<String>
     ): Boolean {
-        val endpoint = activeEndpointId?.takeIf { it in connectedEndpointIds } ?: return false
+        if (activeEndpointId.isNullOrBlank() || activeEndpointId !in connectedEndpointIds) return false
         val active = NeaRerIdentity.normalize(activePeerId) ?: return false
         val selected = NeaRerIdentity.normalize(selectedPeerId)
         return selected == null || selected == active
