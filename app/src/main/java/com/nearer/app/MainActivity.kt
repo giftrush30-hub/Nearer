@@ -224,11 +224,7 @@ class MainActivity : ComponentActivity() {
             nearbyServiceBinding = false
             nearbyServiceStarted = false
             nearbyTransport = null
-            hybridSearching = false
-            hybridConnected = false
-            hybridConnectedEndpoint = null
-            hybridConnectedStableId = null
-            chatReady = false
+            clearNearbyPresenceAfterServiceLoss()
             connectionMessage = "Nearby service is restarting. NeaRer will reconnect automatically."
             statusMessage = connectionMessage
         }
@@ -241,7 +237,7 @@ class MainActivity : ComponentActivity() {
             nearbyServiceBinding = false
             nearbyServiceStarted = false
             nearbyTransport = null
-            hybridSearching = false
+            clearNearbyPresenceAfterServiceLoss()
             runCatching { unbindService(this) }
             ensureNearbyServiceBound()
         }
@@ -249,6 +245,7 @@ class MainActivity : ComponentActivity() {
         override fun onNullBinding(name: ComponentName?) {
             nearbyServiceBinding = false
             nearbyServiceStarted = false
+            clearNearbyPresenceAfterServiceLoss()
             statusMessage = "Android did not provide the nearby service. Reopen NeaRer and try again."
         }
     }
@@ -352,14 +349,7 @@ class MainActivity : ComponentActivity() {
                     verifiedPeerPhoneNumbers.remove(stableId)
                 }
                 if (name != null) recordRecentlySeen(stableId.ifBlank { id }, name)
-                if (hybridConnectedEndpoint == id) {
-                    hybridConnected = false
-                    hybridConnectedEndpoint = null
-                    hybridConnectedStableId = null
-                    chatReady = false
-                    connectedDeviceName = null
-                    connectionMessage = "Direct link lost. Checking available mesh routes…"
-                }
+                reconcileSelectedNearbyConnection()
             } }
             override fun onRequest(id: String, name: String, token: String) {
                 runOnUiThread {
@@ -1439,6 +1429,10 @@ class MainActivity : ComponentActivity() {
                     meshRelayEnabled = meshRelayEnabled,
                     onMeshRelayChange = ::updateMeshRelayEnabled,
                     onHybridConnect = { id ->
+                        NeaRerIdentity.normalize(hybridPeerStableIds[id])?.let {
+                            selectedMeshRecipientId = it
+                            reconcileSelectedNearbyConnection()
+                        }
                         val transport = nearbyTransport
                         if (transport == null) {
                             statusMessage = "Nearby is waking up. Please try again in a moment."
@@ -2035,6 +2029,38 @@ class MainActivity : ComponentActivity() {
         } else {
             "Standard mode saved. Restart NeaRer to use flexible nearby connections again."
         }
+    }
+
+    /**
+     * A service restart invalidates every endpoint handle. Clear live presence,
+     * but preserve saved identities and local chat history for later reconnection.
+     */
+    private fun clearNearbyPresenceAfterServiceLoss() {
+        val lostPeers = hybridPeerStableIds.toMap()
+        lostPeers.forEach { (endpointId, rawPeerId) ->
+            val peerId = NeaRerIdentity.normalize(rawPeerId) ?: return@forEach
+            requeueInFlightChatMessages(peerId)
+            NeaRerPeopleDirectory.markUnavailable(this, peerId)
+            contactIdentityPeerOptIns.remove(peerId)
+            contactIdentitySentForMutualOptIn.remove(peerId)
+            verifiedPeerPhoneNumbers.remove(peerId)
+            hybridPeers[endpointId]?.let { recordRecentlySeen(peerId, it) }
+        }
+        connectedNearbyPeers.clear()
+        hybridPeers.clear()
+        hybridPeerAvatarIds.clear()
+        hybridPeerStableIds.clear()
+        meshRecipients.clear()
+        hybridSearching = false
+        pendingHybridEndpoint = null
+        incomingRequesterName = null
+        if (outgoingTransferId?.startsWith("nearby:") == true) {
+            outgoingTransferPaused = true
+            chatNotice = "Nearby service restarted. Your saved transfer can continue when the same phone reconnects."
+        }
+        activeGame = activeGame?.let { it.copy(ready = false) }
+        incomingGameInvite = null
+        reconcileSelectedNearbyConnection()
     }
 
     /**
