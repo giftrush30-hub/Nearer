@@ -2082,7 +2082,9 @@ class MainActivity : ComponentActivity() {
      * happened to connect last.
      */
     private fun reconcileSelectedNearbyConnection() {
-        val selectedId = NeaRerIdentity.normalize(selectedMeshRecipientId)
+        val rawSelectedId = selectedMeshRecipientId?.trim().orEmpty()
+        val selectedId = if (rawSelectedId.isEmpty()) null else NeaRerIdentity.normalize(rawSelectedId)
+        val hasInvalidSelection = rawSelectedId.isNotEmpty() && selectedId == null
         val selectedEndpoint = selectedId?.let { wanted ->
             NearbyPeerDisconnectPolicy.endpointForPeer(
                 wanted,
@@ -2099,11 +2101,11 @@ class MainActivity : ComponentActivity() {
             hybridConnectedEndpoint = resolvedEndpoint
             hybridConnectedStableId = NeaRerIdentity.normalize(hybridPeerStableIds[resolvedEndpoint])
             connectedDeviceName = connectedNearbyPeers[resolvedEndpoint]
-            chatReady = selectedId == null || selectedEndpoint != null
-            connectionMessage = if (chatReady) {
-                "Connected securely nearby."
-            } else {
-                "Your selected person is not directly connected. Another nearby connection is still available."
+            chatReady = !hasInvalidSelection && (selectedId == null || selectedEndpoint != null)
+            connectionMessage = when {
+                hasInvalidSelection -> "The selected nearby identity is not valid. Choose the person again."
+                chatReady -> "Connected securely nearby."
+                else -> "Your selected person is not directly connected. Another nearby connection is still available."
             }
         } else {
             hybridConnectedEndpoint = null
