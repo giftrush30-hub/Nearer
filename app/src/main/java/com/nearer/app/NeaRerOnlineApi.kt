@@ -43,7 +43,7 @@ internal object NeaRerOnlineApi {
         getMyAccount(observed.accessToken)
         val accessToken = store.readSession()?.accessToken
             ?: throw IllegalStateException("Your NeaRer session has ended. Please sign in again.")
-        val base = URI(BuildConfig.NEARER_SUPABASE_URL.trim())
+        val base = URI(BuildConfig.NEARER_SUPABASE_URL.trim().trimEnd('/'))
         val publishableKey = BuildConfig.NEARER_SUPABASE_PUBLISHABLE_KEY.trim()
         require(
             base.scheme.equals("https", true) && !base.host.isNullOrBlank() &&
