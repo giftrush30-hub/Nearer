@@ -247,15 +247,27 @@ internal fun NeaRerAvatarBadge(
         ),
         label = "avatar-breathing"
     ) else remember { mutableFloatStateOf(1f) }
+    // A tiny head-led settling motion: hold, lean, settle, then a smaller counter-tilt.
+    // Long still moments matter; continuous rocking reads as a loop rather than behaviour.
     val sway = if (motionEnabled) motion.animateFloat(
-        initialValue = -0.35f,
-        targetValue = 0.35f,
+        initialValue = 0f,
+        targetValue = 0f,
         animationSpec = infiniteRepeatable(
-            animation = tween(swayDuration, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse,
+            animation = keyframes {
+                durationMillis = swayDuration
+                0f at 0
+                0f at swayDuration * 2 / 10
+                0.48f at swayDuration * 3 / 10
+                0.48f at swayDuration * 4 / 10
+                0.08f at swayDuration * 5 / 10
+                0.08f at swayDuration * 6 / 10
+                -0.34f at swayDuration * 7 / 10
+                -0.34f at swayDuration * 8 / 10
+                0f at swayDuration
+            },
             initialStartOffset = StartOffset(nearerAvatarMotionPhaseMillis(avatar.id), StartOffsetType.FastForward)
         ),
-        label = "avatar-natural-sway"
+        label = "avatar-natural-head-tilt"
     ) else remember { mutableFloatStateOf(0f) }
     // Tiny changing catchlights keep every portrait subtly attentive without moving the whole face.
     val eyeGlint = if (motionEnabled) motion.animateFloat(
@@ -279,8 +291,8 @@ internal fun NeaRerAvatarBadge(
         label = "avatar-smile-warmth"
     ) else remember { mutableFloatStateOf(0.035f) }
 
-    // Slow, deliberate eye glances: centre, a brief look to one side, then back.
-    // The small range keeps the gaze friendly rather than cartoon-like.
+    // Eyes make quick, purposeful jumps and then rest on a target. The long holds
+    // between glances prevent the familiar "robot scanning" effect.
     val gazeX = if (motionEnabled) motion.animateFloat(
         initialValue = 0f,
         targetValue = 0f,
@@ -288,17 +300,19 @@ internal fun NeaRerAvatarBadge(
             animation = keyframes {
                 durationMillis = gazeDuration
                 0f at 0
-                0f at gazeDuration * 2 / 10
-                0.012f at gazeDuration * 3 / 10
-                0.012f at gazeDuration * 4 / 10
-                0f at gazeDuration * 5 / 10
-                -0.012f at gazeDuration * 7 / 10
-                -0.012f at gazeDuration * 8 / 10
+                0f at gazeDuration * 22 / 100
+                0.017f at gazeDuration * 24 / 100
+                0.017f at gazeDuration * 34 / 100
+                0f at gazeDuration * 36 / 100
+                0f at gazeDuration * 57 / 100
+                -0.014f at gazeDuration * 59 / 100
+                -0.014f at gazeDuration * 69 / 100
+                0f at gazeDuration * 72 / 100
                 0f at gazeDuration
             },
             initialStartOffset = StartOffset(nearerAvatarMotionPhaseMillis(avatar.id), StartOffsetType.FastForward)
         ),
-        label = "avatar-gaze-glance"
+        label = "avatar-purposeful-eye-saccades"
     ) else remember { mutableFloatStateOf(0f) }
     val gazeY = if (motionEnabled) motion.animateFloat(
         initialValue = 0f,
@@ -307,14 +321,18 @@ internal fun NeaRerAvatarBadge(
             animation = keyframes {
                 durationMillis = gazeDuration
                 0f at 0
-                0f at gazeDuration * 3 / 10
-                -0.006f at gazeDuration * 4 / 10
-                0f at gazeDuration * 5 / 10
+                0f at gazeDuration * 23 / 100
+                -0.006f at gazeDuration * 25 / 100
+                -0.006f at gazeDuration * 33 / 100
+                0f at gazeDuration * 36 / 100
+                0f at gazeDuration * 58 / 100
+                0.004f at gazeDuration * 60 / 100
+                0.004f at gazeDuration * 67 / 100
                 0f at gazeDuration
             },
             initialStartOffset = StartOffset(nearerAvatarMotionPhaseMillis(avatar.id), StartOffsetType.FastForward)
         ),
-        label = "avatar-gaze-height"
+        label = "avatar-natural-eye-height"
     ) else remember { mutableFloatStateOf(0f) }
     // A tiny smile variation makes the face feel warm and responsive without changing identity.
     val expression = if (motionEnabled) motion.animateFloat(
@@ -631,7 +649,7 @@ private fun NeaRerVectorAvatarPortrait(
                 moveTo(w * (x - 0.052f), h * 0.405f)
                 quadraticTo(
                     w * x,
-                    h * (if (avatar.eyeShape % 3 == 2) 0.379f else if (avatar.eyeShape % 3 == 1) 0.386f else 0.383f),
+                    h * ((if (avatar.eyeShape % 3 == 2) 0.379f else if (avatar.eyeShape % 3 == 1) 0.386f else 0.383f) - smileAmount * 0.006f),
                     w * (x + 0.052f),
                     h * 0.405f
                 )
