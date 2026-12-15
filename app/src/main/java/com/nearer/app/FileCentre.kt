@@ -162,6 +162,37 @@ internal data class FileCentreItem(
     val contactId: String? = null
 )
 
+internal object FileCentreMediaPermissionPolicy {
+    /**
+     * Reports media categories that still need a permission request.
+     * Android 13+ permissions are independent; one granted category must not
+     * hide the recovery action for videos or music. Android 14 selected-visual
+     * access is valid partial access for both visual categories.
+     */
+    fun missingCategories(sdkInt: Int, grantedPermissions: Set<String>): Set<FileCentreCategory> {
+        if (sdkInt < 33) {
+            return if (android.Manifest.permission.READ_EXTERNAL_STORAGE in grantedPermissions) {
+                emptySet()
+            } else {
+                setOf(FileCentreCategory.PICTURES, FileCentreCategory.VIDEOS, FileCentreCategory.MUSIC)
+            }
+        }
+        val selectedVisualAccess = sdkInt >= 34 &&
+            android.Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED in grantedPermissions
+        return buildSet {
+            if (!selectedVisualAccess && android.Manifest.permission.READ_MEDIA_IMAGES !in grantedPermissions) {
+                add(FileCentreCategory.PICTURES)
+            }
+            if (!selectedVisualAccess && android.Manifest.permission.READ_MEDIA_VIDEO !in grantedPermissions) {
+                add(FileCentreCategory.VIDEOS)
+            }
+            if (android.Manifest.permission.READ_MEDIA_AUDIO !in grantedPermissions) {
+                add(FileCentreCategory.MUSIC)
+            }
+        }
+    }
+}
+
 internal object AndroidFileCatalog {
     fun mediaPermissions(): Array<String> = when {
         Build.VERSION.SDK_INT >= 34 -> arrayOf(
@@ -190,6 +221,13 @@ internal object AndroidFileCatalog {
             FileCentreCategory.MUSIC -> arrayOf(Manifest.permission.READ_MEDIA_AUDIO)
             else -> mediaPermissions()
         }
+    }
+
+    fun mediaCategoriesNeedingAccess(context: Context): Set<FileCentreCategory> {
+        val granted = mediaPermissions().filter {
+            context.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED
+        }.toSet()
+        return FileCentreMediaPermissionPolicy.missingCategories(Build.VERSION.SDK_INT, granted)
     }
 
     fun hasMediaAccess(context: Context, category: FileCentreCategory): Boolean {
@@ -785,6 +823,8 @@ internal fun FileCentreScreen(
     var mediaHasMore by remember { mutableStateOf(emptySet<FileCentreCategory>()) }
     var refreshRequested by remember { mutableStateOf(0) }
     val hasAccess = AndroidFileCatalog.hasMediaAccess(context, category)
+    // Keep recovery visible when only some Android media permissions were granted.
+    val missingMediaCategories = AndroidFileCatalog.mediaCategoriesNeedingAccess(context)
     var notice by remember { mutableStateOf("Your phone's accessible media and apps will appear here.") }
     LaunchedEffect(Unit) {
         val saved = context.getSharedPreferences("nearer_file_centre", Context.MODE_PRIVATE)
@@ -1567,19 +1607,7 @@ internal fun FileCentreScreen(
                             Text("Browse folder", fontSize = 11.sp)
                         }
                     }
-                    if (category == FileCentreCategory.ALL_FILES && !hasAccess) {
-                        TextButton(
-                            onClick = {
-                                permissionLauncher.launch(AndroidFileCatalog.mediaPermissionsFor(FileCentreCategory.ALL_FILES))
-                            },
-                        ) {
-                            Text(
-                                "Also show photos, videos and music",
-                                color = Gold,
-                                fontSize = 10.sp,
-                            )
-                        }
-                    }
+
                 }
             }
         }
@@ -1600,16 +1628,36 @@ internal fun FileCentreScreen(
             ) { Text(if (allVisibleSelected) "Clear" else "Select all", fontSize = 10.sp) }
         }
         if (loading) LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), color = Mint)
-        if (!hasAccess && category in listOf(FileCentreCategory.ALL_FILES, FileCentreCategory.PICTURES, FileCentreCategory.VIDEOS, FileCentreCategory.MUSIC)) {
+        val needsMediaPermission = when (category) {
+            FileCentreCategory.ALL_FILES -> missingMediaCategories.isNotEmpty()
+            FileCentreCategory.PICTURES, FileCentreCategory.VIDEOS, FileCentreCategory.MUSIC -> !hasAccess
+            else -> false
+        }
+        if (needsMediaPermission) {
+            val missingLabels = missingMediaCategories.map { it.label.lowercase() }
             Surface(color = Panel, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Allow NeaRer to show your phone files", color = White, fontWeight = FontWeight.Bold)
-                    Text("Android will ask for permission to read the photos, videos and music you choose to make available. NeaRer cannot switch this on without your approval.", color = Muted, fontSize = 12.sp)
+                    Text(
+                        if (hasAccess) "Show more of your phone files" else "Allow NeaRer to show your phone files",
+                        color = White,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        if (category == FileCentreCategory.ALL_FILES && hasAccess) {
+                            "Some media access is still off" + if (missingLabels.isNotEmpty()) ": " + missingLabels.joinToString(", ") else "" + ". Files already available will stay visible."
+                        } else {
+                            "Android will ask for permission to read the photos, videos and music you choose to make available. NeaRer cannot switch this on without your approval."
+                        },
+                        color = Muted,
+                        fontSize = 12.sp
+                    )
                     Button(
-                        onClick = { permissionLauncher.launch(AndroidFileCatalog.mediaPermissionsFor(category)) },
+                        onClick = {
+                            permissionLauncher.launch(AndroidFileCatalog.mediaPermissionsFor(category))
+                        },
                         modifier = Modifier.fillMaxWidth(),
                         colors = ButtonDefaults.buttonColors(containerColor = Mint, contentColor = Midnight)
-                    ) { Text("Allow access to phone media") }
+                    ) { Text(if (hasAccess) "Allow access to more phone files" else "Allow access to phone media") }
                 }
             }
         }
