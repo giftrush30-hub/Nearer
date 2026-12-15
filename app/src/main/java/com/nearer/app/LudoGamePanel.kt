@@ -149,7 +149,6 @@ fun LudoGamePanel(
     localAvatarId: String,
     onBack: () -> Unit
 ) {
-    var localHumanPlayers by remember { mutableIntStateOf(1) }
     var localGame by remember { mutableStateOf(LudoEngine.newLocalGame(1)) }
     var message by remember { mutableStateOf("Roll a six to bring your first token out.") }
     var rolling by remember { mutableStateOf(false) }
@@ -169,12 +168,8 @@ fun LudoGamePanel(
     val diceRotation by animateFloatAsState(if (rolling) 360f else 0f, spring(dampingRatio = .45f, stiffness = 500f), label = "diceRotation")
 
     fun resetLocalGame() {
-        localGame = LudoEngine.newLocalGame(localHumanPlayers)
-        message = if (localHumanPlayers == 1) {
-            "New solo game. Roll a six to bring your first token out."
-        } else {
-            "Pass-and-play table ready for " + localHumanPlayers + " players. Player 1 starts."
-        }
+        localGame = LudoEngine.newLocalGame(1)
+        message = "New solo game. Roll a 6 to bring your first piece out."
     }
 
     LaunchedEffect(networkMatch?.state?.turnNumber, networkMatch?.state?.currentPlayerIndex, networkMatch?.state?.diceValue, networkMatch?.state?.winner, networkMatch?.revision) {
@@ -259,10 +254,10 @@ fun LudoGamePanel(
                 Column(Modifier.weight(1f).padding(start = 8.dp)) {
                     Text("NEARER LUDO", color = LudoGold, fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 1.6.sp)
                     Text("CLASSIC LUDO", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Black)
-                    Text(if (networkMode) "${game.players.size} PLAYERS" else "YOU VS 3 COMPUTER PLAYERS", color = NeaRerPalette.TextMuted, fontSize = 10.sp)
+                    Text(when { incomingInvite != null && !networkMode -> "FRIEND INVITATION"; networkMode -> "${game.players.size} PLAYERS"; else -> "YOU VS 3 COMPUTER PLAYERS" }, color = NeaRerPalette.TextMuted, fontSize = 10.sp)
                 }
                 Surface(color = NeaRerPalette.RaisedPanel, shape = RoundedCornerShape(30.dp)) {
-                    Text(if (networkMode) "NEARBY GAME" else "SOLO GAME", color = LudoGold, fontSize = 8.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 9.dp, vertical = 7.dp))
+                    Text(when { incomingInvite != null && !networkMode -> "INVITE"; networkMode -> "NEARBY GAME"; else -> "SOLO GAME" }, color = LudoGold, fontSize = 8.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 9.dp, vertical = 7.dp))
                 }
             }
 
