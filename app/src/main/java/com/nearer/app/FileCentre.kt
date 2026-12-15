@@ -1221,7 +1221,9 @@ internal fun FileCentreScreen(
     }
 
     LaunchedEffect(category, search, sortMode, initialCatalogReady, mediaHasMore, mediaPageOffsets) {
-        displayLimit = 60
+        // Keep the initial composition bound appropriate for low-memory phones,
+        // including after category, search, or sort changes.
+        displayLimit = if (lowRamDevice) 24 else 60
         val needsCompleteMedia = search.isNotBlank() || sortMode != "Recent"
         val mediaCategory = category in setOf(
             FileCentreCategory.ALL_FILES,
@@ -1825,7 +1827,10 @@ internal fun FileCentreScreen(
                         Text("Apps and contacts prepared when sending", color = Muted, fontSize = 9.sp, maxLines = 1)
                     }
                 }
-                TextButton(onClick = { selected.clear(); showBasketItems = false }) {
+                TextButton(
+                    onClick = { selected.clear(); showBasketItems = false },
+                    enabled = !isPreparingShare
+                ) {
                     Text("Clear", color = White, fontSize = 12.sp)
                 }
                 Button(
