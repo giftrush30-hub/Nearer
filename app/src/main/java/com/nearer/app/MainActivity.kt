@@ -3949,7 +3949,7 @@ class MainActivity : ComponentActivity() {
                         ) && revision > game.revision) {
                         parseLudoState(packet.optJSONObject("state"))?.let { state ->
                             val assignedColor = runCatching { LudoColor.valueOf(packet.optString("localColor", game.localColor.name)) }.getOrDefault(game.localColor)
-                            if (state.players.any { it.color == assignedColor }) {
+                            if (LudoNetworkStatePolicy.canApplySnapshot(state, game.localColor, assignedColor)) {
                                 activeGame = game.copy(state = state, localColor = assignedColor, ready = true, revision = revision)
                             }
                         }
