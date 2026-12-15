@@ -441,25 +441,22 @@ class NearbyTransportService : Service() {
         }
     }
 
+    @Volatile private var initialized = false
+    private val initializationLock = Any()
+
     override fun onCreate() {
         super.onCreate()
-        // Promote immediately: inbox decryption and transport construction below can
-        // take noticeable time on low-memory phones. Android should see the foreground
-        // service notification before that synchronous initialization begins.
-        createNotificationChannel()
-        val startupNotification = NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.stat_sys_upload)
-            .setContentTitle("NeaRer nearby")
-            .setContentText("Preparing secure nearby messaging…")
-            .setCategory(NotificationCompat.CATEGORY_SERVICE)
-            .setOngoing(true)
-            .setPriority(NotificationCompat.PRIORITY_LOW)
-            .build()
-        if (Build.VERSION.SDK_INT >= 29) {
-            startForeground(NOTIFICATION_ID, startupNotification, ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
-        } else {
-            startForeground(NOTIFICATION_ID, startupNotification)
-        }
+        // Service creation may be triggered by a UI-only bind. Keep it lightweight.
+    }
+
+    /**
+     * Explicit starts and UI binds share one idempotent initializer. Inbox recovery
+     * stays synchronous so messages cannot be acknowledged before restore completes.
+     */
+    private fun ensureInitialized() {
+        if (initialized) return
+        synchronized(initializationLock) {
+            if (initialized) return
         // These constructors restore encrypted state and build transport managers on the
         // service main thread. Trace them separately so a real-device system trace can
         // identify which initialization stage, if any, delays foreground promotion.
@@ -532,9 +529,29 @@ class NearbyTransportService : Service() {
         } finally {
             android.os.Trace.endSection()
         }
+
+            initialized = true
+        }
     }
 
 override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        // Only an explicit service start is promoted. Promote before inbox recovery.
+        createNotificationChannel()
+        val startupNotification = NotificationCompat.Builder(this, CHANNEL_ID)
+            .setSmallIcon(android.R.drawable.stat_sys_upload)
+            .setContentTitle("NeaRer nearby")
+            .setContentText("Preparing secure nearby messaging…")
+            .setCategory(NotificationCompat.CATEGORY_SERVICE)
+            .setOngoing(true)
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .build()
+        if (Build.VERSION.SDK_INT >= 29) {
+            startForeground(NOTIFICATION_ID, startupNotification, ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
+        } else {
+            startForeground(NOTIFICATION_ID, startupNotification)
+        }
+        ensureInitialized()
+
         val openApp = PendingIntent.getActivity(
             this,
             4104,
@@ -665,7 +682,7 @@ override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         )
     }
 
-    override fun onBind(intent: Intent?): IBinder = binder
+    override fun onBind(intent: Intent?): IBinder {\n        ensureInitialized()\n        return binder\n    }
 
     override fun onDestroy() {
         uiListener = null
