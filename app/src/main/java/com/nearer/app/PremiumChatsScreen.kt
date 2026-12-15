@@ -67,6 +67,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.util.Date
 import java.util.Locale
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.CancellationException
 import org.json.JSONArray
@@ -686,13 +694,92 @@ private fun PremiumChatsInboxScreen(
         .groupBy { it.conversationId }
         .mapValues { (_, conversation) -> conversation.maxByOrNull { it.timestamp }!! }
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     val onlineToken = remember(context) { NeaRerOnlineSessionStore(context).readToken() }
     var onlineConversationPreviews by remember(context, onlineToken) {
         mutableStateOf(if (onlineToken.isNullOrBlank()) emptyList() else UnifiedChatInboxStore.load(context, onlineToken))
     }
     var onlineInboxNotice by remember { mutableStateOf("") }
     var onlineInboxLoading by remember { mutableStateOf(false) }
-    LaunchedEffect(onlineMode, onlineToken, onlineInboxRefreshKey) {
+    var onlineUserId by remember(onlineToken) { mutableStateOf("") }
+    var onlineRealtimeStatus by remember { mutableStateOf("Connecting") }
+    val onlineInboxRefreshMutex = remember(onlineToken) { Mutex() }
+
+    suspend fun refreshOnlineInbox(): Boolean = onlineInboxRefreshMutex.withLock {
+        val activeToken = onlineToken ?: return@withLock false
+        onlineInboxLoading = true
+        try {
+            val response = NeaRerOnlineApi.getConversations(activeToken)
+            val rows = response.optJSONArray("conversations") ?: JSONArray()
+            onlineConversationPreviews = (0 until rows.length()).mapNotNull { index ->
+                val row = rows.optJSONObject(index) ?: return@mapNotNull null
+                UnifiedChatInboxPolicy.fromApiFields(
+                    conversationId = row.optString("id"),
+                    otherUserName = row.optString("otherUserName"),
+                    groupTitle = row.optString("groupTitle"),
+                    lastMessage = row.optString("lastMessage").takeIf { it.isNotBlank() },
+                    unreadCount = row.optInt("unreadCount", 0),
+                    lastMessageAt = row.optString("lastMessageAt").takeIf { it.isNotBlank() }
+                )
+            }
+            UnifiedChatInboxStore.save(context, activeToken, onlineConversationPreviews)
+            onlineInboxNotice = ""
+            true
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            onlineInboxNotice = error.message ?: "Online conversations could not be loaded."
+            false
+        } finally {
+            onlineInboxLoading = false
+        }
+    }
+
+    LaunchedEffect(onlineMode, onlineToken) {
+        onlineUserId = ""
+        // Offline mode must not make even an account-identity request.
+        if (onlineMode && !onlineToken.isNullOrBlank()) {
+            try {
+                val account = NeaRerOnlineApi.getMyAccount(onlineToken)
+                onlineUserId = account.optJSONObject("user")?.optString("id").orEmpty()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                onlineInboxNotice = error.message ?: "Could not verify your online account."
+            }
+        }
+    }
+
+    LaunchedEffect(onlineMode, onlineToken, onlineUserId, lifecycleOwner) {
+        if (!onlineMode || onlineToken.isNullOrBlank() || onlineUserId.isBlank()) {
+            onlineRealtimeStatus = "Connecting"
+            return@LaunchedEffect
+        }
+        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            coroutineScope {
+                val liveScope = this
+                val realtime = NeaRerChatRealtimeClient(
+                    scope = liveScope,
+                    topic = "nearer-chat-inbox:$onlineUserId",
+                    credentialsProvider = { NeaRerOnlineApi.chatRealtimeCredentials() },
+                    expectedId = onlineUserId,
+                    inboxTopic = true,
+                    onMessage = { liveScope.launch { refreshOnlineInbox() } },
+                    onConnected = { liveScope.launch { refreshOnlineInbox() } },
+                    onStatus = { status -> onlineRealtimeStatus = status }
+                )
+                realtime.connect()
+                try {
+                    awaitCancellation()
+                } finally {
+                    realtime.close()
+                    onlineRealtimeStatus = "Connecting"
+                }
+            }
+        }
+    }
+
+    LaunchedEffect(onlineMode, onlineToken, onlineInboxRefreshKey, lifecycleOwner) {
         if (onlineToken.isNullOrBlank()) {
             onlineConversationPreviews = emptyList()
             onlineInboxNotice = ""
@@ -700,29 +787,18 @@ private fun PremiumChatsInboxScreen(
         } else if (!onlineMode) {
             onlineInboxLoading = false
         } else {
-            onlineInboxLoading = true
-            try {
-                val response = NeaRerOnlineApi.getConversations(onlineToken)
-                val rows = response.optJSONArray("conversations") ?: JSONArray()
-                onlineConversationPreviews = (0 until rows.length()).mapNotNull { index ->
-                    val row = rows.optJSONObject(index) ?: return@mapNotNull null
-                    UnifiedChatInboxPolicy.fromApiFields(
-                        conversationId = row.optString("id"),
-                        otherUserName = row.optString("otherUserName"),
-                        groupTitle = row.optString("groupTitle"),
-                        lastMessage = row.optString("lastMessage").takeIf { it.isNotBlank() },
-                        unreadCount = row.optInt("unreadCount", 0),
-                        lastMessageAt = row.optString("lastMessageAt").takeIf { it.isNotBlank() }
-                    )
+            val interval = OnlineChatPollingPolicy.intervalMillis(
+                hasSession = true,
+                conversationId = null,
+                newChatOnly = false
+            ) ?: return@LaunchedEffect
+            lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                var consecutiveFailures = 0
+                while (true) {
+                    val loaded = refreshOnlineInbox()
+                    consecutiveFailures = if (loaded) 0 else consecutiveFailures + 1
+                    delay(OnlineChatPollingPolicy.nextDelayMillis(interval, consecutiveFailures))
                 }
-                UnifiedChatInboxStore.save(context, onlineToken, onlineConversationPreviews)
-                onlineInboxNotice = ""
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (error: Exception) {
-                onlineInboxNotice = error.message ?: "Online conversations could not be loaded."
-            } finally {
-                onlineInboxLoading = false
             }
         }
     }
@@ -846,7 +922,12 @@ private fun PremiumChatsInboxScreen(
             }
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text("NeaRer Chats", color = White, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
-                Text("Your conversations, all in one place", color = NeaRerPalette.TextMuted, fontSize = 10.sp)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("Your conversations, all in one place", color = NeaRerPalette.TextMuted, fontSize = 10.sp)
+                    if (onlineMode && onlineRealtimeStatus == "Connected") {
+                        Text("LIVE", color = NeaRerPalette.Mint, fontSize = 8.sp, fontWeight = FontWeight.ExtraBold)
+                    }
+                }
             }
             Surface(
                 modifier = Modifier.size(42.dp).clickable { showChatsSettings = true },

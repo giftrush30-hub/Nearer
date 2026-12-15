@@ -29,6 +29,31 @@ internal object NeaRerOnlineApi {
         sessionStore = NeaRerOnlineSessionStore(context.applicationContext)
     }
 
+    internal data class ChatRealtimeCredentials(val websocketUrl: String, val accessToken: String)
+
+    /** Uses the current encrypted member session and a publishable key; never a service-role key. */
+    suspend fun chatRealtimeCredentials(): ChatRealtimeCredentials = withContext(Dispatchers.IO) {
+        val store = sessionStore ?: throw IllegalStateException("Your NeaRer account session is not ready.")
+        val observed = store.readSession() ?: throw IllegalStateException("Sign in to NeaRer to receive online messages.")
+        getMyAccount(observed.accessToken)
+        val accessToken = store.readSession()?.accessToken
+            ?: throw IllegalStateException("Your NeaRer session has ended. Please sign in again.")
+        val base = URI(BuildConfig.NEARER_SUPABASE_URL.trim().trimEnd('/'))
+        val publishableKey = BuildConfig.NEARER_SUPABASE_PUBLISHABLE_KEY.trim()
+        require(
+            base.scheme.equals("https", true) && !base.host.isNullOrBlank() &&
+                base.userInfo == null && base.port == -1 &&
+                (base.path.isNullOrEmpty() || base.path == "/") &&
+                base.rawQuery == null && base.rawFragment == null &&
+                publishableKey.startsWith("sb_publishable_")
+        ) { "Live chat updates are not configured yet." }
+        val encodedKey = java.net.URLEncoder.encode(publishableKey, "UTF-8")
+        ChatRealtimeCredentials(
+            websocketUrl = "wss://" + base.host + "/realtime/v1/websocket?apikey=" + encodedKey + "&vsn=1.0.0",
+            accessToken = accessToken
+        )
+    }
+
     private val BASE_URL: String get() = BuildConfig.NEARER_API_BASE_URL.trim().trimEnd('/')
     internal val isConfigured: Boolean get() = runCatching {
         val uri = URI(BASE_URL)

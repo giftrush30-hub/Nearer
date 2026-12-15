@@ -58,6 +58,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.io.File
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.launch
 import org.json.JSONArray
@@ -108,6 +111,7 @@ internal fun OnlineChatsScreen(
     var profileLoading by remember { mutableStateOf(false) }
     var profileError by remember { mutableStateOf("") }
     var notice by remember { mutableStateOf("") }
+    var realtimeStatus by remember { mutableStateOf("Connecting") }
     var busy by remember { mutableStateOf(false) }
     val messageLoadMutex = remember { Mutex() }
     var pendingVoiceNotes by remember { mutableStateOf<List<PendingOnlineVoiceNote>>(emptyList()) }
@@ -136,12 +140,22 @@ internal fun OnlineChatsScreen(
         try {
             val response = NeaRerOnlineApi.getOnlineContacts(activeToken, query)
             contacts = response.optJSONArray("contacts").toObjectList()
-            if (contacts.isEmpty()) notice = "No matching members were found."
+            notice = if (contacts.isEmpty()) "No matching members were found." else ""
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
             notice = error.message ?: "Could not search online members."
         }
+    }
+
+    LaunchedEffect(searchText, selectedConversationId, token) {
+        val query = searchText.trim()
+        if (query.isBlank() || selectedConversationId != null || token.isNullOrBlank()) {
+            contacts = emptyList()
+            return@LaunchedEffect
+        }
+        delay(350L)
+        loadContacts(query)
     }
 
     fun openOnlineProfile(userId: String) {
@@ -243,6 +257,50 @@ internal fun OnlineChatsScreen(
         messages = emptyList()
         activeOnlinePeerId = ""
         activeOnlinePeerPhotoUrl = null
+    }
+
+    // Private Realtime events only wake the authenticated API loader; they are never rendered as messages.
+    LaunchedEffect(selectedConversationId, myUserId, token, newChatOnly, lifecycleOwner) {
+        val conversationId = selectedConversationId
+        val expectedId = conversationId ?: myUserId
+        if (token.isNullOrBlank() || expectedId.isBlank() || (newChatOnly && conversationId == null)) {
+            realtimeStatus = "Connecting"
+            return@LaunchedEffect
+        }
+        val inboxTopic = conversationId == null
+        val topic = if (inboxTopic) "nearer-chat-inbox:$myUserId" else "nearer-chat:$conversationId"
+        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            coroutineScope {
+                val liveScope = this
+                val realtime = NeaRerChatRealtimeClient(
+                    scope = liveScope,
+                    topic = topic,
+                    credentialsProvider = { NeaRerOnlineApi.chatRealtimeCredentials() },
+                    expectedId = expectedId,
+                    inboxTopic = inboxTopic,
+                    onMessage = {
+                        liveScope.launch {
+                            if (conversationId == null) loadConversations()
+                            else loadMessages(conversationId)
+                        }
+                    },
+                    onConnected = {
+                        liveScope.launch {
+                            if (conversationId == null) loadConversations()
+                            else loadMessages(conversationId)
+                        }
+                    },
+                    onStatus = { status -> realtimeStatus = status }
+                )
+                realtime.connect()
+                try {
+                    awaitCancellation()
+                } finally {
+                    realtime.close()
+                    realtimeStatus = "Connecting"
+                }
+            }
+        }
     }
 
     // The existing online API is request-based rather than a realtime socket.
@@ -383,9 +441,11 @@ internal fun OnlineChatsScreen(
         if (selectedConversationId == null) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                 Text("Online", color = NeaRerPalette.TextMuted, fontSize = 12.sp, modifier = Modifier.weight(1f))
-                TextButton(onClick = { scope.launch { loadConversations() } }, enabled = !busy) {
-                    Text("Reload", color = NeaRerPalette.TextMuted, fontSize = 11.sp)
-                }
+                Text(
+                    if (realtimeStatus == "Connected") "Live updates" else "Updating automatically",
+                    color = NeaRerPalette.TextMuted,
+                    fontSize = 10.sp
+                )
                 Button(
                     onClick = {
                         scope.launch {
@@ -421,35 +481,24 @@ internal fun OnlineChatsScreen(
                     }
                 }
             }
-            Text("Start a chat", color = NeaRerPalette.TextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
-                    value = searchText,
-                    onValueChange = { searchText = it.take(80) },
-                    modifier = Modifier.weight(1f),
-                    singleLine = true,
-                    leadingIcon = { Text("⌕", color = NeaRerPalette.Gold, fontSize = 21.sp) },
-                    placeholder = { Text("Search by name", color = NeaRerPalette.TextMuted) },
-                    shape = RoundedCornerShape(16.dp),
-                    textStyle = androidx.compose.ui.text.TextStyle(
-                        color = NeaRerPalette.TextPrimary,
-                        fontSize = 13.sp
-                    ),
-                    colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = NeaRerPalette.Gold,
-                        unfocusedBorderColor = NeaRerPalette.Border,
-                        focusedContainerColor = NeaRerPalette.Panel,
-                        unfocusedContainerColor = NeaRerPalette.Panel,
-                        cursorColor = NeaRerPalette.Gold
-                    )
+            Text(if (searchText.isBlank()) "Start a chat" else "People", color = NeaRerPalette.TextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+            OutlinedTextField(
+                value = searchText,
+                onValueChange = { searchText = it.take(80) },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                leadingIcon = { Text("⌕", color = NeaRerPalette.Gold, fontSize = 21.sp) },
+                placeholder = { Text("Search people by name", color = NeaRerPalette.TextMuted) },
+                shape = RoundedCornerShape(16.dp),
+                textStyle = androidx.compose.ui.text.TextStyle(color = NeaRerPalette.TextPrimary, fontSize = 13.sp),
+                colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = NeaRerPalette.Gold,
+                    unfocusedBorderColor = NeaRerPalette.Border,
+                    focusedContainerColor = NeaRerPalette.Panel,
+                    unfocusedContainerColor = NeaRerPalette.Panel,
+                    cursorColor = NeaRerPalette.Gold
                 )
-                Button(
-                    onClick = { scope.launch { busy = true; loadContacts(searchText); busy = false } },
-                    enabled = !busy,
-                    shape = RoundedCornerShape(15.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight)
-                ) { Text("Find", fontWeight = FontWeight.Bold) }
-            }
+            )
             contacts.take(20).forEach { person ->
                 val userId = person.optString("id")
                 val name = person.optString("fullName").ifBlank { person.optString("username", "NeaRer member") }
@@ -511,7 +560,7 @@ internal fun OnlineChatsScreen(
         } else {
             NeaRerChatConversationHeader(
                 title = selectedConversationTitle,
-                subtitle = "Online",
+                subtitle = if (realtimeStatus == "Connected") "Online · Live" else "Online",
                 avatarLabel = selectedConversationTitle,
                 onBack = { selectedConversationId = null; activeOnlinePeerId = ""; activeOnlinePeerPhotoUrl = null; messages = emptyList(); scope.launch { loadConversations() }; onBackToInbox() },
                 avatarPhotoUrl = activeOnlinePeerPhotoUrl,
@@ -522,9 +571,11 @@ internal fun OnlineChatsScreen(
                     TextButton(onClick = { showMessageSearch = !showMessageSearch; if (!showMessageSearch) messageSearchQuery = "" }) {
                         Text("⌕", color = NeaRerPalette.Gold, fontSize = 21.sp)
                     }
-                    TextButton(onClick = { scope.launch { selectedConversationId?.let { loadMessages(it) } } }, enabled = !busy && myUserId.isNotBlank()) {
-                        Text("↻", color = NeaRerPalette.Gold, fontSize = 18.sp)
-                    }
+                    Text(
+                        if (realtimeStatus == "Connected") "Live" else "Auto-updating",
+                        color = NeaRerPalette.TextMuted,
+                        fontSize = 10.sp
+                    )
                 }
             )
             val conversationOutbox = pendingVoiceNotes.filter { it.conversationId == selectedConversationId }
