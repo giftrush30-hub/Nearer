@@ -58,6 +58,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.io.File
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
@@ -108,6 +109,7 @@ internal fun OnlineChatsScreen(
     var profileError by remember { mutableStateOf("") }
     var notice by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
+    val messageLoadMutex = remember { Mutex() }
     var pendingVoiceNotes by remember { mutableStateOf<List<PendingOnlineVoiceNote>>(emptyList()) }
     var showCreateGroup by remember { mutableStateOf(false) }
     var newGroupTitle by remember { mutableStateOf("") }
@@ -167,11 +169,16 @@ internal fun OnlineChatsScreen(
     }
 
     suspend fun loadMessages(conversationId: String): Boolean {
-        val activeToken = token ?: return false
-        if (myUserId.isBlank()) return false
-        return try {
-            val response = NeaRerOnlineApi.getConversation(activeToken, conversationId)
-            val conversation = response.optJSONObject("conversation")
+        messageLoadMutex.lock()
+        try {
+            val activeToken = token ?: return false
+            if (myUserId.isBlank() || selectedConversationId != conversationId) return false
+            return try {
+                val response = NeaRerOnlineApi.getConversation(activeToken, conversationId)
+                // A slow response for a chat the user has already left must not
+                // replace the messages currently shown in the newly selected chat.
+                if (selectedConversationId != conversationId) return false
+                val conversation = response.optJSONObject("conversation")
             activeOnlinePeerId = conversation?.optString("otherUserId").orEmpty()
             activeOnlinePeerPhotoUrl = conversation?.optString("otherUserAvatar")
                 ?.takeIf { it.startsWith("https://") || it.startsWith("data:image/") }
@@ -205,9 +212,12 @@ internal fun OnlineChatsScreen(
             true
         } catch (cancelled: CancellationException) {
             throw cancelled
-        } catch (error: Exception) {
-            notice = error.message ?: "Could not load this conversation."
-            false
+            } catch (error: Exception) {
+                notice = error.message ?: "Could not load this conversation."
+                false
+            }
+        } finally {
+            messageLoadMutex.unlock()
         }
     }
 
