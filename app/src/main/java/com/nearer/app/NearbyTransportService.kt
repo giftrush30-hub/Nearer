@@ -441,18 +441,46 @@ class NearbyTransportService : Service() {
         }
     }
 
+    @Volatile private var initialized = false
+    private val initializationLock = Any()
+
     override fun onCreate() {
         super.onCreate()
-        inbox = NearbyIncomingMessageInbox(applicationContext)
-        createNotificationChannel()
+        // Service creation may be triggered by a UI-only bind. Keep it lightweight.
+    }
+
+    /**
+     * Explicit starts and UI binds share one idempotent initializer. Inbox recovery
+     * stays synchronous so messages cannot be acknowledged before restore completes.
+     */
+    private fun ensureInitialized() {
+        if (initialized) return
+        synchronized(initializationLock) {
+            if (initialized) return
+        // These constructors restore encrypted state and build transport managers on the
+        // service main thread. Trace them separately so a real-device system trace can
+        // identify which initialization stage, if any, delays foreground promotion.
+        android.os.Trace.beginSection("NeaRer.NearbyService.inboxInit")
+        try {
+            inbox = NearbyIncomingMessageInbox(applicationContext)
+        } finally {
+            android.os.Trace.endSection()
+        }
         val preferences = getSharedPreferences("nearer_local", Context.MODE_PRIVATE)
         val ultraSpeedMode = preferences.getBoolean("ultra_speed_mode", false)
-        nearbyTransport = NearbyConnectionsTransport(
-            applicationContext,
-            ultraSpeedMode,
-            serviceListener
-        )
-        hyperTransferTcpManager = HyperTransferTcpSessionManager(
+        android.os.Trace.beginSection("NeaRer.NearbyService.transportInit")
+        try {
+            nearbyTransport = NearbyConnectionsTransport(
+                applicationContext,
+                ultraSpeedMode,
+                serviceListener
+            )
+        } finally {
+            android.os.Trace.endSection()
+        }
+        android.os.Trace.beginSection("NeaRer.NearbyService.hyperTransferInit")
+        try {
+            hyperTransferTcpManager = HyperTransferTcpSessionManager(
             context = applicationContext,
             coordinator = { wifiDirectCoordinator },
             currentLink = { wifiDirectLink },
@@ -498,9 +526,32 @@ class NearbyTransportService : Service() {
                 }
             }
         )
+        } finally {
+            android.os.Trace.endSection()
+        }
+
+            initialized = true
+        }
     }
 
 override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        // Only an explicit service start is promoted. Promote before inbox recovery.
+        createNotificationChannel()
+        val startupNotification = NotificationCompat.Builder(this, CHANNEL_ID)
+            .setSmallIcon(android.R.drawable.stat_sys_upload)
+            .setContentTitle("NeaRer nearby")
+            .setContentText("Preparing secure nearby messaging…")
+            .setCategory(NotificationCompat.CATEGORY_SERVICE)
+            .setOngoing(true)
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .build()
+        if (Build.VERSION.SDK_INT >= 29) {
+            startForeground(NOTIFICATION_ID, startupNotification, ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
+        } else {
+            startForeground(NOTIFICATION_ID, startupNotification)
+        }
+        ensureInitialized()
+
         val openApp = PendingIntent.getActivity(
             this,
             4104,
@@ -631,7 +682,10 @@ override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         )
     }
 
-    override fun onBind(intent: Intent?): IBinder = binder
+    override fun onBind(intent: Intent?): IBinder {
+        ensureInitialized()
+        return binder
+    }
 
     override fun onDestroy() {
         uiListener = null
@@ -643,7 +697,11 @@ override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         hyperTransferTcpManager?.close()
         hyperTransferTcpManager = null
         hyperTransferApprovals.clearAll()
-        nearbyTransport.stop()
+        // A service can be created before either lifecycle entry point completes.
+        // Also clean up a partially completed initializer if transport construction succeeded.
+        if (this::nearbyTransport.isInitialized) {
+            nearbyTransport.stop()
+        }
         super.onDestroy()
     }
 }
