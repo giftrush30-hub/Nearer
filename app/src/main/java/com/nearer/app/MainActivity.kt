@@ -4757,6 +4757,20 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun prepareAndSendFolder(treeUri: Uri) {
+        val expectedGroupEndpoints = pendingGroupShareEndpoints.distinct()
+        val groupShareRequested = expectedGroupEndpoints.isNotEmpty()
+        val expectedSelectedPeerId = NeaRerIdentity.normalize(hybridConnectedStableId)
+        if (groupShareRequested && expectedGroupEndpoints.none { it in connectedNearbyPeers }) {
+            chatNotice = "The selected nearby person is no longer connected. Reconnect before sharing this folder."
+            return
+        }
+        if (!groupShareRequested && !NearbyPeerDisconnectPolicy.isSelectedPeerDirectlyConnected(
+                selectedMeshRecipientId, hybridConnectedStableId, hybridConnectedEndpoint, connectedNearbyPeers.keys
+            )
+        ) {
+            chatNotice = "Connect directly to the selected person before sharing this folder."
+            return
+        }
         try {
             contentResolver.takePersistableUriPermission(treeUri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
         } catch (_: Exception) {
@@ -4810,13 +4824,59 @@ class MainActivity : ComponentActivity() {
                 addChildren(rootId, safeSegment(rootName), 0)
                 if (sources.isEmpty()) throw IllegalStateException("The selected folder is empty or has no readable files.")
                 runOnUiThread {
-                    val endpoint = hybridConnectedEndpoint
-                    if (!hybridConnected || endpoint == null) {
-                        chatNotice = "Connect to a nearby phone before sending this folder. Your folder has not been changed."
+                    if (nearbyQueueRestorePending || outgoingTransferId != null ||
+                        pendingNearbyFileQueue.isNotEmpty() || currentNearbyQueuedFile != null ||
+                        nearbyQueueMetadataLookupPending
+                    ) {
+                        chatNotice = "Finish or cancel the current transfer job before sharing this folder."
                         return@runOnUiThread
                     }
-                    if (outgoingTransferId != null) {
-                        chatNotice = "Finish or pause the current transfer before sending another folder."
+                    if (groupShareRequested) {
+                        if (pendingGroupShareEndpoints.distinct() != expectedGroupEndpoints) {
+                            chatNotice = "Your selected recipients changed while preparing the folder. Please choose it again."
+                            return@runOnUiThread
+                        }
+                        val activeEndpoints = expectedGroupEndpoints.filter { it in connectedNearbyPeers }
+                        if (activeEndpoints.isEmpty()) {
+                            chatNotice = "The selected people are no longer connected. Reconnect and choose the folder again."
+                            return@runOnUiThread
+                        }
+                        groupShareProgress.clear()
+                        expectedGroupEndpoints.forEach { endpointId ->
+                            val peerName = connectedNearbyPeers[endpointId] ?: "Nearby phone"
+                            val status = if (endpointId in activeEndpoints) "Getting files ready" else "Not sent: phone disconnected"
+                            groupShareProgress[endpointId] = SharePeerProgress(peerName, rootName, 0f, status, endpointId = endpointId)
+                        }
+                        val results = transferGateway?.sendBundleToPeers(activeEndpoints, rootName, sources).orEmpty()
+                        val accepted = results.filterValues { it }.keys
+                        expectedGroupEndpoints.filter { it !in accepted }.forEach { endpointId ->
+                            val previous = groupShareProgress[endpointId] ?: SharePeerProgress(
+                                connectedNearbyPeers[endpointId] ?: "Nearby phone", rootName, 0f, "Not sent", endpointId = endpointId
+                            )
+                            groupShareProgress[endpointId] = previous.copy(
+                                status = if (endpointId !in activeEndpoints) "Not sent: phone disconnected" else "Not sent: could not start"
+                            )
+                        }
+                        pendingGroupShareEndpoints = emptyList()
+                        if (accepted.isNotEmpty()) {
+                            outgoingTransferId = "group:preparing"
+                            outgoingProgress = 0f
+                            outgoingTransferPaused = false
+                            chatNotice = "Preparing this folder for ${accepted.size} phones. Each phone has its own progress."
+                        } else {
+                            outgoingTransferId = null
+                            chatNotice = "No folder was sent. Check the phones marked Not sent and try again."
+                        }
+                        return@runOnUiThread
+                    }
+                    val stillSelectedDirect = NearbyPeerDisconnectPolicy.isSelectedPeerDirectlyConnected(
+                        selectedMeshRecipientId, hybridConnectedStableId, hybridConnectedEndpoint, connectedNearbyPeers.keys
+                    )
+                    val endpoint = hybridConnectedEndpoint
+                    if (!stillSelectedDirect || endpoint == null ||
+                        NeaRerIdentity.normalize(hybridConnectedStableId) != expectedSelectedPeerId
+                    ) {
+                        chatNotice = "Your selected person's connection changed while preparing the folder. Please choose it again."
                         return@runOnUiThread
                     }
                     val started = transferGateway?.sendBundle(endpoint, rootName, sources) == true
@@ -5387,7 +5447,14 @@ class MainActivity : ComponentActivity() {
         }
     }
     private fun sendFile(uri: Uri) {
-        if (hybridConnected) {
+        if (pendingGroupShareEndpoints.isNotEmpty()) {
+            sendFiles(listOf(uri))
+            return
+        }
+        val selectedNearbyDirect = NearbyPeerDisconnectPolicy.isSelectedPeerDirectlyConnected(
+            selectedMeshRecipientId, hybridConnectedStableId, hybridConnectedEndpoint, connectedNearbyPeers.keys
+        )
+        if (selectedNearbyDirect) {
             val endpoint = hybridConnectedEndpoint
             if (endpoint == null) {
                 chatNotice = "The nearby connection is not ready. Reconnect and try again."
@@ -5419,6 +5486,10 @@ class MainActivity : ComponentActivity() {
                 outgoingProgress = 0f
                 chatNotice = "Getting $fileName ready to send…"
             }
+            return
+        }
+        if (NeaRerIdentity.normalize(selectedMeshRecipientId) != null) {
+            chatNotice = "The selected person is not directly connected. Reconnect to them before sending a file."
             return
         }
         if (!chatReady) return
