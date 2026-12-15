@@ -6501,13 +6501,13 @@ private fun NeaRerHome(
                     ChatsModeSwitcher(
                         onlineSelected = onlineMode,
                         onSelectNearby = {
-                            onOnlineModeChange(false)
+                            onOnlineModeChange(nearerGlobalOnlineModeForChatsSelection("Nearby"))
                             selectedOnlineConversationId = null
                             showOnlineNewChat = false
                             onSelectMeshRecipient(null)
                         },
                         onSelectOnline = {
-                            onOnlineModeChange(true)
+                            onOnlineModeChange(nearerGlobalOnlineModeForChatsSelection("Online"))
                             onSelectMeshRecipient(null)
                         }
                     )
