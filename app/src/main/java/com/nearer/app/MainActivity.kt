@@ -4844,11 +4844,20 @@ class MainActivity : ComponentActivity() {
             return
         }
         val groupShareRequested = pendingGroupShareEndpoints.isNotEmpty()
-        val selectedForNearby = hybridConnected ||
-            (groupShareRequested && pendingGroupShareEndpoints.any { it in connectedNearbyPeers })
-        val expectedPeerId = if (hybridConnected) hybridConnectedStableId else
-            pendingGroupShareEndpoints.firstOrNull { it in connectedNearbyPeers }
-                ?.let { messagingGateway?.stableIdentityForEndpoint(it) }
+        val connectedGroupEndpoints = pendingGroupShareEndpoints.filter { it in connectedNearbyPeers }
+        if (groupShareRequested && connectedGroupEndpoints.isEmpty()) {
+            chatNotice = "The selected nearby person is no longer connected. Reconnect to them before sending."
+            return
+        }
+        // A general Nearby connection is not enough: non-group Share sends only
+        // through the exact selected direct Chat route. Group Share uses only its
+        // explicitly selected live endpoints and never falls back to another peer.
+        val selectedForNearby = if (groupShareRequested) true else chatReady
+        val expectedPeerId = if (groupShareRequested) {
+            connectedGroupEndpoints.firstOrNull()?.let { messagingGateway?.stableIdentityForEndpoint(it) }
+        } else {
+            hybridConnectedStableId
+        }
         val expectedDirectSocket = if (selectedForNearby) null else peerSocket
         if (selectedForNearby) {
             if (nearbyQueueRestorePending) {
@@ -4914,7 +4923,7 @@ class MainActivity : ComponentActivity() {
                     pendingGroupShareEndpoints.any { it in connectedNearbyPeers }
                 } else {
                     FilePreparationPolicy.sameConnection(
-                        selectedForNearby, expectedPeerId, hybridConnected, hybridConnectedStableId
+                        selectedForNearby, expectedPeerId, chatReady, hybridConnectedStableId
                     )
                 }
                 if (!connectionStillValid) {
