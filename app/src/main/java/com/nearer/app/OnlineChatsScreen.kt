@@ -123,9 +123,7 @@ internal fun OnlineChatsScreen(
             true
         } catch (cancelled: CancellationException) {
             throw cancelled
-        } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (error: Exception) {
+        } catch (error: Exception) {
             notice = error.message ?: "Could not load your online conversations."
             false
         }
@@ -139,9 +137,7 @@ internal fun OnlineChatsScreen(
             if (contacts.isEmpty()) notice = "No matching members were found."
         } catch (cancelled: CancellationException) {
             throw cancelled
-        } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (error: Exception) {
+        } catch (error: Exception) {
             notice = error.message ?: "Could not search online members."
         }
     }
@@ -160,8 +156,6 @@ internal fun OnlineChatsScreen(
                 val response = NeaRerOnlineApi.getPublicChatProfile(activeToken, userId)
                 publicProfile = NeaRerChatPublicProfilePolicy.parse(response)
                     ?: throw IllegalStateException("This member profile is not available.")
-            } catch (error: CancellationException) {
-                throw error
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
@@ -211,9 +205,7 @@ internal fun OnlineChatsScreen(
             true
         } catch (cancelled: CancellationException) {
             throw cancelled
-        } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (error: Exception) {
+        } catch (error: Exception) {
             notice = error.message ?: "Could not load this conversation."
             false
         }
