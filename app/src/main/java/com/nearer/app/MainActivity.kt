@@ -207,7 +207,6 @@ class MainActivity : ComponentActivity() {
             nearbyTransport = local.transport()
             local.attachUiListener(nearbyListener)
             local.attachWifiDirectUiListener(wifiDirectUiListener)
-            local.startWifiDirect()
             runCatching { nearbyTransport?.setProfile(displayName, profileAvatarId) }
             runCatching { nearbyTransport?.setDiscoverable(nearbyDiscoverable) }
             runCatching { nearbyTransport?.setMeshTransitEnabled(false) }
