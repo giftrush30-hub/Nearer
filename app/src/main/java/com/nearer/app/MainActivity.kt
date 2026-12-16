@@ -6768,7 +6768,7 @@ private fun NeaRerHome(
                 }
                 if (shareSection == "Files") {
                     FileCentreScreen(
-                        connected = chatReady || usingNearbyConnections,
+                        connected = chatReady || pendingGroupShareEndpoints.any { it in connectedNearbyPeers },
                         initialCategory = requestedShareCategory,
                         onSendFiles = onSendFiles,
                         onSendFilesWithPreview = { uris, previewUri ->
