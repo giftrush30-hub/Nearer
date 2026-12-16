@@ -271,6 +271,7 @@ internal object IncomingFilePayloadPolicy {
         @Volatile var metadataReady: Boolean = false,
         @Volatile var awaitingResume: Boolean = false,
         @Volatile var transferId: String = "",
+        @Volatile var pendingResumeOffset: Long = 0L,
         @Volatile var awaitingConsent: Boolean = true,
         @Volatile var consentTimeout: Runnable? = null
     )
@@ -2167,7 +2168,8 @@ internal object IncomingFilePayloadPolicy {
             }
             outgoing.awaitingConsent = false
             listener.onFileStatus("The recipient approved ${outgoing.name}. Sending the file…")
-            sendPreparedFile(payloadId, outgoing)
+            val resumeOffset = outgoing.pendingResumeOffset
+            sendPreparedFile(payloadId, outgoing, resumeOffset)
             return
         }
 
@@ -2652,6 +2654,7 @@ internal object IncomingFilePayloadPolicy {
                     outgoing.stablePeerId != requesterStableId || offset < 0L || offset > outgoing.size) return
                 outgoing.endpointId = endpointId
                 outgoing.awaitingResume = false
+                outgoing.pendingResumeOffset = offset
                 // A reconnect is a new receive session: request fresh approval before
                 // resending metadata or resuming any payload bytes.
                 outgoing.awaitingConsent = true
@@ -3919,7 +3922,10 @@ internal object IncomingFilePayloadPolicy {
                     if (resumeOffset < 0L || resumeOffset > outgoing.size) throw IllegalArgumentException("Invalid resume offset")
                     outgoing.payload.setOffset(resumeOffset)
                     client.sendPayload(endpointId, outgoing.payload)
-                        .addOnSuccessListener { outgoing.awaitingResume = false }
+                        .addOnSuccessListener {
+                            outgoing.awaitingResume = false
+                            outgoing.pendingResumeOffset = 0L
+                        }
                         .addOnFailureListener {
                             outgoing.awaitingResume = true
                             listener.onFileStatus("Nearby file transfer paused. Reconnect to the same phone to resume.")
