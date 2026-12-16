@@ -461,8 +461,13 @@ class MainActivity : ComponentActivity() {
                             )
                         }
                     }
+                    val hasOtherAuthenticatedEndpointForPeer = NearbyPeerDisconnectPolicy.hasOtherConnectedEndpoint(
+                        id,
+                        stableId,
+                        connectedNearbyPeers.keys.associateWith { endpointId -> hybridPeerStableIds[endpointId].orEmpty() }
+                    )
                     val wasActiveEndpoint = hybridConnectedEndpoint == id
-                    val lostLudoPeer = activeGame?.let { game ->
+                    val lostLudoPeer = !hasOtherAuthenticatedEndpointForPeer && activeGame?.let { game ->
                         NearbyPeerDisconnectPolicy.shouldPauseLudo(
                             disconnectedPeerId = stableId,
                             isHost = game.isHost,
@@ -470,22 +475,25 @@ class MainActivity : ComponentActivity() {
                             remotePeerIds = game.remotePeerIds.values.toList()
                         )
                     } == true
-                    val lostInvitePeer = NearbyPeerDisconnectPolicy.isSamePeer(
-                        stableId, incomingGameInvite?.senderPeerId
-                    )
+                    val lostInvitePeer = !hasOtherAuthenticatedEndpointForPeer &&
+                        NearbyPeerDisconnectPolicy.isSamePeer(stableId, incomingGameInvite?.senderPeerId)
                     val lostQueuedTransferPeer = NearbyPeerDisconnectPolicy.isSamePeer(
                         stableId, nearbyQueuePeerStableId
                     )
-                    requeueInFlightChatMessages(stableId)
+                    if (!hasOtherAuthenticatedEndpointForPeer) requeueInFlightChatMessages(stableId)
                     connectedNearbyPeers.remove(id)
                     hybridPeerAvatarIds.remove(id)
                     hybridPeerStableIds.remove(id)
-                    NeaRerPeopleDirectory.markUnavailable(this@MainActivity, stableId)
-                    contactIdentityPeerOptIns.remove(stableId)
-                    contactIdentitySentForMutualOptIn.remove(stableId)
-                    verifiedPeerPhoneNumbers.remove(stableId)
+                    if (!hasOtherAuthenticatedEndpointForPeer) {
+                        NeaRerPeopleDirectory.markUnavailable(this@MainActivity, stableId)
+                        contactIdentityPeerOptIns.remove(stableId)
+                        contactIdentitySentForMutualOptIn.remove(stableId)
+                        verifiedPeerPhoneNumbers.remove(stableId)
+                    }
                     val lastName = hybridPeers.remove(id) ?: name
-                    recordRecentlySeen(stableId.ifBlank { id }, lastName)
+                    if (!hasOtherAuthenticatedEndpointForPeer) {
+                        recordRecentlySeen(stableId.ifBlank { id }, lastName)
+                    }
 
                     // Keep the selected person's direct route when possible. Losing one
                     // endpoint must not erase another authenticated connection or make
