@@ -163,6 +163,18 @@ internal data class FileCentreItem(
     val contactId: String? = null
 )
 
+/** Reject incomplete installed-app exports instead of silently omitting required split APKs. */
+internal object FileCentreAppBundlePolicy {
+    fun validateSourceFiles(baseApk: java.io.File, splitApks: List<java.io.File>) {
+        require(baseApk.isFile && baseApk.canRead() && baseApk.length() > 0L) {
+            "The app's base APK is unavailable."
+        }
+        require(splitApks.all { it.isFile && it.canRead() && it.length() > 0L }) {
+            "One or more required app parts are unavailable. Refresh installed apps and try again."
+        }
+    }
+}
+
 internal object FileCentreMediaPermissionPolicy {
     fun refreshedCategories(
         requestedCategory: FileCentreCategory,
@@ -645,46 +657,88 @@ internal object AndroidFileCatalog {
         runCatching { context.packageManager.getApplicationIcon(packageName) }.getOrNull()
 
     
-    fun exportAppBundle(context: Context, item: FileCentreItem): FileCentreItem {
+    /**
+     * Export a normal app as an installable APK. Only apps with split APK parts
+     * become a NeaRer bundle, because a ZIP is not directly installable by Android.
+     * Every declared split is required; never silently create an incomplete bundle.
+     */
+    fun exportInstalledApp(context: Context, item: FileCentreItem): FileCentreItem {
         val packageName = requireNotNull(item.packageName) { "This item is not an installed app." }
         val appInfo = context.packageManager.getApplicationInfo(packageName, 0)
         val baseApk = java.io.File(appInfo.sourceDir)
-        require(baseApk.isFile) { "The app's base APK is unavailable." }
-        val splitApks = appInfo.splitSourceDirs.orEmpty().map { java.io.File(it) }.filter { it.isFile }
-        val outputDir = java.io.File(context.cacheDir, "nearer-share").apply { mkdirs() }
+        val splitApks = appInfo.splitSourceDirs.orEmpty().map { java.io.File(it) }
+        FileCentreAppBundlePolicy.validateSourceFiles(baseApk, splitApks)
+
+        val outputDir = java.io.File(context.cacheDir, "nearer-share").apply {
+            require(isDirectory || mkdirs()) { "NeaRer could not prepare temporary app storage." }
+        }
         val safePackage = packageName.replace(Regex("[^A-Za-z0-9._-]"), "_")
-        // Keep each export separate so a later export cannot overwrite a bundle being shared.
+
+        if (splitApks.isEmpty()) {
+            val sourceLength = baseApk.length()
+            val output = java.io.File.createTempFile("$safePackage-", ".apk", outputDir)
+            var keepOutput = false
+            try {
+                val copied = baseApk.inputStream().buffered().use { input ->
+                    output.outputStream().buffered().use { target -> input.copyTo(target, 64 * 1024) }
+                }
+                require(copied == sourceLength && baseApk.length() == sourceLength && output.length() == sourceLength) {
+                    "The APK changed or could not be copied completely. Try again."
+                }
+                val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", output)
+                keepOutput = true
+                return item.copy(
+                    name = item.name + ".apk",
+                    uri = uri,
+                    sizeBytes = output.length(),
+                    modifiedSeconds = System.currentTimeMillis() / 1000L,
+                    mimeType = "application/vnd.android.package-archive"
+                )
+            } finally {
+                if (!keepOutput) output.delete()
+            }
+        }
+
+        // APK entries are already compressed; avoid wasting CPU recompressing them.
         val output = java.io.File.createTempFile("$safePackage-", "-app-bundle.zip", outputDir)
-        ZipOutputStream(output.outputStream().buffered()).use { zip ->
-            // APK entries are already compressed; avoid wasting CPU recompressing them.
-            // APK files are already compressed; avoid spending CPU recompressing them.
-            zip.setLevel(0)
-            fun addApk(file: java.io.File, entryName: String) {
-                zip.putNextEntry(ZipEntry(entryName))
-                file.inputStream().buffered().use { input -> input.copyTo(zip, 64 * 1024) }
+        var keepOutput = false
+        try {
+            ZipOutputStream(output.outputStream().buffered()).use { zip ->
+                zip.setLevel(0)
+                fun addApk(file: java.io.File, entryName: String) {
+                    val expectedLength = file.length()
+                    zip.putNextEntry(ZipEntry(entryName))
+                    val copied = file.inputStream().buffered().use { input -> input.copyTo(zip, 64 * 1024) }
+                    zip.closeEntry()
+                    require(copied == expectedLength && file.length() == expectedLength) {
+                        "An app part changed while NeaRer was preparing it. Try again."
+                    }
+                }
+                addApk(baseApk, "base.apk")
+                splitApks.forEachIndexed { index, file ->
+                    val safeName = file.name.replace(Regex("[^A-Za-z0-9._-]"), "_")
+                    addApk(file, "splits/${index + 1}-$safeName")
+                }
+                zip.putNextEntry(ZipEntry("INSTALLATION.txt"))
+                zip.write(("NeaRer app bundle for $packageName\n" +
+                    "Contains base.apk and ${splitApks.size} split APK file(s).\n" +
+                    "Install with a compatible split-APK installer. Do not install only base.apk when split APKs are present.\n" +
+                    "Private app data, accounts and settings are not included.\n").toByteArray(Charsets.UTF_8))
                 zip.closeEntry()
             }
-            addApk(baseApk, "base.apk")
-            splitApks.forEachIndexed { index, file ->
-                val safeName = file.name.replace(Regex("[^A-Za-z0-9._-]"), "_")
-                addApk(file, "splits/${index + 1}-$safeName")
-            }
-            zip.putNextEntry(ZipEntry("INSTALLATION.txt"))
-            zip.write(("NeaRer app bundle for $packageName\n" +
-                "Contains base.apk and ${splitApks.size} split APK file(s).\n" +
-                "Install with a compatible split-APK installer. Do not install only base.apk when split APKs are present.\n" +
-                "Private app data, accounts and settings are not included.\n").toByteArray(Charsets.UTF_8))
-            zip.closeEntry()
+            val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", output)
+            keepOutput = true
+            return item.copy(
+                id = uri.toString(),
+                name = item.name + " • App bundle",
+                uri = uri,
+                sizeBytes = output.length(),
+                modifiedSeconds = System.currentTimeMillis() / 1000L,
+                mimeType = "application/zip"
+            )
+        } finally {
+            if (!keepOutput) output.delete()
         }
-        val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", output)
-        return item.copy(
-            id = uri.toString(),
-            name = item.name + " • App bundle",
-            uri = uri,
-            sizeBytes = output.length(),
-            modifiedSeconds = System.currentTimeMillis() / 1000L,
-            mimeType = "application/zip"
-        )
     }
 
     fun openPreview(context: Context, item: FileCentreItem): Boolean {
@@ -1376,7 +1430,7 @@ internal fun FileCentreScreen(
     Column(
         modifier = Modifier.fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(bottom = 82.dp),
+            .padding(bottom = if (selectedItems.isNotEmpty()) 78.dp else 0.dp),
         verticalArrangement = Arrangement.spacedBy(7.dp)
     ) {
         Row(
@@ -1853,7 +1907,7 @@ internal fun FileCentreScreen(
                                                 val prepared = when {
                                                     item.contactId != null -> null
                                                     item.packageName != null && item.uri == null ->
-                                                        AndroidFileCatalog.exportAppBundle(context, item)
+                                                        AndroidFileCatalog.exportInstalledApp(context, item)
                                                     else -> {
                                                         val uri = requireNotNull(item.uri) { "No file reference" }
                                                         context.contentResolver.openFileDescriptor(uri, "r")?.use { }
@@ -1930,7 +1984,7 @@ internal fun FileCentreScreen(
                                             val prepared = when {
                                                 item.contactId != null -> null
                                                 item.packageName != null && item.uri == null ->
-                                                    AndroidFileCatalog.exportAppBundle(context, item)
+                                                    AndroidFileCatalog.exportInstalledApp(context, item)
                                                 else -> {
                                                     val uri = requireNotNull(item.uri) { "No file reference" }
                                                     context.contentResolver.openFileDescriptor(uri, "r")?.use { }
