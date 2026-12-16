@@ -328,8 +328,8 @@ class MainActivity : ComponentActivity() {
                     // A connection to a different person must not suppress this
                     // trusted person's reconnect attempt.
                     val alreadyConnectedToThisPeer =
-                        nearbyTransport?.hasAuthenticatedEndpointForPeer(stableId) == true ||
-                            NearbyPeerDisconnectPolicy.hasConnectedEndpointForPeer(
+                        nearbyTransport?.hasAuthenticatedEndpointForPeer(stableId)
+                            ?: NearbyPeerDisconnectPolicy.hasConnectedEndpointForPeer(
                                 stableId,
                                 connectedNearbyPeers.keys.associateWith { endpointId -> hybridPeerStableIds[endpointId].orEmpty() }
                             )
@@ -465,8 +465,8 @@ class MainActivity : ComponentActivity() {
                     // Prefer transport truth: its authenticated endpoint set is updated
                     // before this UI callback is posted, avoiding a main-thread callback race.
                     val hasOtherAuthenticatedEndpointForPeer =
-                        nearbyTransport?.hasAuthenticatedEndpointForPeer(stableId) == true ||
-                            NearbyPeerDisconnectPolicy.hasOtherConnectedEndpoint(
+                        nearbyTransport?.hasAuthenticatedEndpointForPeer(stableId)
+                            ?: NearbyPeerDisconnectPolicy.hasOtherConnectedEndpoint(
                                 id,
                                 stableId,
                                 connectedNearbyPeers.keys.associateWith { endpointId -> hybridPeerStableIds[endpointId].orEmpty() }
