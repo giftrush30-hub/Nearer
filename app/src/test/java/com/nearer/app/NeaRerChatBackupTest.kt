@@ -28,7 +28,7 @@ class NeaRerChatBackupTest {
         preferences.edit().putString("messages", JSONArray().put(message("new")).toString()).commit()
 
         val result = NeaRerChatBackup.restore(context, archive, password)
-        val restored = JSONArray(preferences.getString("messages", "[]"))
+        val restored = JSONArray(ChatHistoryStorage.read(context) ?: "[]")
 
         assertEquals(1, result.restoredCount)
         assertEquals(2, result.totalCount)
@@ -45,7 +45,7 @@ class NeaRerChatBackupTest {
                 .toString().toByteArray(), password
         )
         NeaRerChatBackup.restore(context, imported, password)
-        assertEquals("local", JSONArray(preferences.getString("messages", "[]")).getJSONObject(0).getString("body"))
+        assertEquals("local", JSONArray(ChatHistoryStorage.read(context) ?: "[]").getJSONObject(0).getString("body"))
     }
 
     @Test fun wrongPasswordDoesNotChangeLocalHistory() {
@@ -56,7 +56,7 @@ class NeaRerChatBackupTest {
         assertThrows(IllegalArgumentException::class.java) {
             NeaRerChatBackup.restore(context, archive, "wrong-password-value".toCharArray())
         }
-        assertEquals(original, preferences.getString("messages", null))
+        assertEquals(original, ChatHistoryStorage.read(context))
     }
 
     @Test fun invalidArchiveDoesNotChangeLocalHistory() {
