@@ -552,7 +552,8 @@ internal fun NeaRerShareHub(
                                 Text(
                                     when {
                                         item.status.startsWith("Not sent:", ignoreCase = true) -> "Not sent. Check the connection and try again."
-                                        item.status.contains("saved", ignoreCase = true) -> "Saved on this phone"
+                                        delivered -> "Delivered to the phone; final save not confirmed."
+                                        saved -> "Saved and verified on the recipient's phone."
                                         item.status.contains("paused", ignoreCase = true) -> "Sending paused. Your progress is safe."
                                         item.status.contains("connection lost", ignoreCase = true) -> "Waiting for the phone to reconnect…"
                                         item.status.contains("waiting for turn", ignoreCase = true) -> "Waiting for your turn…"
