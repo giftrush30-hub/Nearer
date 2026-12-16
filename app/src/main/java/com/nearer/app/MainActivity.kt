@@ -6942,8 +6942,7 @@ private fun NeaRerHome(
                             putExtra(Intent.EXTRA_SUBJECT, "Join NeaRer")
                             putExtra(
                                 Intent.EXTRA_TEXT,
-                                NeaRerInvitationPolicy.invitationText() +
-                                    "\n\nGet NeaRer: ${BuildConfig.NEARER_RELEASES_URL}"
+                                NeaRerInvitationPolicy.invitationText()
                             )
                         }
                         context.startActivity(Intent.createChooser(inviteIntent, "Invite someone to NeaRer"))
