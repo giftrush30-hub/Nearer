@@ -449,6 +449,9 @@ class MainActivity : ComponentActivity() {
             }
             override fun onDisconnected(id: String, stableId: String, name: String) {
                 runOnUiThread {
+                    // A departed endpoint must release reconnect suppression so a
+                    // later advertisement can safely trigger a fresh trusted request.
+                    trustedPeerReconnectTracker.clear(id)
                     groupShareProgress[id]?.let { progress ->
                         if (!progress.status.contains("saved", ignoreCase = true) &&
                             !progress.status.startsWith("Not sent:", ignoreCase = true)
