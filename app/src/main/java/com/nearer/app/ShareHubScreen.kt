@@ -516,10 +516,10 @@ internal fun NeaRerShareHub(
                     }
                     groupProgress.take(if (showAllGroupProgress) groupProgress.size else 2).forEach { item ->
                         Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            val saved = item.status.contains("saved and verified", ignoreCase = true)
+                            val delivered = item.status.startsWith("Delivered ·", ignoreCase = true)
+                            val failed = item.status.startsWith("Not sent:", ignoreCase = true)
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                val saved = item.status.contains("saved and verified", ignoreCase = true)
-                                val delivered = item.status.startsWith("Delivered ·", ignoreCase = true)
-                                val failed = item.status.startsWith("Not sent:", ignoreCase = true)
                                 Text(
                                     when { saved -> "✓"; failed -> "!"; else -> "↗" },
                                     color = if (saved) ShareMint else ShareGold,
