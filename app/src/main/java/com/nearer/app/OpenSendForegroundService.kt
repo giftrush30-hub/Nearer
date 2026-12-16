@@ -90,16 +90,14 @@ class OpenSendForegroundService : Service() {
             Intent(this, OpenSendForegroundService::class.java).setAction(ACTION_STOP),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        val notification = Notification.Builder(this, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.stat_sys_upload)
-            .setContentTitle("NeaRer is sharing files")
-            .setContentText("Your temporary local Wi-Fi download page is active.")
-            .setCategory(Notification.CATEGORY_SERVICE)
-            .setOnlyAlertOnce(true)
-            .setOngoing(true)
-            .setContentIntent(openApp)
-            .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Stop sharing", stopSharing)
-            .build()
+        if (currentSession == null) {
+            currentMessage = OpenSendNotificationCopy.preparing.content
+        }
+        val notification = buildShareNotification(
+            openApp = openApp,
+            stopSharing = stopSharing,
+            copy = if (currentSession == null) OpenSendNotificationCopy.preparing else OpenSendNotificationCopy.ready
+        )
 
         if (Build.VERSION.SDK_INT >= 29) {
             startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
@@ -107,6 +105,41 @@ class OpenSendForegroundService : Service() {
             startForeground(NOTIFICATION_ID, notification)
         }
         return START_NOT_STICKY
+    }
+
+    private fun buildShareNotification(
+        openApp: PendingIntent,
+        stopSharing: PendingIntent,
+        copy: OpenSendNotificationCopy.Copy
+    ): Notification = Notification.Builder(this, CHANNEL_ID)
+        .setSmallIcon(android.R.drawable.ic_menu_share)
+        .setContentTitle(copy.title)
+        .setContentText(copy.content)
+        .setCategory(Notification.CATEGORY_SERVICE)
+        .setOnlyAlertOnce(true)
+        .setOngoing(true)
+        .setContentIntent(openApp)
+        .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Stop sharing", stopSharing)
+        .build()
+
+    private fun updateShareNotification(copy: OpenSendNotificationCopy.Copy) {
+        val openApp = PendingIntent.getActivity(
+            this,
+            4103,
+            Intent(this, MainActivity::class.java),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val stopSharing = PendingIntent.getService(
+            this,
+            4104,
+            Intent(this, OpenSendForegroundService::class.java).setAction(ACTION_STOP),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        manager.notify(
+            NOTIFICATION_ID,
+            buildShareNotification(openApp, stopSharing, copy)
+        )
     }
 
     private fun startSession(files: List<OpenSendFile>) {
@@ -123,7 +156,8 @@ class OpenSendForegroundService : Service() {
             onReady = { session ->
                 if (sessionManager !== manager) return@start
                 currentSession = session
-                currentMessage = "NeaRer is ready. Share the Wi-Fi details and download link; sharing stays active while you switch apps."
+                currentMessage = "NeaRer Share is ready. Files transfer only when a recipient starts downloading."
+                updateShareNotification(OpenSendNotificationCopy.ready)
                 publishState()
             },
             onFailure = { message ->
