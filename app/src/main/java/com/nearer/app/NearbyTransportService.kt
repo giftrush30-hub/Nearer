@@ -115,10 +115,10 @@ class NearbyTransportService : Service() {
             uiListener = listener
             nearbyTransport.setListener(serviceListener)
             nearbyTransport.discoveredPeersSnapshot().forEach { peer ->
-                listener.onFound(peer.endpointId, peer.displayName, peer.stablePeerId)
+                listener.onFoundProfile(peer.endpointId, peer.displayName, peer.stablePeerId, peer.avatarId)
             }
             nearbyTransport.connectedPeersSnapshot().forEach { peer ->
-                listener.onConnected(peer.endpointId, peer.displayName, peer.stablePeerId)
+                listener.onConnectedProfile(peer.endpointId, peer.displayName, peer.stablePeerId, peer.avatarId)
             }
             lastStatus?.let(listener::onStatus)
             replayInboxEntries()
@@ -239,15 +239,23 @@ class NearbyTransportService : Service() {
             uiListener?.onFound(id, name, stableId)
         }
 
+        override fun onFoundProfile(id: String, name: String, stableId: String, avatarId: String) {
+            uiListener?.onFoundProfile(id, name, stableId, avatarId)
+        }
+
         override fun onLost(id: String, stableId: String) {
             uiListener?.onLost(id, stableId)
         }
 
         override fun onRequest(id: String, name: String, token: String) {
+            onRequestProfile(id, name, token, "orbit")
+        }
+
+        override fun onRequestProfile(id: String, name: String, token: String, avatarId: String) {
             val peerId = nearbyTransport.stableIdentityForEndpoint(id)
             val listener = uiListener
             if (listener != null) {
-                listener.onRequest(id, name, token)
+                listener.onRequestProfile(id, name, token, avatarId)
             } else if (TrustedPeerKeyStore.hasPinnedPeer(applicationContext, peerId)) {
                 // Previously trusted peers may reconnect in the background. A
                 // first-time peer still requires the Activity's in-person code check.
@@ -257,6 +265,10 @@ class NearbyTransportService : Service() {
 
         override fun onConnected(id: String, name: String, stableId: String) {
             uiListener?.onConnected(id, name, stableId)
+        }
+
+        override fun onConnectedProfile(id: String, name: String, stableId: String, avatarId: String) {
+            uiListener?.onConnectedProfile(id, name, stableId, avatarId)
         }
 
         override fun onDisconnected(id: String, stableId: String, name: String) {
