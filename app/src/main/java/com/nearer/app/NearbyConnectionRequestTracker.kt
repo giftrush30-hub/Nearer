@@ -20,6 +20,9 @@ internal class NearbyConnectionRequestTracker {
     }
 
     @Synchronized
+    fun isPending(endpointId: String): Boolean = endpointId in pendingByEndpoint
+
+    @Synchronized
     fun finish(endpointId: String): Boolean {
         if (!pendingByEndpoint.containsKey(endpointId)) return false
         val peerId = pendingByEndpoint.remove(endpointId)
