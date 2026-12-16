@@ -2611,15 +2611,23 @@ internal object IncomingFilePayloadPolicy {
     fun displayNameForEndpoint(endpointId: String): String =
         synchronized(names) { names[endpointId].orEmpty() }
 
-    data class ConnectedPeerSnapshot(val endpointId: String, val displayName: String, val stablePeerId: String)
+    data class ConnectedPeerSnapshot(
+        val endpointId: String,
+        val displayName: String,
+        val stablePeerId: String,
+        val avatarId: String = "orbit"
+    )
 
     fun connectedPeersSnapshot(): List<ConnectedPeerSnapshot> = synchronized(activeEndpoints) {
         activeEndpoints.mapNotNull { endpoint ->
             if (!authenticatedEndpoints.contains(endpoint)) return@mapNotNull null
-            val peerId = synchronized(names) { stableIds[endpoint].orEmpty() }
-            val name = synchronized(names) { names[endpoint].orEmpty() }
-            if (NeaRerIdentity.normalize(peerId) == null) null
-            else ConnectedPeerSnapshot(endpoint, name.ifBlank { "Nearby member" }, peerId)
+            val details = synchronized(names) {
+                Triple(stableIds[endpoint].orEmpty(), names[endpoint].orEmpty(), avatarIds[endpoint] ?: "orbit")
+            }
+            if (NeaRerIdentity.normalize(details.first) == null) null
+            else ConnectedPeerSnapshot(
+                endpoint, details.second.ifBlank { "Nearby member" }, details.first, details.third
+            )
         }
     }
 
@@ -2628,7 +2636,7 @@ internal object IncomingFilePayloadPolicy {
             val peerId = stableIds[endpoint].orEmpty()
             val name = names[endpoint].orEmpty()
             if (NeaRerIdentity.normalize(peerId) == null) null
-            else ConnectedPeerSnapshot(endpoint, name.ifBlank { "Nearby member" }, peerId)
+            else ConnectedPeerSnapshot(endpoint, name.ifBlank { "Nearby member" }, peerId, avatarIds[endpoint] ?: "orbit")
         }
     }
 
