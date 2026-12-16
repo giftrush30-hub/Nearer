@@ -2075,7 +2075,12 @@ class MainActivity : ComponentActivity() {
      * but preserve saved identities and local chat history for later reconnection.
      */
     private fun clearNearbyPresenceAfterServiceLoss() {
-        val lostPeers = hybridPeerStableIds.toMap()
+        // Only authenticated direct peers and already-verified mesh recipients
+        // may change saved presence during a service restart. Nearby advertisements
+        // alone are untrusted and must not mark a saved person offline.
+        val lostPeers = connectedNearbyPeers.keys.mapNotNull { endpointId ->
+            hybridPeerStableIds[endpointId]?.let { endpointId to it }
+        }.toMap()
         val lostPeerIds = (lostPeers.values + meshRecipients.keys)
             .mapNotNull { NeaRerIdentity.normalize(it) }
             .toSet()
