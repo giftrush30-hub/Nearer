@@ -5447,13 +5447,10 @@ class MainActivity : ComponentActivity() {
                                 val raw = items.optString(i)
                                 if (raw.isBlank()) continue
                                 val uri = Uri.parse(raw)
-                                val readable = try {
-                                    contentResolver.openFileDescriptor(uri, "r")?.use { true }
-                                        ?: contentResolver.openInputStream(uri)?.use { true }
+                                val readable =
+                                    runCatching { contentResolver.openFileDescriptor(uri, "r")?.use { true } }.getOrNull()
+                                        ?: runCatching { contentResolver.openInputStream(uri)?.use { true } }.getOrNull()
                                         ?: false
-                                } catch (_: Exception) {
-                                    false
-                                }
                                 if (readable) readableUris.add(uri)
                                 else inaccessible.add(uri.lastPathSegment ?: "selected file")
                             }
