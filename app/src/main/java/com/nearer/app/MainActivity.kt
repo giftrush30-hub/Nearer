@@ -6299,7 +6299,13 @@ private fun NeaRerHome(
                         val result = runCatching {
                             selectedApps.map { app ->
                                 val prepared = appCatalog.preparePackage(app)
-                                AppShareArchive(context).create(prepared)
+                                try {
+                                    AppShareArchive(context).create(prepared)
+                                } finally {
+                                    // The verified .nearerapp archive is the transfer source;
+                                    // discard duplicate staged APK copies immediately.
+                                    prepared.files.firstOrNull()?.parentFile?.deleteRecursively()
+                                }
                             }.map { file ->
                                 androidx.core.content.FileProvider.getUriForFile(
                                     context,
@@ -6347,38 +6353,48 @@ private fun NeaRerHome(
                                     // A normal APK is the most compatible attachment for Bluetooth,
                                     // Quick Share and social apps that accept APK documents.
                                     val prepared = appCatalog.preparePackage(app)
-                                    require(prepared.files.size == 1) {
-                                        "The app package changed while it was being prepared."
-                                    }
-                                    val namedDirectory = File(
-                                        context.cacheDir,
-                                        "appshare/${UUID.randomUUID()}"
-                                    ).apply {
-                                        check(mkdirs()) { "Could not prepare the APK attachment folder." }
-                                    }
-                                    val namedApk = File(
-                                        namedDirectory,
-                                        AppShareFileNamePolicy.standaloneApkFileName(
-                                            app.label,
-                                            app.packageName,
-                                            app.versionCode
-                                        )
-                                    )
-                                    var keepApk = false
                                     try {
-                                        prepared.files.single().copyTo(namedApk)
-                                        val uri = androidx.core.content.FileProvider.getUriForFile(
-                                            context,
-                                            context.packageName + ".files",
-                                            namedApk
-                                        )
-                                        keepApk = true
-                                        uri to "application/vnd.android.package-archive"
-                                    } finally {
-                                        if (!keepApk) {
-                                            namedApk.delete()
-                                            namedDirectory.delete()
+                                        require(prepared.files.size == 1) {
+                                            "The app package changed while it was being prepared."
                                         }
+                                        val namedDirectory = File(
+                                            context.cacheDir,
+                                            "appshare/${UUID.randomUUID()}"
+                                        ).apply {
+                                            check(mkdirs()) { "Could not prepare the APK attachment folder." }
+                                        }
+                                        val namedApk = File(
+                                            namedDirectory,
+                                            AppShareFileNamePolicy.standaloneApkFileName(
+                                                app.label,
+                                                app.packageName,
+                                                app.versionCode
+                                            )
+                                        )
+                                        var keepApk = false
+                                        try {
+                                            val sourceApk = prepared.files.single()
+                                            sourceApk.copyTo(namedApk)
+                                            check(namedApk.length() == sourceApk.length() && namedApk.length() > 0L) {
+                                                "The APK attachment could not be copied completely."
+                                            }
+                                            val uri = androidx.core.content.FileProvider.getUriForFile(
+                                                context,
+                                                context.packageName + ".files",
+                                                namedApk
+                                            )
+                                            keepApk = true
+                                            uri to "application/vnd.android.package-archive"
+                                        } finally {
+                                            if (!keepApk) {
+                                                namedApk.delete()
+                                                namedDirectory.delete()
+                                            }
+                                        }
+                                    } finally {
+                                        // Keep only the named FileProvider copy that the
+                                        // external sharing app will read.
+                                        prepared.files.firstOrNull()?.parentFile?.deleteRecursively()
                                     }
                                 } else {
                                     // Keep every declared split together in a NeaRer bundle.
