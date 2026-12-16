@@ -42,6 +42,16 @@ class HyperTransferTcpOfferCodecTest {
     }
 
     @Test
+    fun identifiesOldApprovalMessagesAsUnsupportedRatherThanApprovingThem() {
+        val legacyOffer = byteArrayOf(0x4E, 0x52, 0x4F, 0x31)
+        val legacyDecision = byteArrayOf(0x4E, 0x52, 0x44, 0x31)
+        assertTrue(HyperTransferTcpOfferCodec.isLegacyMessage(legacyOffer))
+        assertTrue(HyperTransferTcpOfferCodec.isLegacyMessage(legacyDecision))
+        assertFalse(HyperTransferTcpOfferCodec.isOffer(legacyOffer))
+        assertFalse(HyperTransferTcpOfferCodec.isDecision(legacyDecision))
+    }
+
+    @Test
     fun rejectsInvalidOfferMetadata() {
         val invalid = HyperTransferTcpOfferCodec.Offer("bad", "file.bin", 10, "d".repeat(64))
         org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {

@@ -10,6 +10,8 @@ import java.security.SecureRandom
 
 /** Transfer offer and approval messages carried inside the authenticated Nearby control channel. */
 object HyperTransferTcpOfferCodec {
+    private const val LEGACY_OFFER_MAGIC = 0x4E524F31 // NRO1
+    private const val LEGACY_DECISION_MAGIC = 0x4E524431 // NRD1
     private const val OFFER_MAGIC = 0x4E524F32 // NRO2
     private const val DECISION_MAGIC = 0x4E524432 // NRD2
     private const val VERSION = 2
@@ -95,6 +97,9 @@ object HyperTransferTcpOfferCodec {
         }
         return decision
     }
+
+    fun isLegacyMessage(bytes: ByteArray): Boolean = bytes.size >= 4 &&
+        (readMagic(bytes) == LEGACY_OFFER_MAGIC || readMagic(bytes) == LEGACY_DECISION_MAGIC)
 
     fun isOffer(bytes: ByteArray): Boolean = bytes.size >= 4 && readMagic(bytes) == OFFER_MAGIC
     fun isDecision(bytes: ByteArray): Boolean = bytes.size >= 4 && readMagic(bytes) == DECISION_MAGIC

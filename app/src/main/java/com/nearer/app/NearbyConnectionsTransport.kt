@@ -1951,6 +1951,10 @@ internal object IncomingFilePayloadPolicy {
     private fun handleHyperTransferControl(endpointId: String, controlBytes: ByteArray) {
         if (!authenticatedEndpoints.contains(endpointId)) return
         val peerId = synchronized(names) { stableIds[endpointId].orEmpty() }
+        if (HyperTransferTcpOfferCodec.isLegacyMessage(controlBytes)) {
+            listener.onFileStatus("This device uses an older transfer approval protocol. Update both NeaRer apps before sharing files.")
+            return
+        }
         if (HyperTransferTcpOfferCodec.isOffer(controlBytes)) {
             val offer = runCatching { HyperTransferTcpOfferCodec.decodeOffer(controlBytes) }.getOrNull()
             if (offer == null || NeaRerIdentity.normalize(peerId) == null) {
