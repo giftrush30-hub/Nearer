@@ -19,9 +19,12 @@ class SmartConnectPolicyTest {
         assertFalse(SmartConnectPolicy.shouldStartDiscovery(true, true, false, false, false))
     }
 
-    @Test fun discoveryDoesNotRestartWhenAlreadySearchingOrConnected() {
-        assertFalse(SmartConnectPolicy.shouldStartDiscovery(true, true, true, true, false))
-        assertFalse(SmartConnectPolicy.shouldStartDiscovery(true, true, true, false, true))
+    @Test fun discoveryDoesNotRestartWhenAlreadySearching() {
+        assertFalse(SmartConnectPolicy.shouldStartDiscovery(true, true, true, true))
+    }
+
+    @Test fun discoveryCanContinueWhenAlreadyConnectedToAnotherPeer() {
+        assertTrue(SmartConnectPolicy.shouldStartDiscovery(true, true, true, false))
     }
 
     @Test fun reconnectRequiresBothPreviouslyPinnedKeys() {
