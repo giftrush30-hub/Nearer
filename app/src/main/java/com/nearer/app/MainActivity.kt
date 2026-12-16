@@ -327,10 +327,12 @@ class MainActivity : ComponentActivity() {
                     val alreadyTrusted = TrustedPeerKeyStore.hasPinnedPeer(this@MainActivity, stableId)
                     // A connection to a different person must not suppress this
                     // trusted person's reconnect attempt.
-                    val alreadyConnectedToThisPeer = NearbyPeerDisconnectPolicy.hasConnectedEndpointForPeer(
-                        stableId,
-                        connectedNearbyPeers.keys.associateWith { endpointId -> hybridPeerStableIds[endpointId].orEmpty() }
-                    )
+                    val alreadyConnectedToThisPeer =
+                        nearbyTransport?.hasAuthenticatedEndpointForPeer(stableId) == true ||
+                            NearbyPeerDisconnectPolicy.hasConnectedEndpointForPeer(
+                                stableId,
+                                connectedNearbyPeers.keys.associateWith { endpointId -> hybridPeerStableIds[endpointId].orEmpty() }
+                            )
                     if (trustedPeerReconnectTracker.shouldRequest(id, stableId, alreadyTrusted, alreadyConnectedToThisPeer)) {
                         statusMessage = "Reconnecting securely to $name…"
                         val transport = nearbyTransport
@@ -467,11 +469,15 @@ class MainActivity : ComponentActivity() {
                             )
                         }
                     }
-                    val hasOtherAuthenticatedEndpointForPeer = NearbyPeerDisconnectPolicy.hasOtherConnectedEndpoint(
-                        id,
-                        stableId,
-                        connectedNearbyPeers.keys.associateWith { endpointId -> hybridPeerStableIds[endpointId].orEmpty() }
-                    )
+                    // Prefer transport truth: its authenticated endpoint set is updated
+                    // before this UI callback is posted, avoiding a main-thread callback race.
+                    val hasOtherAuthenticatedEndpointForPeer =
+                        nearbyTransport?.hasAuthenticatedEndpointForPeer(stableId) == true ||
+                            NearbyPeerDisconnectPolicy.hasOtherConnectedEndpoint(
+                                id,
+                                stableId,
+                                connectedNearbyPeers.keys.associateWith { endpointId -> hybridPeerStableIds[endpointId].orEmpty() }
+                            )
                     val wasActiveEndpoint = hybridConnectedEndpoint == id
                     val lostLudoPeer = !hasOtherAuthenticatedEndpointForPeer && activeGame?.let { game ->
                         NearbyPeerDisconnectPolicy.shouldPauseLudo(
