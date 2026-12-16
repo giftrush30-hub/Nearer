@@ -325,7 +325,13 @@ class MainActivity : ComponentActivity() {
                     // earlier in-person pairing are reconnected automatically.
                     // First-time peers still require the existing comparison/approval.
                     val alreadyTrusted = TrustedPeerKeyStore.hasPinnedPeer(this@MainActivity, stableId)
-                    if (trustedPeerReconnectTracker.shouldRequest(id, stableId, alreadyTrusted, hybridConnected)) {
+                    // A connection to a different person must not suppress this
+                    // trusted person's reconnect attempt.
+                    val alreadyConnectedToThisPeer = NearbyPeerDisconnectPolicy.hasConnectedEndpointForPeer(
+                        stableId,
+                        connectedNearbyPeers.keys.associateWith { endpointId -> hybridPeerStableIds[endpointId].orEmpty() }
+                    )
+                    if (trustedPeerReconnectTracker.shouldRequest(id, stableId, alreadyTrusted, alreadyConnectedToThisPeer)) {
                         statusMessage = "Reconnecting securely to $name…"
                         val transport = nearbyTransport
                         if (transport != null) {
