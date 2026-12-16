@@ -6187,6 +6187,7 @@ private fun NeaRerHome(
     val mainHandler = remember { Handler(Looper.getMainLooper()) }
     var shareableApps by remember { mutableStateOf<List<ShareableApp>>(emptyList()) }
     var appsLoading by remember { mutableStateOf(false) }
+    var appSharePreparing by remember { mutableStateOf(false) }
     var appNotice by remember { mutableStateOf("Load installed apps to prepare a verified APK package.") }
     var pendingAppShare by remember { mutableStateOf<AppShareArchiveInfo?>(null) }
     var validatingAppPath by remember { mutableStateOf<String?>(null) }
@@ -6284,108 +6285,164 @@ private fun NeaRerHome(
         }
     }
     val shareAppsNearby: (List<String>) -> Unit = { packageNames ->
-        val selectedApps = shareableApps.filter { it.packageName in packageNames }
-        Thread {
-            val result = runCatching {
-                selectedApps.map { app ->
-                    val prepared = appCatalog.preparePackage(app)
-                    AppShareArchive(context).create(prepared)
-                }.map { file ->
-                    androidx.core.content.FileProvider.getUriForFile(context, context.packageName + ".files", file)
+        if (appSharePreparing) {
+            appNotice = "NeaRer is already preparing an app share. Please wait."
+        } else {
+            val selectedApps = shareableApps.filter { it.packageName in packageNames }
+            if (selectedApps.isEmpty()) {
+                appNotice = "Choose at least one available app to share."
+            } else {
+                appSharePreparing = true
+                appNotice = "Preparing verified app package(s)…"
+                try {
+                    Thread {
+                        val result = runCatching {
+                            selectedApps.map { app ->
+                                val prepared = appCatalog.preparePackage(app)
+                                AppShareArchive(context).create(prepared)
+                            }.map { file ->
+                                androidx.core.content.FileProvider.getUriForFile(
+                                    context,
+                                    context.packageName + ".files",
+                                    file
+                                )
+                            }
+                        }
+                        mainHandler.post {
+                            appSharePreparing = false
+                            result.onSuccess { uris ->
+                                if (uris.isNotEmpty()) {
+                                    onSendFiles(uris)
+                                    appNotice = "Verified app archive(s) prepared. Check the transfer status to see whether sending started."
+                                } else {
+                                    appNotice = "No app files were prepared. Refresh the app list and try again."
+                                }
+                            }.onFailure { error ->
+                                appNotice = error.localizedMessage ?: "Could not prepare the selected app package(s)."
+                            }
+                        }
+                    }.apply { isDaemon = true; start() }
+                } catch (error: Exception) {
+                    appSharePreparing = false
+                    appNotice = error.localizedMessage ?: "Could not start app preparation."
                 }
             }
-            mainHandler.post {
-                result.onSuccess { uris ->
-                    if (uris.isNotEmpty()) {
-                        onSendFiles(uris)
-                        appNotice = "Verified app archive(s) queued for the connected NeaRer phone."
-                    }
-                }.onFailure { error ->
-                    appNotice = error.localizedMessage ?: "Could not prepare the selected app package(s)."
-                }
-            }
-        }.apply { isDaemon = true; start() }
+        }
     }
     val shareAppsToAnyPhone: (List<String>) -> Unit = { packageNames ->
-        val selectedApps = shareableApps.filter { it.packageName in packageNames }
-        Thread {
-            val result = runCatching {
-                selectedApps.map { app ->
-                    if (app.packageFiles.size == 1) {
-                        // A normal APK is the most compatible attachment for Bluetooth,
-                        // Quick Share and social apps that accept APK documents.
-                        val prepared = appCatalog.preparePackage(app)
-                        require(prepared.files.size == 1) { "The app package changed while it was being prepared." }
-                        // FileProvider exposes the final path segment as the attachment name.
-                        // Do not send several different apps as identically named "base.apk" files.
-                        val namedDirectory = File(
-                            context.cacheDir,
-                            "appshare/${UUID.randomUUID()}"
-                        ).apply {
-                            check(mkdirs()) { "Could not prepare the APK attachment folder." }
-                        }
-                        val namedApk = File(
-                            namedDirectory,
-                            AppShareFileNamePolicy.standaloneApkFileName(
-                                app.label,
-                                app.packageName,
-                                app.versionCode
-                            )
-                        )
-                        prepared.files.single().copyTo(namedApk)
-                        androidx.core.content.FileProvider.getUriForFile(
-                            context,
-                            context.packageName + ".files",
-                            namedApk
-                        ) to "application/vnd.android.package-archive"
-                    } else {
-                        // Play-delivered apps may be installed as base + split APKs.
-                        // Keep every part together in a standard ZIP so it can travel
-                        // through WhatsApp, email, Bluetooth or another document share target.
-                        val exported = AndroidFileCatalog.exportInstalledApp(
-                            context,
-                            FileCentreItem(
-                                id = "installed-app:${app.packageName}",
-                                name = app.label,
-                                category = FileCentreCategory.APPS,
-                                packageName = app.packageName
-                            )
-                        )
-                        val uri = requireNotNull(exported.uri) { "The app bundle could not be shared." }
-                        uri to "application/zip"
-                    }
-                }
-            }
-            mainHandler.post {
-                result.onSuccess { preparedItems ->
-                    val attachments = preparedItems.distinctBy { it.first }
-                    if (attachments.isNotEmpty()) {
-                        val shareIntent = AppShareIntentFactory.create(
-                            attachments.map { (uri, mimeType) -> AppShareAttachment(uri, mimeType) }
-                        )
-                        val chooserTitle = when {
-                            attachments.all { it.second == "application/vnd.android.package-archive" } ->
-                                "Share APK files"
-                            attachments.all { it.second == "application/zip" } ->
-                                "Share app bundles"
-                            else -> "Share app files"
-                        }
-                        context.startActivity(Intent.createChooser(shareIntent, chooserTitle))
-                        val standaloneCount = selectedApps.count { it.packageFiles.size == 1 }
-                        val splitCount = selectedApps.size - standaloneCount
-                        appNotice = buildString {
-                            append("$standaloneCount standalone APK attachment(s) ready.")
-                            if (splitCount > 0) {
-                                append(" $splitCount split app bundle(s) are ZIP files and need a split-APK installer on the receiving phone.")
+        if (appSharePreparing) {
+            appNotice = "NeaRer is already preparing an app share. Please wait."
+        } else {
+            val selectedApps = shareableApps.filter { it.packageName in packageNames }
+            if (selectedApps.isEmpty()) {
+                appNotice = "Choose at least one available app to share."
+            } else {
+                appSharePreparing = true
+                appNotice = "Preparing APK attachments for Android sharing…"
+                try {
+                    Thread {
+                        val result = runCatching {
+                            selectedApps.map { app ->
+                                if (app.packageFiles.size == 1) {
+                                    // A normal APK is the most compatible attachment for Bluetooth,
+                                    // Quick Share and social apps that accept APK documents.
+                                    val prepared = appCatalog.preparePackage(app)
+                                    require(prepared.files.size == 1) {
+                                        "The app package changed while it was being prepared."
+                                    }
+                                    val namedDirectory = File(
+                                        context.cacheDir,
+                                        "appshare/${UUID.randomUUID()}"
+                                    ).apply {
+                                        check(mkdirs()) { "Could not prepare the APK attachment folder." }
+                                    }
+                                    val namedApk = File(
+                                        namedDirectory,
+                                        AppShareFileNamePolicy.standaloneApkFileName(
+                                            app.label,
+                                            app.packageName,
+                                            app.versionCode
+                                        )
+                                    )
+                                    var keepApk = false
+                                    try {
+                                        prepared.files.single().copyTo(namedApk)
+                                        val uri = androidx.core.content.FileProvider.getUriForFile(
+                                            context,
+                                            context.packageName + ".files",
+                                            namedApk
+                                        )
+                                        keepApk = true
+                                        uri to "application/vnd.android.package-archive"
+                                    } finally {
+                                        if (!keepApk) {
+                                            namedApk.delete()
+                                            namedDirectory.delete()
+                                        }
+                                    }
+                                } else {
+                                    // Keep every declared split together in a NeaRer bundle.
+                                    val exported = AndroidFileCatalog.exportInstalledApp(
+                                        context,
+                                        FileCentreItem(
+                                            id = "installed-app:${app.packageName}",
+                                            name = app.label,
+                                            category = FileCentreCategory.APPS,
+                                            packageName = app.packageName
+                                        )
+                                    )
+                                    val uri = requireNotNull(exported.uri) {
+                                        "The app bundle could not be shared."
+                                    }
+                                    uri to "application/zip"
+                                }
                             }
-                            append(" Choose WhatsApp, Bluetooth, Quick Share or another available sharing app.")
                         }
-                    }
-                }.onFailure { error ->
-                    appNotice = error.localizedMessage ?: "Could not prepare the selected app file(s)."
+                        mainHandler.post {
+                            appSharePreparing = false
+                            result.onSuccess { preparedItems ->
+                                val attachments = preparedItems.distinctBy { it.first }
+                                if (attachments.isNotEmpty()) {
+                                    val shareResult = runCatching {
+                                        val shareIntent = AppShareIntentFactory.create(
+                                            attachments.map { (uri, mimeType) -> AppShareAttachment(uri, mimeType) }
+                                        )
+                                        val chooserTitle = when {
+                                            attachments.all { it.second == "application/vnd.android.package-archive" } ->
+                                                "Share APK files"
+                                            attachments.all { it.second == "application/zip" } ->
+                                                "Share app bundles"
+                                            else -> "Share app files"
+                                        }
+                                        context.startActivity(Intent.createChooser(shareIntent, chooserTitle))
+                                        val standaloneCount = selectedApps.count { it.packageFiles.size == 1 }
+                                        val splitCount = selectedApps.size - standaloneCount
+                                        buildString {
+                                            append("$standaloneCount standalone APK attachment(s) ready.")
+                                            if (splitCount > 0) {
+                                                append(" $splitCount split app bundle(s) are ZIP files and need a split-APK installer on the receiving phone.")
+                                            }
+                                            append(" Choose WhatsApp, Bluetooth, Quick Share or another available sharing app.")
+                                        }
+                                    }
+                                    shareResult.onSuccess { message -> appNotice = message }
+                                        .onFailure { error ->
+                                            appNotice = error.localizedMessage ?: "Android could not open the sharing apps."
+                                        }
+                                } else {
+                                    appNotice = "No app files were prepared. Refresh the app list and try again."
+                                }
+                            }.onFailure { error ->
+                                appNotice = error.localizedMessage ?: "Could not prepare the selected app file(s)."
+                            }
+                        }
+                    }.apply { isDaemon = true; start() }
+                } catch (error: Exception) {
+                    appSharePreparing = false
+                    appNotice = error.localizedMessage ?: "Could not start app preparation."
                 }
             }
-        }.apply { isDaemon = true; start() }
+        }
     }
     val installPendingApp: () -> Unit = {
         val app = pendingAppShare
@@ -6949,6 +7006,7 @@ private fun NeaRerHome(
                         context.startActivity(Intent.createChooser(inviteIntent, "Invite someone to NeaRer"))
                     },
                     appsLoading = appsLoading,
+                    appsPreparingShare = appSharePreparing,
                     appNotice = appNotice,
                     onLoadApps = loadShareableApps,
                     onShareApps = shareAppsNearby,
