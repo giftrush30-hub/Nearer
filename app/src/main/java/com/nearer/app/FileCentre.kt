@@ -2113,13 +2113,9 @@ internal fun FileCentreScreen(
                                                     else -> {
                                                         val uri = requireNotNull(item.uri) { "No file reference" }
                                                         val canRead =
-
                                                             runCatching { context.contentResolver.openFileDescriptor(uri, "r")?.use { true } }.getOrNull()
-
                                                                 ?: runCatching { context.contentResolver.openInputStream(uri)?.use { true } }.getOrNull()
-
                                                                 ?: false
-
                                                         check(canRead) { "File is no longer accessible" }
                                                         item
                                                     }
@@ -2198,13 +2194,9 @@ internal fun FileCentreScreen(
                                                 else -> {
                                                     val uri = requireNotNull(item.uri) { "No file reference" }
                                                     val canRead =
-
                                                         runCatching { context.contentResolver.openFileDescriptor(uri, "r")?.use { true } }.getOrNull()
-
                                                             ?: runCatching { context.contentResolver.openInputStream(uri)?.use { true } }.getOrNull()
-
                                                             ?: false
-
                                                     check(canRead) { "File is no longer accessible" }
                                                     item
                                                 }
