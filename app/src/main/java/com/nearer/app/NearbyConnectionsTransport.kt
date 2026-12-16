@@ -84,6 +84,9 @@ class NearbyConnectionsTransport(context: Context, ultraSpeedMode: Boolean = fal
             onFileSpeed(id, payloadId, name, snapshot, incoming)
         }
         fun onFileReceived(id: String, name: String, file: File)
+        /** Nearby confirms payload delivery, but not the receiver's final library save. */
+        fun onFileTransferDelivered(id: String, payloadId: Long, name: String) {}
+        /** HyperTransfer calls this only after the receiver's verified-save receipt. */
         fun onFileTransferSaved(id: String, payloadId: Long, name: String) {}
         fun onOutgoingTransferRestored(id: String, payloadId: Long, name: String, sizeBytes: Long, paused: Boolean) {}
         fun onFileTransferFailed(id: String, name: String, reason: String) {}
@@ -106,6 +109,8 @@ class NearbyConnectionsTransport(context: Context, ultraSpeedMode: Boolean = fal
         override fun onMessageStatus(messageId: String, status: String) {}
         override fun onFileProgress(id: String, payloadId: Long, name: String, transferred: Long, total: Long, incoming: Boolean) {}
         override fun onFileReceived(id: String, name: String, file: File) {}
+        override fun onFileTransferDelivered(id: String, payloadId: Long, name: String) {}
+        override fun onFileTransferSaved(id: String, payloadId: Long, name: String) {}
         override fun onOutgoingTransferRestored(id: String, payloadId: Long, name: String, sizeBytes: Long, paused: Boolean) {}
         override fun onFileStatus(message: String) {}
         override fun onIncomingHyperTransferOffer(id: String, peerId: String, offer: HyperTransferTcpOfferCodec.Offer) {}
@@ -921,8 +926,10 @@ internal object IncomingFilePayloadPolicy {
                             file.temporarySourceFile?.delete()
                         }
                     }
-                    listener.onFileTransferSaved(id, payloadId, name)
-                    listener.onFileStatus("File sent to the nearby phone: " + name)
+                    listener.onFileTransferDelivered(id, payloadId, name)
+                    listener.onFileStatus(
+                        "File delivered to the nearby phone; receiver save is not confirmed: " + name
+                    )
                 }
             } else {
                 if (outgoing != null) {
