@@ -113,7 +113,7 @@ internal fun PremiumChatsScreen(
     onFindNearby: () -> Unit,
     onBackToInbox: () -> Unit,
     onChooseFiles: () -> Unit,
-    onSendVoiceNote: (Uri) -> Unit,
+    onSendVoiceNote: (Uri) -> Boolean,
     onlineMode: Boolean = false,
     onlineInboxRefreshKey: Int = 0,
     onSelectOnlineConversation: (String, String) -> Unit = { _, _ -> },
