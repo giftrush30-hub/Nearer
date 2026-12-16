@@ -176,7 +176,6 @@ private fun PeopleTab(label: String, selected: Boolean, count: Int, modifier: Mo
 
 @Composable
 internal fun PeopleScreen(
-    meshRecipients: List<MeshRecipient>,
     hybridPeers: Map<String, String>,
     hybridPeerStableIds: Map<String, String>,
     hybridPeerAvatarIds: Map<String, String>,
@@ -217,7 +216,7 @@ internal fun PeopleScreen(
         onFindNearby()
     }
 
-    LaunchedEffect(hybridPeerStableIds, meshRecipients, connectedEndpointIds) {
+    LaunchedEffect(hybridPeerStableIds, connectedEndpointIds) {
         savedPeople.clear()
         savedPeople.addAll(NeaRerPeopleDirectory.saved(context))
     }
@@ -244,12 +243,23 @@ internal fun PeopleScreen(
         }
     }
 
-    val nearby = hybridPeers.entries
-        .filter { (endpointId, name) ->
-            search.isBlank() || name.contains(search, true) ||
-                hybridPeerStableIds[endpointId].orEmpty().contains(search.removePrefix("NR-"), true)
+    val nearbyMatches = hybridPeers.entries.filter { (endpointId, name) ->
+        search.isBlank() || name.contains(search, true) ||
+            hybridPeerStableIds[endpointId].orEmpty().contains(search.removePrefix("NR-"), true)
+    }
+    // Collapse multiple authenticated transport endpoints for one stable identity.
+    // Unverified advertisements remain separate until their identity is proven.
+    val verifiedNearbyGroups = nearbyMatches
+        .filter { (endpointId, _) ->
+            endpointId in connectedEndpointIds && NeaRerIdentity.normalize(hybridPeerStableIds[endpointId]) != null
         }
-        .sortedBy { it.value.lowercase() }
+        .groupBy { (endpointId, _) -> NeaRerIdentity.normalize(hybridPeerStableIds[endpointId])!! }
+    val verifiedEndpointCountByPeer = verifiedNearbyGroups.mapValues { it.value.size }
+    val verifiedNearbyRepresentatives = verifiedNearbyGroups.values.map { group -> group.minBy { it.key } }
+    val unverifiedNearby = nearbyMatches.filter { (endpointId, _) ->
+        endpointId !in connectedEndpointIds || NeaRerIdentity.normalize(hybridPeerStableIds[endpointId]) == null
+    }
+    val nearby = (verifiedNearbyRepresentatives + unverifiedNearby).sortedBy { it.value.lowercase() }
     val savedMatches = savedPeople.filter { person ->
         search.isBlank() || person.displayName.contains(search, true) ||
             person.peerId.contains(search.removePrefix("NR-"), true)
@@ -369,6 +379,7 @@ internal fun PeopleScreen(
             } else nearby.forEach { (endpointId, peerName) ->
                 val stableId = hybridPeerStableIds[endpointId].orEmpty()
                 val normalizedId = NeaRerIdentity.normalize(stableId)
+                val secureLinkCount = normalizedId?.let { verifiedEndpointCountByPeer[it] } ?: 1
                 // Only authenticated endpoint IDs can unlock person-level actions.
                 // An unverified advertisement must not borrow a saved or mesh identity.
                 val directlyConnected = endpointId in connectedEndpointIds && normalizedId != null
@@ -389,10 +400,13 @@ internal fun PeopleScreen(
                                     }
                                     Text(
                                         if (directlyConnected) "Active now · connected" else "Nearby · not verified",
-                                        color = if (directlyConnected || canChat) NeaRerPalette.Mint else NeaRerPalette.Gold,
+                                        color = if (directlyConnected) NeaRerPalette.Mint else NeaRerPalette.Gold,
                                         fontSize = 9.sp,
                                         fontWeight = if (directlyConnected) FontWeight.Bold else FontWeight.Normal
                                     )
+                                }
+                                if (directlyConnected && secureLinkCount > 1) {
+                                    Text("$secureLinkCount secure links", color = NeaRerPalette.TextMuted, fontSize = 8.sp)
                                 }
                             }
                             Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -478,12 +492,12 @@ internal fun PeopleScreen(
                     }
                 }
                 savedMatches.forEach { person ->
-                    val endpoint = hybridPeerStableIds.entries.firstOrNull { (id, stable) ->
-                        id in connectedEndpointIds && NeaRerIdentity.normalize(stable) == person.peerId
-                    }?.key
-                    val nearbyEndpoint = hybridPeerStableIds.entries.firstOrNull { (id, stable) ->
-                        id in hybridPeers.keys && NeaRerIdentity.normalize(stable) == person.peerId
-                    }?.key
+                    val endpoint = hybridPeerStableIds.entries
+                        .filter { (id, stable) -> id in connectedEndpointIds && NeaRerIdentity.normalize(stable) == person.peerId }
+                        .minByOrNull { it.key }?.key
+                    val nearbyEndpoint = hybridPeerStableIds.entries
+                        .filter { (id, stable) -> id in hybridPeers.keys && NeaRerIdentity.normalize(stable) == person.peerId }
+                        .minByOrNull { it.key }?.key
                     Surface(color = NeaRerPalette.Panel, shape = RoundedCornerShape(17.dp), border = BorderStroke(1.dp, Color.White.copy(alpha = .055f)), modifier = Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
