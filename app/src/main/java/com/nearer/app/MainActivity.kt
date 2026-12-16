@@ -5448,7 +5448,9 @@ class MainActivity : ComponentActivity() {
                                 if (raw.isBlank()) continue
                                 val uri = Uri.parse(raw)
                                 val readable = try {
-                                    contentResolver.openFileDescriptor(uri, "r")?.use { true } ?: false
+                                    contentResolver.openFileDescriptor(uri, "r")?.use { true }
+                                        ?: contentResolver.openInputStream(uri)?.use { true }
+                                        ?: false
                                 } catch (_: Exception) {
                                     false
                                 }
