@@ -723,7 +723,7 @@ internal object IncomingFilePayloadPolicy {
                 }
                 routeAdvertisementWindows.remove(lostPeerId)
             }
-            val empty = synchronized(activeEndpoints) { activeEndpoints.remove(id); activeEndpoints.isEmpty() }
+            synchronized(activeEndpoints) { activeEndpoints.remove(id) }
             pruneMeshDestinationKeys()
             broadcastMeshRouteWithdrawals(withdrawnDestinations)
             notifyMeshRoutesChanged()
@@ -731,9 +731,13 @@ internal object IncomingFilePayloadPolicy {
             pauseHyperStreamsForEndpoint(id)
             val details = synchronized(names) { (stableIds.remove(id).orEmpty()) to (names.remove(id) ?: "Nearby NeaRer user") }
             streamCapablePeers.remove(details.first)
-            if (wasAuthenticated && empty) listener.onDisconnected(id, details.first, details.second)
-            else if (wasAuthenticated) {
-                listener.onLost(id, details.first)
+            // Every authenticated endpoint loss must reach the activity's full
+            // per-peer disconnect handler, even while other authenticated peers
+            // remain connected. onLost is reserved for discovery-only/unverified
+            // endpoints; routing an authenticated disconnect through it skips
+            // targeted game, invitation and transfer cleanup.
+            if (wasAuthenticated) {
+                listener.onDisconnected(id, details.first, details.second)
             } else {
                 listener.onLost(id, details.first)
                 listener.onStatus("One nearby person disconnected. Your other direct connections remain active.")
