@@ -43,7 +43,23 @@ class AppShareArchive(private val context: Context) {
     fun create(prepared: PreparedAppPackage): File {
         require(prepared.files.isNotEmpty()) { "No APK files were prepared." }
         require(prepared.files.size <= MAX_APK_COUNT) { "This app has too many APK components to share." }
-        val directory = File(context.cacheDir, "appshare/outgoing").apply { mkdirs() }
+        val directory = File(context.cacheDir, "appshare/outgoing").apply {
+            require(isDirectory || mkdirs()) { "Could not prepare app-share storage." }
+        }
+        // App archives are temporary transfer sources. Expire old completed exports
+        // individually so frequent sharing cannot keep growing the cache forever.
+        val now = System.currentTimeMillis()
+        directory.listFiles().orEmpty()
+            .filter { file ->
+                file.isFile &&
+                    file.extension.equals("nearerapp", ignoreCase = true) &&
+                    AppShareCacheCleanupPolicy.isExpired(
+                        file.lastModified(),
+                        now,
+                        AppShareCacheCleanupPolicy.DEFAULT_RETENTION_MILLIS
+                    )
+            }
+            .forEach { it.delete() }
         val archive = File(directory, "${UUID.randomUUID()}.nearerapp")
         val entries = JSONArray()
         prepared.files.forEachIndexed { index, file ->
