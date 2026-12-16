@@ -19,6 +19,9 @@ internal object AppSharePackageFilesPolicy {
 /** Age policy for temporary APK copies prepared solely for Android's share sheet. */
 internal object AppShareCacheCleanupPolicy {
     const val DEFAULT_RETENTION_MILLIS: Long = 7L * 24L * 60L * 60L * 1000L
+    private val preparedDirectoryName = Regex("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
+
+    fun isPreparedDirectoryName(name: String): Boolean = preparedDirectoryName.matches(name)
 
     fun isExpired(lastModifiedMillis: Long, nowMillis: Long, retentionMillis: Long): Boolean {
         if (lastModifiedMillis <= 0L || retentionMillis <= 0L || nowMillis < lastModifiedMillis) return false
