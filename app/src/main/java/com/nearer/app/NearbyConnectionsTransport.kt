@@ -2114,10 +2114,19 @@ internal object IncomingFilePayloadPolicy {
 
     private fun requestLegacyFileConsent(payloadId: Long, outgoing: OutgoingFile) {
         val endpointId = outgoing.endpointId
-        if (outgoing.sha256.isBlank() || outgoing.transferId.isBlank() ||
-            !authenticatedEndpoints.contains(endpointId) ||
+        if (outgoing.sha256.isBlank() || outgoing.transferId.isBlank()) {
+            outgoingFiles.remove(payloadId, outgoing)
+            runCatching { outgoing.payload.close() }
+            outgoing.temporarySourceFile?.delete()
+            transferSpeedMeters.remove(payloadId)
+            listener.onFileTransferFailed(endpointId, outgoing.name, "Secure file approval could not be requested because file verification was incomplete.")
+            return
+        }
+        if (endpointId.isBlank() || !authenticatedEndpoints.contains(endpointId) ||
             !synchronized(activeEndpoints) { activeEndpoints.contains(endpointId) }) {
-            listener.onFileTransferFailed(endpointId, outgoing.name, "Secure file approval could not be requested.")
+            outgoing.endpointId = ""
+            outgoing.awaitingResume = true
+            listener.onFileStatus("The connection changed before approval could be requested. NeaRer will retry with the same phone.")
             return
         }
         outgoing.awaitingConsent = true
