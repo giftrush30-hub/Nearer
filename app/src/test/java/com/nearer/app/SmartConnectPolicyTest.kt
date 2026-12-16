@@ -13,15 +13,18 @@ class SmartConnectPolicyTest {
     }
 
     @Test fun discoveryStartsOnlyAfterOnboardingPermissionAndRadioReadiness() {
-        assertTrue(SmartConnectPolicy.shouldStartDiscovery(true, true, true, false, false))
-        assertFalse(SmartConnectPolicy.shouldStartDiscovery(false, true, true, false, false))
-        assertFalse(SmartConnectPolicy.shouldStartDiscovery(true, false, true, false, false))
-        assertFalse(SmartConnectPolicy.shouldStartDiscovery(true, true, false, false, false))
+        assertTrue(SmartConnectPolicy.shouldStartDiscovery(true, true, true, false))
+        assertFalse(SmartConnectPolicy.shouldStartDiscovery(false, true, true, false))
+        assertFalse(SmartConnectPolicy.shouldStartDiscovery(true, false, true, false))
+        assertFalse(SmartConnectPolicy.shouldStartDiscovery(true, true, false, false))
     }
 
-    @Test fun discoveryDoesNotRestartWhenAlreadySearchingOrConnected() {
-        assertFalse(SmartConnectPolicy.shouldStartDiscovery(true, true, true, true, false))
-        assertFalse(SmartConnectPolicy.shouldStartDiscovery(true, true, true, false, true))
+    @Test fun discoveryDoesNotRestartWhenAlreadySearching() {
+        assertFalse(SmartConnectPolicy.shouldStartDiscovery(true, true, true, true))
+    }
+
+    @Test fun discoveryCanContinueWhenAlreadyConnectedToAnotherPeer() {
+        assertTrue(SmartConnectPolicy.shouldStartDiscovery(true, true, true, false))
     }
 
     @Test fun reconnectRequiresBothPreviouslyPinnedKeys() {

@@ -176,7 +176,6 @@ private fun PeopleTab(label: String, selected: Boolean, count: Int, modifier: Mo
 
 @Composable
 internal fun PeopleScreen(
-    meshRecipients: List<MeshRecipient>,
     hybridPeers: Map<String, String>,
     hybridPeerStableIds: Map<String, String>,
     hybridPeerAvatarIds: Map<String, String>,
@@ -195,8 +194,17 @@ internal fun PeopleScreen(
     val savedPeople = remember { mutableStateListOf<NeaRerPerson>() }
     var search by remember { mutableStateOf("") }
     var disconnectNotice by remember { mutableStateOf("") }
+    var directoryNotice by remember { mutableStateOf("") }
     var previousConnectedPeers by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var showSavedPeople by remember { mutableStateOf(false) }
+
+    fun refreshSavedPeople() {
+        val healthy = NeaRerPeopleDirectory.storageHealthy(context)
+        directoryNotice = if (healthy) "" else
+            "Saved people could not be read. Your existing list has been kept safe."
+        savedPeople.clear()
+        savedPeople.addAll(NeaRerPeopleDirectory.saved(context))
+    }
 
     BackHandler(enabled = search.isNotBlank() || showSavedPeople) {
         if (search.isNotBlank()) search = "" else showSavedPeople = false
@@ -205,14 +213,12 @@ internal fun PeopleScreen(
     // Entering People starts discovery automatically. The activity owns radio,
     // permission and lifecycle handling; this screen only presents the result.
     LaunchedEffect(Unit) {
-        savedPeople.clear()
-        savedPeople.addAll(NeaRerPeopleDirectory.saved(context))
+        refreshSavedPeople()
         onFindNearby()
     }
 
-    LaunchedEffect(hybridPeerStableIds, meshRecipients, connectedEndpointIds) {
-        savedPeople.clear()
-        savedPeople.addAll(NeaRerPeopleDirectory.saved(context))
+    LaunchedEffect(hybridPeerStableIds, connectedEndpointIds) {
+        refreshSavedPeople()
     }
 
     // Compare authenticated live connections, not mere advertisements. This makes
@@ -237,12 +243,23 @@ internal fun PeopleScreen(
         }
     }
 
-    val nearby = hybridPeers.entries
-        .filter { (endpointId, name) ->
-            search.isBlank() || name.contains(search, true) ||
-                hybridPeerStableIds[endpointId].orEmpty().contains(search.removePrefix("NR-"), true)
+    val nearbyMatches = hybridPeers.entries.filter { (endpointId, name) ->
+        search.isBlank() || name.contains(search, true) ||
+            hybridPeerStableIds[endpointId].orEmpty().contains(search.removePrefix("NR-"), true)
+    }
+    // Collapse multiple authenticated transport endpoints for one stable identity.
+    // Unverified advertisements remain separate until their identity is proven.
+    val verifiedNearbyGroups = nearbyMatches
+        .filter { (endpointId, _) ->
+            endpointId in connectedEndpointIds && NeaRerIdentity.normalize(hybridPeerStableIds[endpointId]) != null
         }
-        .sortedBy { it.value.lowercase() }
+        .groupBy { (endpointId, _) -> NeaRerIdentity.normalize(hybridPeerStableIds[endpointId])!! }
+    val verifiedEndpointCountByPeer = verifiedNearbyGroups.mapValues { it.value.size }
+    val verifiedNearbyRepresentatives = verifiedNearbyGroups.values.map { group -> group.minBy { it.key } }
+    val unverifiedNearby = nearbyMatches.filter { (endpointId, _) ->
+        endpointId !in connectedEndpointIds || NeaRerIdentity.normalize(hybridPeerStableIds[endpointId]) == null
+    }
+    val nearby = (verifiedNearbyRepresentatives + unverifiedNearby).sortedBy { it.value.lowercase() }
     val savedMatches = savedPeople.filter { person ->
         search.isBlank() || person.displayName.contains(search, true) ||
             person.peerId.contains(search.removePrefix("NR-"), true)
@@ -297,6 +314,10 @@ internal fun PeopleScreen(
                     PresenceMetric(savedPeople.size.toString(), "SAVED", false, Modifier.weight(1f))
                 }
             }
+        }
+
+        if (directoryNotice.isNotBlank()) {
+            Text(directoryNotice, color = Color(0xFFFFC7A8), fontSize = 10.sp, modifier = Modifier.fillMaxWidth())
         }
 
         if (disconnectNotice.isNotBlank()) {
@@ -358,36 +379,38 @@ internal fun PeopleScreen(
             } else nearby.forEach { (endpointId, peerName) ->
                 val stableId = hybridPeerStableIds[endpointId].orEmpty()
                 val normalizedId = NeaRerIdentity.normalize(stableId)
-                val route = normalizedId?.let { peerId ->
-                    meshRecipients.firstOrNull { NeaRerIdentity.normalize(it.peerId) == peerId }
-                }
-                // A transport endpoint alone is not a verified NeaRer person. Require a stable identity before showing Active or exposing person actions.
+                val secureLinkCount = normalizedId?.let { verifiedEndpointCountByPeer[it] } ?: 1
+                // Only authenticated endpoint IDs can unlock person-level actions.
+                // An unverified advertisement must not borrow a saved or mesh identity.
                 val directlyConnected = endpointId in connectedEndpointIds && normalizedId != null
-                val canChat = directlyConnected || route != null
+                val canChat = directlyConnected
                 Surface(color = NeaRerPalette.Panel, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(11.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            PeopleAvatarWithPresence(hybridPeerAvatarIds[endpointId], 44, directlyConnected)
+                            PeopleAvatarWithPresence(if (directlyConnected) hybridPeerAvatarIds[endpointId] else null, 44, directlyConnected)
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text(peerName, color = NeaRerPalette.TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text(if (normalizedId != null) "NR-$normalizedId" else "NeaRer profile", color = NeaRerPalette.TextMuted, fontSize = 9.sp)
+                                Text(if (directlyConnected) "NR-$normalizedId" else "Nearby profile · not verified", color = NeaRerPalette.TextMuted, fontSize = 9.sp)
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                                     if (directlyConnected) {
                                         Surface(color = NeaRerPalette.Mint, shape = CircleShape, modifier = Modifier.size(7.dp)) {}
                                     }
                                     Text(
-                                        if (directlyConnected) "Active now · connected" else if (canChat) "Reachable through NeaRer" else "Nearby · not connected",
-                                        color = if (directlyConnected || canChat) NeaRerPalette.Mint else NeaRerPalette.Gold,
+                                        if (directlyConnected) "Active now · connected" else "Nearby · not verified",
+                                        color = if (directlyConnected) NeaRerPalette.Mint else NeaRerPalette.Gold,
                                         fontSize = 9.sp,
                                         fontWeight = if (directlyConnected) FontWeight.Bold else FontWeight.Normal
                                     )
                                 }
+                                if (directlyConnected && secureLinkCount > 1) {
+                                    Text("$secureLinkCount secure links", color = NeaRerPalette.TextMuted, fontSize = 8.sp)
+                                }
                             }
                             Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                if (normalizedId != null) {
+                                if (directlyConnected && normalizedId != null) {
                                     val saved = savedPeople.any { it.peerId == normalizedId }
                                     if (saved || NeaRerPeopleDirectoryPolicy.maySaveFromNearbyCard(stableId, directlyConnected)) {
                                         Text(
@@ -396,10 +419,22 @@ internal fun PeopleScreen(
                                             fontSize = 10.sp,
                                             fontWeight = FontWeight.Bold,
                                             modifier = Modifier.sizeIn(minWidth = 56.dp, minHeight = 48.dp).clickable {
-                                                if (saved) NeaRerPeopleDirectory.forget(context, normalizedId)
-                                                else NeaRerPeopleDirectory.savePerson(context, normalizedId, peerName, avatarId = hybridPeerAvatarIds[endpointId])
-                                                savedPeople.clear()
-                                                savedPeople.addAll(NeaRerPeopleDirectory.saved(context))
+                                                val changed = if (saved) {
+                                                    NeaRerPeopleDirectory.forget(context, normalizedId)
+                                                } else {
+                                                    NeaRerPeopleDirectory.savePerson(context, normalizedId, peerName, avatarId = hybridPeerAvatarIds[endpointId])
+                                                }
+                                                if (changed) {
+                                                    refreshSavedPeople()
+                                                } else {
+                                                    directoryNotice = if (!NeaRerPeopleDirectory.storageHealthy(context)) {
+                                                        "Saved people could not be read. Your existing list has been kept safe."
+                                                    } else if (saved) {
+                                                        "Could not remove this person. Please try again."
+                                                    } else {
+                                                        "Could not save this person. Your saved list was not changed."
+                                                    }
+                                                }
                                             }.padding(horizontal = 5.dp, vertical = 3.dp)
                                         )
                                     }
@@ -413,6 +448,7 @@ internal fun PeopleScreen(
                                             onConnectNearby(endpointId)
                                         }
                                     },
+                                    enabled = normalizedId != null,
                                     shape = RoundedCornerShape(11.dp),
                                     colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight),
                                     contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 13.dp, vertical = 8.dp)
@@ -463,12 +499,12 @@ internal fun PeopleScreen(
                     }
                 }
                 savedMatches.forEach { person ->
-                    val endpoint = hybridPeerStableIds.entries.firstOrNull { (id, stable) ->
-                        id in connectedEndpointIds && NeaRerIdentity.normalize(stable) == person.peerId
-                    }?.key
-                    val nearbyEndpoint = hybridPeerStableIds.entries.firstOrNull { (id, stable) ->
-                        id in hybridPeers.keys && NeaRerIdentity.normalize(stable) == person.peerId
-                    }?.key
+                    val endpoint = hybridPeerStableIds.entries
+                        .filter { (id, stable) -> id in connectedEndpointIds && NeaRerIdentity.normalize(stable) == person.peerId }
+                        .minByOrNull { it.key }?.key
+                    val nearbyEndpoint = hybridPeerStableIds.entries
+                        .filter { (id, stable) -> id in hybridPeers.keys && NeaRerIdentity.normalize(stable) == person.peerId }
+                        .minByOrNull { it.key }?.key
                     Surface(color = NeaRerPalette.Panel, shape = RoundedCornerShape(17.dp), border = BorderStroke(1.dp, Color.White.copy(alpha = .055f)), modifier = Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -479,7 +515,7 @@ internal fun PeopleScreen(
                                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                                         if (endpoint != null) Surface(color = NeaRerPalette.Mint, shape = CircleShape, modifier = Modifier.size(7.dp)) {}
                                         Text(
-                                            when { endpoint != null -> "Active now"; nearbyEndpoint != null -> "Nearby · not connected"; else -> "Disconnected" },
+                                            when { endpoint != null -> "Active now"; nearbyEndpoint != null -> "Unverified match"; else -> "Disconnected" },
                                             color = when { endpoint != null -> NeaRerPalette.Mint; nearbyEndpoint != null -> NeaRerPalette.Gold; else -> NeaRerPalette.TextMuted },
                                             fontSize = 9.sp, fontWeight = if (endpoint != null) FontWeight.Bold else FontWeight.Normal
                                         )
@@ -510,9 +546,15 @@ internal fun PeopleScreen(
                                 Spacer(Modifier.weight(1f))
                                 Text("Remove", color = NeaRerPalette.TextMuted, fontSize = 10.sp, fontWeight = FontWeight.Medium,
                                     modifier = Modifier.sizeIn(minWidth = 64.dp, minHeight = 48.dp).clickable {
-                                        NeaRerPeopleDirectory.forget(context, person.peerId)
-                                        savedPeople.clear()
-                                        savedPeople.addAll(NeaRerPeopleDirectory.saved(context))
+                                        if (NeaRerPeopleDirectory.forget(context, person.peerId)) {
+                                            refreshSavedPeople()
+                                        } else {
+                                            directoryNotice = if (!NeaRerPeopleDirectory.storageHealthy(context)) {
+                                                "Saved people could not be read. Your existing list has been kept safe."
+                                            } else {
+                                                "Could not remove this person. Please try again."
+                                            }
+                                        }
                                     }.padding(horizontal = 6.dp, vertical = 5.dp))
                             }
                         }

@@ -310,51 +310,48 @@ class MainActivity : ComponentActivity() {
                 runOnUiThread {
                     hybridPeerAvatarIds[id] = avatarId
                     if (stableId.isNotBlank()) hybridPeerStableIds[id] = stableId
-                    if (stableId.isNotBlank()) {
-                        NeaRerPeopleDirectory.recordDiscovery(this@MainActivity, stableId, name, avatarId)
-                    }
+                    // Persistent person data is updated only after the authenticated callback.
                     onFound(id, name, stableId)
                 }
             }
             override fun onFound(id: String, name: String, stableId: String) { runOnUiThread {
-                val savedName = NeaRerPeopleDirectory.find(this@MainActivity, stableId)?.displayName
                 if (stableId.isNotBlank()) hybridPeerStableIds[id] = stableId
-                hybridPeers[id] = savedName ?: name
+                // Endpoint advertisements are not authenticated yet. Never use an
+                // advertised ID to borrow a saved person's name or update their
+                // persistent presence before the signed handshake succeeds.
+                hybridPeers[id] = name
                 if (stableId.isNotBlank()) {
-                    NeaRerPeopleDirectory.recordDiscovery(this@MainActivity, stableId, name, hybridPeerAvatarIds[id])
-                    recentlySeenPeers.remove(stableId)
                     // Only identities whose cryptographic key was trusted in an
                     // earlier in-person pairing are reconnected automatically.
                     // First-time peers still require the existing comparison/approval.
                     val alreadyTrusted = TrustedPeerKeyStore.hasPinnedPeer(this@MainActivity, stableId)
-                    if (trustedPeerReconnectTracker.shouldRequest(id, stableId, alreadyTrusted, hybridConnected)) {
+                    // A connection to a different person must not suppress this
+                    // trusted person's reconnect attempt.
+                    val alreadyConnectedToThisPeer =
+                        nearbyTransport?.hasAuthenticatedEndpointForPeer(stableId)
+                            ?: NearbyPeerDisconnectPolicy.hasConnectedEndpointForPeer(
+                                stableId,
+                                connectedNearbyPeers.keys.associateWith { endpointId -> hybridPeerStableIds[endpointId].orEmpty() }
+                            )
+                    if (trustedPeerReconnectTracker.shouldRequest(id, stableId, alreadyTrusted, alreadyConnectedToThisPeer)) {
                         statusMessage = "Reconnecting securely to $name…"
                         val transport = nearbyTransport
                         if (transport != null) {
                             transport.request(id) { trustedPeerReconnectTracker.clear(id) }
                         } else {
-                            trustedPeerReconnectTracker.clear(id)
+                            trustedPeerReconnectTracker.clear(id, stableId)
                         }
                     }
                 }
             } }
             override fun onLost(id: String, stableId: String) { runOnUiThread {
                 trustedPeerReconnectTracker.clear(id)
-                // onLost is also used when one authenticated peer disconnects but
-                // other direct peers remain. Remove this endpoint and persist its
-                // disconnected state without treating a discovery miss as a disconnect.
-                val wasDirectlyConnected = connectedNearbyPeers.remove(id) != null
-                val name = hybridPeers.remove(id)
+                // Discovery-only loss must not change a saved person's authenticated
+                // presence, contact disclosure state or recently-seen identity record.
+                connectedNearbyPeers.remove(id)
+                hybridPeers.remove(id)
                 hybridPeerAvatarIds.remove(id)
                 hybridPeerStableIds.remove(id)
-                if (stableId.isNotBlank()) {
-                    requeueInFlightChatMessages(stableId)
-                    NeaRerPeopleDirectory.markEndpointLost(this@MainActivity, stableId, wasDirectlyConnected)
-                    contactIdentityPeerOptIns.remove(stableId)
-                    contactIdentitySentForMutualOptIn.remove(stableId)
-                    verifiedPeerPhoneNumbers.remove(stableId)
-                }
-                if (name != null) recordRecentlySeen(stableId.ifBlank { id }, name)
                 if (pendingHybridEndpoint == id) {
                     pendingHybridEndpoint = null
                     incomingRequesterName = null
@@ -384,22 +381,26 @@ class MainActivity : ComponentActivity() {
                 runOnUiThread {
                     hybridPeerAvatarIds[id] = avatarId
                     if (stableId.isNotBlank()) hybridPeerStableIds[id] = stableId
-                    NeaRerPeopleDirectory.recordConnection(this@MainActivity, stableId, name, avatarId)
+                    // onConnected records the authenticated connection once, with this avatar already cached.
                     onConnected(id, name, stableId)
                 }
             }
             override fun onConnected(id: String, name: String, stableId: String) {
                 runOnUiThread {
-                    trustedPeerReconnectTracker.clear(id)
+                    trustedPeerReconnectTracker.clear(id, stableId)
                     hybridSearching = false
                     val savedName = NeaRerPeopleDirectory.find(this@MainActivity, stableId)?.displayName
                     val canonicalName = savedName ?: name
                     connectedNearbyPeers[id] = canonicalName
+                    hybridPeers[id] = canonicalName
+                    recentlySeenPeers.remove(stableId)
                     if (selectedMeshRecipientId == null) {
                         selectedMeshRecipientId = NeaRerIdentity.normalize(stableId)
                     }
                     reconcileSelectedNearbyConnection()
-                    NeaRerPeopleDirectory.recordConnection(this@MainActivity, stableId, name, hybridPeerAvatarIds[id])
+                    if (!NeaRerPeopleDirectory.recordConnection(this@MainActivity, stableId, name, hybridPeerAvatarIds[id])) {
+                        statusMessage = "NeaRer could not update this person's saved details. Your existing saved list was kept safe."
+                    }
                     val requestedIncomingResume = nearbyTransport?.requestPendingIncomingFilesForPeer(stableId, id) == true
                     val hasQueuedOutgoingFile = currentNearbyQueuedFile != null || pendingNearbyFileQueue.isNotEmpty()
                     if (hasQueuedOutgoingFile) {
@@ -449,6 +450,9 @@ class MainActivity : ComponentActivity() {
             }
             override fun onDisconnected(id: String, stableId: String, name: String) {
                 runOnUiThread {
+                    // An authenticated peer event releases both endpoint and
+                    // stable-identity cooldown state for a future trusted reconnect.
+                    trustedPeerReconnectTracker.clear(id, stableId)
                     groupShareProgress[id]?.let { progress ->
                         if (!progress.status.contains("saved", ignoreCase = true) &&
                             !progress.status.startsWith("Not sent:", ignoreCase = true)
@@ -460,8 +464,17 @@ class MainActivity : ComponentActivity() {
                             )
                         }
                     }
+                    // Prefer transport truth: its authenticated endpoint set is updated
+                    // before this UI callback is posted, avoiding a main-thread callback race.
+                    val hasOtherAuthenticatedEndpointForPeer =
+                        nearbyTransport?.hasAuthenticatedEndpointForPeer(stableId)
+                            ?: NearbyPeerDisconnectPolicy.hasOtherConnectedEndpoint(
+                                id,
+                                stableId,
+                                connectedNearbyPeers.keys.associateWith { endpointId -> hybridPeerStableIds[endpointId].orEmpty() }
+                            )
                     val wasActiveEndpoint = hybridConnectedEndpoint == id
-                    val lostLudoPeer = activeGame?.let { game ->
+                    val lostLudoPeer = !hasOtherAuthenticatedEndpointForPeer && activeGame?.let { game ->
                         NearbyPeerDisconnectPolicy.shouldPauseLudo(
                             disconnectedPeerId = stableId,
                             isHost = game.isHost,
@@ -469,22 +482,26 @@ class MainActivity : ComponentActivity() {
                             remotePeerIds = game.remotePeerIds.values.toList()
                         )
                     } == true
-                    val lostInvitePeer = NearbyPeerDisconnectPolicy.isSamePeer(
-                        stableId, incomingGameInvite?.senderPeerId
-                    )
-                    val lostQueuedTransferPeer = NearbyPeerDisconnectPolicy.isSamePeer(
-                        stableId, nearbyQueuePeerStableId
-                    )
-                    requeueInFlightChatMessages(stableId)
+                    val lostInvitePeer = !hasOtherAuthenticatedEndpointForPeer &&
+                        NearbyPeerDisconnectPolicy.isSamePeer(stableId, incomingGameInvite?.senderPeerId)
+                    val lostQueuedTransferPeer = !hasOtherAuthenticatedEndpointForPeer &&
+                        NearbyPeerDisconnectPolicy.isSamePeer(stableId, nearbyQueuePeerStableId)
+                    if (!hasOtherAuthenticatedEndpointForPeer) requeueInFlightChatMessages(stableId)
                     connectedNearbyPeers.remove(id)
                     hybridPeerAvatarIds.remove(id)
                     hybridPeerStableIds.remove(id)
-                    NeaRerPeopleDirectory.markUnavailable(this@MainActivity, stableId)
-                    contactIdentityPeerOptIns.remove(stableId)
-                    contactIdentitySentForMutualOptIn.remove(stableId)
-                    verifiedPeerPhoneNumbers.remove(stableId)
+                    if (!hasOtherAuthenticatedEndpointForPeer) {
+                        if (!NeaRerPeopleDirectory.markUnavailable(this@MainActivity, stableId)) {
+                            statusMessage = "NeaRer could not update this person's offline status. Your saved details were kept safe."
+                        }
+                        contactIdentityPeerOptIns.remove(stableId)
+                        contactIdentitySentForMutualOptIn.remove(stableId)
+                        verifiedPeerPhoneNumbers.remove(stableId)
+                    }
                     val lastName = hybridPeers.remove(id) ?: name
-                    recordRecentlySeen(stableId.ifBlank { id }, lastName)
+                    if (!hasOtherAuthenticatedEndpointForPeer) {
+                        recordRecentlySeen(stableId.ifBlank { id }, lastName)
+                    }
 
                     // Keep the selected person's direct route when possible. Losing one
                     // endpoint must not erase another authenticated connection or make
@@ -507,6 +524,9 @@ class MainActivity : ComponentActivity() {
 
                     chatNotice = when {
                         lostLudoPeer -> "Connection paused. Your Ludo match is saved here; reconnect to $lastName to continue."
+                        lostActiveTransfer && outgoingTransferId?.startsWith("nearby:") == true &&
+                            hasOtherAuthenticatedEndpointForPeer ->
+                            "Switching to another secure link for $lastName. Your transfer is being resumed."
                         lostActiveTransfer && outgoingTransferId?.startsWith("nearby:") == true ->
                             "Connection ended. Your saved transfer can continue when the same phone reconnects."
                         else -> chatNotice
@@ -1458,8 +1478,11 @@ class MainActivity : ComponentActivity() {
                             statusMessage = "Nearby is waking up. Please try again in a moment."
                         } else {
                             statusMessage = "Requesting a secure connection…"
-                            transport.request(id) {
+                            val requestStarted = transport.request(id) {
                                 statusMessage = "Could not start the nearby connection. NeaRer is still searching; try again shortly."
+                            }
+                            if (!requestStarted) {
+                                statusMessage = "A connection to this person is already in progress. Please wait a moment."
                             }
                         }
                     },
@@ -1726,10 +1749,13 @@ class MainActivity : ComponentActivity() {
      */
     private fun startAlwaysReadyDiscovery() {
         if (!startupPreferencesLoaded) return
-        val bluetoothManager = getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager
-        val bluetoothOn = try { bluetoothManager?.adapter?.isEnabled == true } catch (_: SecurityException) { false }
         val wifiOn = isWifiEnabled()
-        val permissionsGranted = hasNearbyPermissions()
+        val bluetoothPermissionGranted = hasBluetoothControlPermission()
+        val bluetoothManager = getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager
+        val bluetoothOn = if (bluetoothPermissionGranted) {
+            try { bluetoothManager?.adapter?.isEnabled == true } catch (_: SecurityException) { false }
+        } else false
+        val permissionsGranted = bluetoothPermissionGranted && hasNearbyPermissions(bluetoothOn, wifiOn)
         val radioAvailable = SmartConnectPolicy.hasUsableRadio(bluetoothOn, wifiOn)
         val locationServicesEnabled = Build.VERSION.SDK_INT > Build.VERSION_CODES.R || isLocationEnabled()
         val platformReady = NearbyServiceStartPolicy.shouldStartDiscovery(
@@ -1760,8 +1786,7 @@ class MainActivity : ComponentActivity() {
                 onboardingComplete = onboardingComplete,
                 permissionsGranted = permissionsGranted,
                 radioAvailable = radioAvailable,
-                alreadySearching = hybridSearching,
-                alreadyConnected = hybridConnected
+                alreadySearching = hybridSearching
             )) {
             if (onboardingComplete) ensureNearbyServiceBound(startForeground = false)
             return
@@ -1786,11 +1811,6 @@ class MainActivity : ComponentActivity() {
         } else {
             "Nearby discovery is active. Turn on both Wi-Fi and Bluetooth for the best nearby experience; mobile data is not needed."
         }
-    }
-
-    private fun hasDiscoveryPermission(): Boolean {
-        val permission = NearbyPermissionPolicy.discoveryPermission(Build.VERSION.SDK_INT)
-        return ContextCompat.checkSelfPermission(this, permission) == PackageManager.PERMISSION_GRANTED
     }
 
     private fun isWifiEnabled(): Boolean {
@@ -2014,11 +2034,23 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun nearbyPermissionList(): Array<String> =
-        NearbyPermissionPolicy.runtimePermissions(Build.VERSION.SDK_INT).toTypedArray()
+    private fun hasBluetoothControlPermission(): Boolean =
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
+            ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED
 
-    private fun hasNearbyPermissions(): Boolean =
-        nearbyPermissionList().all { ContextCompat.checkSelfPermission(this, it) == PackageManager.PERMISSION_GRANTED }
+    private fun nearbyPermissionList(bluetoothOn: Boolean, wifiOn: Boolean): Array<String> =
+        NearbyPermissionPolicy.requiredPermissions(Build.VERSION.SDK_INT, bluetoothOn, wifiOn).toTypedArray()
+
+    private fun hasNearbyPermissions(bluetoothOn: Boolean, wifiOn: Boolean): Boolean =
+        nearbyPermissionList(bluetoothOn, wifiOn).all {
+            ContextCompat.checkSelfPermission(this, it) == PackageManager.PERMISSION_GRANTED
+        }
+
+    private fun hasDiscoveryPermission(): Boolean =
+        ContextCompat.checkSelfPermission(
+            this,
+            NearbyPermissionPolicy.discoveryPermission(Build.VERSION.SDK_INT)
+        ) == PackageManager.PERMISSION_GRANTED
 
     private fun updateOnlineMode(enabled: Boolean) {
         if (enabled == onlineMode) return
@@ -2056,7 +2088,12 @@ class MainActivity : ComponentActivity() {
      * but preserve saved identities and local chat history for later reconnection.
      */
     private fun clearNearbyPresenceAfterServiceLoss() {
-        val lostPeers = hybridPeerStableIds.toMap()
+        // Only authenticated direct peers and already-verified mesh recipients
+        // may change saved presence during a service restart. Nearby advertisements
+        // alone are untrusted and must not mark a saved person offline.
+        val lostPeers = connectedNearbyPeers.keys.mapNotNull { endpointId ->
+            hybridPeerStableIds[endpointId]?.let { endpointId to it }
+        }.toMap()
         val lostPeerIds = (lostPeers.values + meshRecipients.keys)
             .mapNotNull { NeaRerIdentity.normalize(it) }
             .toSet()
@@ -2152,52 +2189,51 @@ class MainActivity : ComponentActivity() {
             statusMessage = "Restart NeaRer on both phones to apply the selected transfer mode, then search again."
             return
         }
-        if (!hasNearbyPermissions()) {
-            ActivityCompat.requestPermissions(this, nearbyPermissionList(), REQUEST_DISCOVERY_PERMISSION)
-            statusMessage = "Allow Nearby devices and Bluetooth permissions so NeaRer can find phones without internet."
+        val wifiOn = isWifiEnabled()
+        val bluetoothPermissionGranted = hasBluetoothControlPermission()
+        val bluetoothManager = getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager
+        val bluetoothOn = if (bluetoothPermissionGranted) {
+            try { bluetoothManager?.adapter?.isEnabled == true } catch (_: SecurityException) { false }
+        } else false
+        if (!bluetoothPermissionGranted) {
+            val required = nearbyPermissionList(bluetoothOn, wifiOn).ifEmpty {
+                NearbyPermissionPolicy.bluetoothPermissions(Build.VERSION.SDK_INT).toTypedArray()
+            }
+            ActivityCompat.requestPermissions(this, required, REQUEST_DISCOVERY_PERMISSION)
+            statusMessage = "Allow Bluetooth access so NeaRer can check nearby connections securely."
             return
         }
-        val bluetoothManager = getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager
-        val bluetoothOn = try { bluetoothManager?.adapter?.isEnabled == true } catch (_: SecurityException) { false }
-        val wifiOn = isWifiEnabled()
-        if (!bluetoothOn || !wifiOn) {
+        if (!NearbyRadioReadinessPolicy.canStartNearby(bluetoothOn, wifiOn)) {
             finishDiscovery()
-            statusMessage = if (!bluetoothOn && !wifiOn) {
-                "Turn on Bluetooth and Wi-Fi to find nearby phones. Android will open the relevant system control; mobile data is not required."
-            } else if (!bluetoothOn) {
-                "Please switch Bluetooth on in the Android prompt, then tap Find nearby again."
-            } else {
-                "Please switch Wi-Fi on in Android settings, return to NeaRer, then tap Find nearby again."
-            }
+            statusMessage = "Turn on Bluetooth or Wi-Fi to find nearby phones. Mobile data is not required."
             // Android does not allow apps to silently enable radios. Ask the
-            // operating system to show its user-controlled enable/settings UI.
+            // operating system to show its user-controlled Bluetooth control.
             try {
-                if (!bluetoothOn) {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
-                        ContextCompat.checkSelfPermission(
-                            this,
-                            Manifest.permission.BLUETOOTH_CONNECT
-                        ) != PackageManager.PERMISSION_GRANTED
-                    ) {
-                        ActivityCompat.requestPermissions(
-                            this,
-                            arrayOf(Manifest.permission.BLUETOOTH_CONNECT),
-                            REQUEST_DISCOVERY_PERMISSION
-                        )
-                        return
-                    }
-                    startActivity(Intent(android.bluetooth.BluetoothAdapter.ACTION_REQUEST_ENABLE))
-                } else {
-                    val wifiSettingsIntent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                        Intent(Settings.Panel.ACTION_WIFI)
-                    } else {
-                        Intent(Settings.ACTION_WIFI_SETTINGS)
-                    }
-                    startActivity(wifiSettingsIntent)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                    ContextCompat.checkSelfPermission(
+                        this,
+                        Manifest.permission.BLUETOOTH_CONNECT
+                    ) != PackageManager.PERMISSION_GRANTED
+                ) {
+                    ActivityCompat.requestPermissions(
+                        this,
+                        arrayOf(Manifest.permission.BLUETOOTH_CONNECT),
+                        REQUEST_DISCOVERY_PERMISSION
+                    )
+                    return
                 }
+                startActivity(Intent(android.bluetooth.BluetoothAdapter.ACTION_REQUEST_ENABLE))
             } catch (_: Exception) {
                 runCatching { startActivity(Intent(Settings.ACTION_WIRELESS_SETTINGS)) }
             }
+            return
+        }
+        if (!hasNearbyPermissions(bluetoothOn, wifiOn)) {
+            val required = nearbyPermissionList(bluetoothOn, wifiOn)
+            if (required.isNotEmpty()) {
+                ActivityCompat.requestPermissions(this, required, REQUEST_DISCOVERY_PERMISSION)
+            }
+            statusMessage = "Allow the nearby permissions needed for your enabled radios so NeaRer can find phones without internet."
             return
         }
         if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.R && !isLocationEnabled()) {
@@ -2209,13 +2245,11 @@ class MainActivity : ComponentActivity() {
         hybridSearching = true
         if (!wifiOn) {
             finishDiscovery()
-            statusMessage = "Bluetooth discovery is active. Turn Wi-Fi ON too for faster nearby play and file sharing. Hotspot and mobile data are not required."
+            statusMessage = "Bluetooth nearby discovery is active. Turn Wi-Fi on too to add Wi-Fi Direct discovery and faster local sharing. Hotspot and mobile data are not required."
             return
         }
-        if (!bluetoothOn) statusMessage = "Wi-Fi is active. Turn Bluetooth ON as well for the widest range of nearby connection options."
-        if (!hasDiscoveryPermission()) {
-            statusMessage = "Bluetooth discovery is running. Allow Nearby devices permission to add Wi-Fi Direct discovery."
-            return
+        if (!bluetoothOn) {
+            statusMessage = "Wi-Fi nearby discovery is active. Turn Bluetooth on too for the widest range of nearby connection options."
         }
         val binder = nearbyServiceBinder
         if (binder == null) {
@@ -6688,7 +6722,6 @@ private fun NeaRerHome(
 
             if (selectedTab == "People") {
                 PeopleScreen(
-                    meshRecipients = meshRecipients,
                     hybridPeers = hybridPeers,
                     hybridPeerStableIds = hybridPeerStableIds.toMap(),
                     hybridPeerAvatarIds = hybridPeerAvatarIds.toMap(),

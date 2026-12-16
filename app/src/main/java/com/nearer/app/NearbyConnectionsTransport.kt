@@ -127,6 +127,37 @@ class NearbyConnectionsTransport(context: Context, ultraSpeedMode: Boolean = fal
     private val avatarIds = mutableMapOf<String, String>()
     private val activeEndpoints = mutableSetOf<String>()
     private val authenticatedEndpoints = ConcurrentHashMap.newKeySet<String>()
+    // Serializes handshake completion against endpoint disconnect/failure callbacks.
+    private val authenticationLock = Any()
+    private val endedEndpoints = ConcurrentHashMap.newKeySet<String>()
+    private val connectionInitiatedEndpoints = ConcurrentHashMap.newKeySet<String>()
+    private val lostDiscoveryEndpoints = ConcurrentHashMap.newKeySet<String>()
+    private val connectionRequestTracker = NearbyConnectionRequestTracker()
+    private val connectionRequestTimeouts = ConcurrentHashMap<String, Runnable>()
+    private val peerHandshakeTimeouts = ConcurrentHashMap<String, Runnable>()
+
+    private fun removeEndpointProfile(endpointId: String): String =
+        synchronized(names) {
+            avatarIds.remove(endpointId)
+            stableIds.remove(endpointId).orEmpty().also { names.remove(endpointId) }
+        }
+
+    private fun clearConnectionRequestTimeout(endpointId: String) {
+        connectionRequestTimeouts.remove(endpointId)?.let(deliveryHandler::removeCallbacks)
+    }
+
+    private fun clearPeerHandshakeTimeout(endpointId: String) {
+        peerHandshakeTimeouts.remove(endpointId)?.let(deliveryHandler::removeCallbacks)
+    }
+
+    /** Authoritative transport check used by UI callbacks that may be queued behind lifecycle events. */
+    fun hasAuthenticatedEndpointForPeer(peerId: String?): Boolean {
+        val target = NeaRerIdentity.normalize(peerId) ?: return false
+        val endpoints = authenticatedEndpoints.toList()
+        return endpoints.any { endpointId ->
+            synchronized(names) { NeaRerIdentity.normalize(stableIds[endpointId]) == target }
+        }
+    }
     private data class PeerHandshakeState(
         val localNonce: ByteArray,
         val localPublicKey: ByteArray,
@@ -197,7 +228,10 @@ class NearbyConnectionsTransport(context: Context, ultraSpeedMode: Boolean = fal
         }
     }
 
-    private fun encodedName(): String = "${localName.take(23)}|$localAvatarId|$localStableId"
+    private fun safePeerDisplayName(value: String): String =
+        ChatPrivacyPolicy.normalizeDisplayName(value).take(23)
+
+    private fun encodedName(): String = "${safePeerDisplayName(localName)}|$localAvatarId|$localStableId"
 
     private fun normalizeAvatarId(value: String?): String =
         value?.takeIf { it in setOf("aurora", "spark", "wave", "sun", "orbit", "bloom", "leaf", "star") } ?: "orbit"
@@ -211,16 +245,16 @@ class NearbyConnectionsTransport(context: Context, ultraSpeedMode: Boolean = fal
                 val avatarSplit = profile.lastIndexOf('|')
                 if (avatarSplit in 1 until profile.lastIndex) {
                     return Triple(
-                        profile.substring(0, avatarSplit).take(23),
+                        safePeerDisplayName(profile.substring(0, avatarSplit)),
                         normalizeAvatarId(profile.substring(avatarSplit + 1)),
                         identity
                     )
                 }
                 // Backward compatibility with the original name|stableId format.
-                return Triple(profile.take(23), "orbit", identity)
+                return Triple(safePeerDisplayName(profile), "orbit", identity)
             }
         }
-        return Triple(value.take(23), "orbit", "")
+        return Triple(safePeerDisplayName(value), "orbit", "")
     }
 
 internal object IncomingFilePayloadPolicy {
@@ -656,6 +690,10 @@ internal object IncomingFilePayloadPolicy {
     private fun discoveryCallback(generation: Int) = object : EndpointDiscoveryCallback() {
         override fun onEndpointFound(id: String, info: DiscoveredEndpointInfo) {
             if (!NearbyDiscoveryGenerationPolicy.isCurrent(started, generation, startGeneration)) return
+            synchronized(authenticationLock) {
+                endedEndpoints.remove(id)
+                lostDiscoveryEndpoints.remove(id)
+            }
             val (name, avatarId, stableId) = decodeName(info.endpointName)
             synchronized(names) { names[id] = name; stableIds[id] = stableId; avatarIds[id] = avatarId }
             listener.onFoundProfile(id, name, stableId, avatarId)
@@ -663,44 +701,122 @@ internal object IncomingFilePayloadPolicy {
         override fun onEndpointLost(id: String) {
             if (!NearbyDiscoveryGenerationPolicy.isCurrent(started, generation, startGeneration)) return
             // Losing a discovery advertisement is not the same as disconnecting an established direct connection.
-            if (synchronized(activeEndpoints) { activeEndpoints.contains(id) }) return
-            val stableId = synchronized(names) {
-                avatarIds.remove(id)
-                stableIds.remove(id).orEmpty().also { names.remove(id) }
+            val endpointState = synchronized(authenticationLock) {
+                when {
+                    synchronized(activeEndpoints) { activeEndpoints.contains(id) } -> 0
+                    id in connectionInitiatedEndpoints || connectionRequestTracker.isPending(id) -> {
+                        lostDiscoveryEndpoints.add(id)
+                        1
+                    }
+                    else -> {
+                        endedEndpoints.add(id)
+                        clearConnectionRequestTimeout(id)
+                        connectionRequestTracker.finish(id)
+                        clearPeerHandshakeTimeout(id)
+                        2
+                    }
+                }
             }
-            listener.onLost(id, stableId)
+            if (endpointState == 0) return
+            if (endpointState == 1) {
+                // Keep the advertised identity cached until the in-flight handshake
+                // resolves, but remove the nearby card while the device is out of range.
+                val stableId = synchronized(names) { stableIds[id].orEmpty() }
+                listener.onLost(id, stableId)
+                return
+            }
+            listener.onLost(id, removeEndpointProfile(id))
         }
     }
     private val lifecycle = object : ConnectionLifecycleCallback() {
         override fun onConnectionInitiated(id: String, info: ConnectionInfo) {
             connectionTimingMeter.begin(id, SystemClock.elapsedRealtime())
+            synchronized(authenticationLock) {
+                endedEndpoints.remove(id)
+                connectionInitiatedEndpoints.add(id)
+                clearPeerHandshakeTimeout(id)
+                peerHandshakes.remove(id)
+                messageSessions.remove(id)
+                synchronized(activeEndpoints) { activeEndpoints.remove(id) }
+            }
             val (name, avatarId, stableId) = decodeName(info.endpointName)
             synchronized(names) { names[id] = name; stableIds[id] = stableId; avatarIds[id] = avatarId }
             listener.onRequestProfile(id, name, info.authenticationToken, avatarId)
         }
         override fun onConnectionResult(id: String, result: ConnectionResolution) {
+            clearConnectionRequestTimeout(id)
             if (result.status.isSuccess) {
-                synchronized(activeEndpoints) { activeEndpoints.add(id) }
-                val details = synchronized(names) { (names[id] ?: "Nearby NeaRer user") to stableIds[id].orEmpty() }
+                val acceptedResult = synchronized(authenticationLock) {
+                    connectionInitiatedEndpoints.remove(id)
+                    if (id in endedEndpoints) false
+                    else {
+                        connectionRequestTracker.markAccepted(id)
+                        lostDiscoveryEndpoints.remove(id)
+                        synchronized(activeEndpoints) { activeEndpoints.add(id) }
+                        true
+                    }
+                }
+                if (!acceptedResult) {
+                    val requestWasPending = synchronized(authenticationLock) {
+                        connectionRequestTracker.finish(id)
+                    }
+                    if (requestWasPending) {
+                        listener.onStatus("Nearby device is no longer available. Search again to reconnect.")
+                    }
+                    return
+                }
                 beginPeerHandshake(id)
                 listener.onStatus("Nearby link established. Verifying this phone’s NeaRer identity…")
             } else {
+                val failureState = synchronized(authenticationLock) {
+                    connectionInitiatedEndpoints.remove(id)
+                    val firstFailure = id !in endedEndpoints
+                    endedEndpoints.add(id)
+                    val finished = connectionRequestTracker.finish(id)
+                    val wasLost = lostDiscoveryEndpoints.remove(id)
+                    (firstFailure || finished) to wasLost
+                }
                 connectionTimingMeter.cancel(id)
-                listener.onStatus("Nearby connection was not approved. Try again.")
+                if (failureState.second) removeEndpointProfile(id)
+                if (failureState.first) listener.onStatus("Nearby connection was not approved. Try again.")
             }
         }
         override fun onDisconnected(id: String) {
             connectionTimingMeter.cancel(id)
-            val wasAuthenticated = authenticatedEndpoints.remove(id)
-            peerHandshakes.remove(id)
-            messageSessions.remove(id)
+            clearConnectionRequestTimeout(id)
+            clearPeerHandshakeTimeout(id)
+            val wasAuthenticated = synchronized(authenticationLock) {
+                endedEndpoints.add(id)
+                connectionInitiatedEndpoints.remove(id)
+                lostDiscoveryEndpoints.remove(id)
+                connectionRequestTracker.finish(id)
+                val authenticated = authenticatedEndpoints.remove(id)
+                peerHandshakes.remove(id)
+                messageSessions.remove(id)
+                synchronized(activeEndpoints) { activeEndpoints.remove(id) }
+                authenticated
+            }
             val lostPeerId = synchronized(names) { stableIds[id].orEmpty() }
+            val authenticatedPeerEndpoints = authenticatedEndpoints.associateWith { endpointId ->
+                synchronized(names) { stableIds[endpointId].orEmpty() }
+            }
+            val hasOtherAuthenticatedEndpointForPeer = wasAuthenticated &&
+                NearbyPeerDisconnectPolicy.hasOtherConnectedEndpoint(
+                    id, lostPeerId, authenticatedPeerEndpoints
+                )
+            val remainingAuthenticatedEndpointForPeer = if (hasOtherAuthenticatedEndpointForPeer) {
+                authenticatedPeerEndpoints.entries
+                    .filter { NeaRerIdentity.normalize(it.value) == NeaRerIdentity.normalize(lostPeerId) }
+                    .minByOrNull { it.key }?.key
+            } else null
             releaseOutgoingMessagesForEndpoint(id, lostPeerId)
-            // Persist every learned route withdrawal before evicting it in memory.
-            // This closes the crash window where a stale encrypted route-cache entry
-            // could otherwise be restored after the next launch.
+            // A temporary or unauthenticated endpoint must never withdraw routes
+            // belonging to an identity it merely advertised. Withdraw peer-wide
+            // state only after the last authenticated endpoint for that identity is gone.
+            val shouldWithdrawPeerRoutes = lostPeerId.isNotBlank() &&
+                NearbyPeerDisconnectPolicy.shouldWithdrawPeerState(wasAuthenticated, hasOtherAuthenticatedEndpointForPeer)
             val now = System.currentTimeMillis()
-            val disconnectTombstones = if (lostPeerId.isBlank()) emptyList() else {
+            val disconnectTombstones = if (!shouldWithdrawPeerRoutes) emptyList() else {
                 meshRouteTable.snapshot(now)
                     .filter { it.nextHopPeerId == lostPeerId && it.sequence != Long.MAX_VALUE }
                     .map { MeshRouteTable.WithdrawalTombstone(it.destinationId, lostPeerId, it.sequence) }
@@ -711,8 +827,10 @@ internal object IncomingFilePayloadPolicy {
                 meshRouteWithdrawalStoreHealthy = false
                 listener.onStatus("Mesh route history could not be saved. Multi-hop routing is paused on this phone.")
             }
-            val withdrawnDestinations = meshRouteTable.removeNextHop(lostPeerId)
-            if (lostPeerId.isNotBlank()) {
+            val withdrawnDestinations = if (shouldWithdrawPeerRoutes) {
+                meshRouteTable.removeNextHop(lostPeerId)
+            } else emptyList()
+            if (shouldWithdrawPeerRoutes) {
                 val advertiserCacheRemoved = meshRoutePersistence.removeAdvertiser(lostPeerId)
                 // If replay protection could not be committed, remove cached routes
                 // from the lost advertiser as a second fail-closed safeguard.
@@ -723,17 +841,32 @@ internal object IncomingFilePayloadPolicy {
                 }
                 routeAdvertisementWindows.remove(lostPeerId)
             }
-            val empty = synchronized(activeEndpoints) { activeEndpoints.remove(id); activeEndpoints.isEmpty() }
             pruneMeshDestinationKeys()
             broadcastMeshRouteWithdrawals(withdrawnDestinations)
             notifyMeshRoutesChanged()
             pauseOutgoingFilesForEndpoint(id)
             pauseHyperStreamsForEndpoint(id)
-            val details = synchronized(names) { (stableIds.remove(id).orEmpty()) to (names.remove(id) ?: "Nearby NeaRer user") }
-            streamCapablePeers.remove(details.first)
-            if (wasAuthenticated && empty) listener.onDisconnected(id, details.first, details.second)
-            else if (wasAuthenticated) {
-                listener.onLost(id, details.first)
+            // If another authenticated endpoint for the same identity survived,
+            // move endpoint-bound queues to that exact verified route instead of
+            // leaving messages and resumable transfers waiting for a future reconnect.
+            remainingAuthenticatedEndpointForPeer?.let { remainingEndpointId ->
+                retryQueuedMessagesForPeer(lostPeerId, remainingEndpointId)
+                resumeLegacyMetadataTransfersForPeer(lostPeerId, remainingEndpointId)
+                resumeHyperStreamsForPeer(lostPeerId, remainingEndpointId)
+                requestPendingIncomingFilesForPeer(lostPeerId, remainingEndpointId)
+            }
+            val details = synchronized(names) {
+                avatarIds.remove(id)
+                (stableIds.remove(id).orEmpty()) to (names.remove(id) ?: "Nearby NeaRer user")
+            }
+            if (shouldWithdrawPeerRoutes) streamCapablePeers.remove(details.first)
+            // Every authenticated endpoint loss must reach the activity's full
+            // per-peer disconnect handler, even while other authenticated peers
+            // remain connected. onLost is reserved for discovery-only/unverified
+            // endpoints; routing an authenticated disconnect through it skips
+            // targeted game, invitation and transfer cleanup.
+            if (wasAuthenticated) {
+                listener.onDisconnected(id, details.first, details.second)
             } else {
                 listener.onLost(id, details.first)
                 listener.onStatus("One nearby person disconnected. Your other direct connections remain active.")
@@ -949,7 +1082,24 @@ internal object IncomingFilePayloadPolicy {
             val state = PeerHandshakeState(
                 NearbyPeerHandshake.newNonce(), publicKey, ephemeral, recipientIdentity.publicKeyEncoded
             )
-            peerHandshakes[endpointId] = state
+            val handshakeStillConnected = synchronized(authenticationLock) {
+                val active = endpointId !in endedEndpoints &&
+                    synchronized(activeEndpoints) { activeEndpoints.contains(endpointId) }
+                if (active) {
+                    peerHandshakes[endpointId] = state
+                    val timeout = Runnable {
+                        synchronized(authenticationLock) {
+                            if (peerHandshakes[endpointId] === state && !authenticatedEndpoints.contains(endpointId)) {
+                                failPeerHandshake(endpointId, "Secure peer verification timed out. Please try again.")
+                            }
+                        }
+                    }
+                    peerHandshakeTimeouts.put(endpointId, timeout)?.let(deliveryHandler::removeCallbacks)
+                    deliveryHandler.postDelayed(timeout, 20_000L)
+                }
+                active
+            }
+            if (!handshakeStillConnected) return
             client.sendPayload(endpointId, Payload.fromBytes(NearbyPeerHandshake.hello(
                 localStableId, publicKey, state.localNonce, ephemeral.public.encoded,
                 state.localRecipientEncryptionPublicKey
@@ -1120,73 +1270,80 @@ internal object IncomingFilePayloadPolicy {
     }
 
     private fun completePeerAuthentication(endpointId: String, state: PeerHandshakeState) {
-        if (!state.remoteProofVerified || !state.remoteBindingVerified || !state.localBindingSent) return
-        if (peerHandshakes[endpointId] !== state) return
-        try {
-            val peerId = state.remotePeerId
-            val remoteEphemeral = state.remoteEphemeralPublicKey ?: throw IllegalStateException("Peer session key is unavailable.")
-            val challenge = NearbyPeerHandshake.transcriptChallenge(
-                localStableId, state.localNonce, state.localEphemeralKeyPair.public.encoded, state.localRecipientEncryptionPublicKey,
-                peerId, state.remoteNonce ?: throw IllegalStateException("Peer nonce is unavailable."),
-                remoteEphemeral, state.remoteRecipientEncryptionPublicKey ?: throw IllegalStateException("Peer recipient key is unavailable.")
-            )
-            val remoteEcdhKey = NearbyMessageCrypto.decodeEphemeralPublicKey(remoteEphemeral)
-            val session = NearbyMessageCrypto.deriveSession(
-                localStableId, peerId, state.localEphemeralKeyPair.private, remoteEcdhKey, challenge
-            )
-            messageSessions[endpointId] = session
-            val destinationKey = state.remoteRecipientEncryptionPublicKey
-                ?: throw IllegalStateException("Verified recipient encryption key is unavailable.")
-            meshDestinationEncryptionKeys[peerId] = destinationKey.copyOf()
-            require(meshRouteTable.addDirectPeer(peerId, destinationKey, System.currentTimeMillis())) {
-                "Could not install the authenticated direct mesh route."
+        synchronized(authenticationLock) {
+            if (!state.remoteProofVerified || !state.remoteBindingVerified || !state.localBindingSent) return
+            if (endpointId in endedEndpoints ||
+                !synchronized(activeEndpoints) { activeEndpoints.contains(endpointId) } ||
+                peerHandshakes[endpointId] !== state
+            ) return
+            try {
+                val peerId = state.remotePeerId
+                val remoteEphemeral = state.remoteEphemeralPublicKey ?: throw IllegalStateException("Peer session key is unavailable.")
+                val challenge = NearbyPeerHandshake.transcriptChallenge(
+                    localStableId, state.localNonce, state.localEphemeralKeyPair.public.encoded, state.localRecipientEncryptionPublicKey,
+                    peerId, state.remoteNonce ?: throw IllegalStateException("Peer nonce is unavailable."),
+                    remoteEphemeral, state.remoteRecipientEncryptionPublicKey ?: throw IllegalStateException("Peer recipient key is unavailable.")
+                )
+                val remoteEcdhKey = NearbyMessageCrypto.decodeEphemeralPublicKey(remoteEphemeral)
+                val session = NearbyMessageCrypto.deriveSession(
+                    localStableId, peerId, state.localEphemeralKeyPair.private, remoteEcdhKey, challenge
+                )
+                messageSessions[endpointId] = session
+                val destinationKey = state.remoteRecipientEncryptionPublicKey
+                    ?: throw IllegalStateException("Verified recipient encryption key is unavailable.")
+                meshDestinationEncryptionKeys[peerId] = destinationKey.copyOf()
+                require(meshRouteTable.addDirectPeer(peerId, destinationKey, System.currentTimeMillis())) {
+                    "Could not install the authenticated direct mesh route."
+                }
+                pruneMeshDestinationKeys()
+                if (authenticatedEndpoints.add(endpointId)) {
+                    clearPeerHandshakeTimeout(endpointId)
+                    connectionRequestTracker.finish(endpointId)
+                    peerHandshakes.remove(endpointId, state)
+                    val details = synchronized(names) {
+                        Triple(
+                            names[endpointId] ?: "Nearby NeaRer user",
+                            stableIds[endpointId].orEmpty(),
+                            avatarIds[endpointId] ?: "orbit"
+                        )
+                    }
+                    retryQueuedMessagesForPeer(details.second, endpointId)
+                    resumeLegacyMetadataTransfersForPeer(details.second, endpointId)
+                    listener.onConnectedProfile(endpointId, details.first, details.second, details.third)
+                    announceHyperStreamCapability(endpointId)
+                    resumeHyperStreamsForPeer(details.second, endpointId)
+                    // Restore any paused incoming Nearby FILE payloads only after the
+                    // authenticated stable peer identity has been re-established.
+                    // This resumes SDK-retained offsets within the current process; the
+                    // separate durable stream journal handles process-death recovery.
+                    requestPendingIncomingFilesForPeer(details.second, endpointId)
+                    notifyMeshRoutesChanged()
+                    val trustNotice = if (state.remoteFirstSeen) {
+                        "Encrypted link established with ${details.first}. Signing and recipient keys were verified and pinned; this does not prove the person’s real-world identity."
+                    } else {
+                        "Encrypted link established with ${details.first} using its previously pinned device identity and fresh signed recipient binding."
+                    }
+                    val authenticationDuration = connectionTimingMeter.finish(endpointId, SystemClock.elapsedRealtime())
+                    val timingNotice = authenticationDuration?.let {
+                        " Secure nearby connection and identity verification took " + it + " ms."
+                    }.orEmpty()
+                    listener.onStatus(trustNotice + timingNotice)
+                    // Advertise authenticated direct neighbors and learned routes only after
+                    // the recipient identity binding has been verified.
+                    val endpoints = synchronized(activeEndpoints) { activeEndpoints.filter { authenticatedEndpoints.contains(it) } }
+                    endpoints.forEach { publishKnownRoutesTo(it) }
+                    flushPendingMeshReceipts()
+                    deadDropStore.pendingForDestination(localStableId, System.currentTimeMillis()).forEach {
+                        if (it.originId == peerId) deliverMeshPacket(it)
+                    }
+                    forwardDueMeshPackets()
+                }
+            } catch (error: Exception) {
+                failPeerHandshake(endpointId, error.localizedMessage ?: "Secure peer authentication could not be completed.")
             }
-            pruneMeshDestinationKeys()
-            if (authenticatedEndpoints.add(endpointId)) {
-                peerHandshakes.remove(endpointId, state)
-                val details = synchronized(names) {
-                    Triple(
-                        names[endpointId] ?: "Nearby NeaRer user",
-                        stableIds[endpointId].orEmpty(),
-                        avatarIds[endpointId] ?: "orbit"
-                    )
-                }
-                retryQueuedMessagesForPeer(details.second, endpointId)
-                resumeLegacyMetadataTransfersForPeer(details.second, endpointId)
-                listener.onConnectedProfile(endpointId, details.first, details.second, details.third)
-                announceHyperStreamCapability(endpointId)
-                resumeHyperStreamsForPeer(details.second, endpointId)
-                // Restore any paused incoming Nearby FILE payloads only after the
-                // authenticated stable peer identity has been re-established.
-                // This resumes SDK-retained offsets within the current process; the
-                // separate durable stream journal handles process-death recovery.
-                requestPendingIncomingFilesForPeer(details.second, endpointId)
-                notifyMeshRoutesChanged()
-                val trustNotice = if (state.remoteFirstSeen) {
-                    "Encrypted link established with ${details.first}. Signing and recipient keys were verified and pinned; this does not prove the person’s real-world identity."
-                } else {
-                    "Encrypted link established with ${details.first} using its previously pinned device identity and fresh signed recipient binding."
-                }
-                val authenticationDuration = connectionTimingMeter.finish(endpointId, SystemClock.elapsedRealtime())
-                val timingNotice = authenticationDuration?.let {
-                    " Secure nearby connection and identity verification took " + it + " ms."
-                }.orEmpty()
-                listener.onStatus(trustNotice + timingNotice)
-                // Advertise authenticated direct neighbors and learned routes only after
-                // the recipient identity binding has been verified.
-                val endpoints = synchronized(activeEndpoints) { activeEndpoints.filter { authenticatedEndpoints.contains(it) } }
-                endpoints.forEach { publishKnownRoutesTo(it) }
-                flushPendingMeshReceipts()
-                deadDropStore.pendingForDestination(localStableId, System.currentTimeMillis()).forEach {
-                    if (it.originId == peerId) deliverMeshPacket(it)
-                }
-                forwardDueMeshPackets()
-            }
-        } catch (error: Exception) {
-            failPeerHandshake(endpointId, error.localizedMessage ?: "Secure peer authentication could not be completed.")
+        
         }
     }
-
     private fun reserveMeshRouteSequences(count: Int): LongRange {
         require(count in 1..256)
         val prefs = appContext.getSharedPreferences("nearer_local", Context.MODE_PRIVATE)
@@ -1903,9 +2060,24 @@ internal object IncomingFilePayloadPolicy {
 
     private fun failPeerHandshake(endpointId: String, reason: String) {
         connectionTimingMeter.cancel(endpointId)
-        peerHandshakes.remove(endpointId)
-        messageSessions.remove(endpointId)
-        authenticatedEndpoints.remove(endpointId)
+        clearConnectionRequestTimeout(endpointId)
+        clearPeerHandshakeTimeout(endpointId)
+        synchronized(authenticationLock) {
+            connectionRequestTracker.finish(endpointId)
+            connectionInitiatedEndpoints.remove(endpointId)
+            lostDiscoveryEndpoints.remove(endpointId)
+            val alreadyAuthenticated = authenticatedEndpoints.contains(endpointId)
+            peerHandshakes.remove(endpointId)
+            messageSessions.remove(endpointId)
+            // If finalization failed after authentication was published, keep the
+            // authenticated marker until Nearby's disconnect callback runs the full
+            // route/presence cleanup. Otherwise that callback would look discovery-only.
+            if (!alreadyAuthenticated) {
+                endedEndpoints.add(endpointId)
+                authenticatedEndpoints.remove(endpointId)
+                synchronized(activeEndpoints) { activeEndpoints.remove(endpointId) }
+            }
+        }
         listener.onStatus(reason)
         try { client.disconnectFromEndpoint(endpointId) } catch (_: Exception) { }
     }
@@ -2573,15 +2745,23 @@ internal object IncomingFilePayloadPolicy {
     fun displayNameForEndpoint(endpointId: String): String =
         synchronized(names) { names[endpointId].orEmpty() }
 
-    data class ConnectedPeerSnapshot(val endpointId: String, val displayName: String, val stablePeerId: String)
+    data class ConnectedPeerSnapshot(
+        val endpointId: String,
+        val displayName: String,
+        val stablePeerId: String,
+        val avatarId: String = "orbit"
+    )
 
     fun connectedPeersSnapshot(): List<ConnectedPeerSnapshot> = synchronized(activeEndpoints) {
         activeEndpoints.mapNotNull { endpoint ->
             if (!authenticatedEndpoints.contains(endpoint)) return@mapNotNull null
-            val peerId = synchronized(names) { stableIds[endpoint].orEmpty() }
-            val name = synchronized(names) { names[endpoint].orEmpty() }
-            if (NeaRerIdentity.normalize(peerId) == null) null
-            else ConnectedPeerSnapshot(endpoint, name.ifBlank { "Nearby member" }, peerId)
+            val details = synchronized(names) {
+                Triple(stableIds[endpoint].orEmpty(), names[endpoint].orEmpty(), avatarIds[endpoint] ?: "orbit")
+            }
+            if (NeaRerIdentity.normalize(details.first) == null) null
+            else ConnectedPeerSnapshot(
+                endpoint, details.second.ifBlank { "Nearby member" }, details.first, details.third
+            )
         }
     }
 
@@ -2590,7 +2770,7 @@ internal object IncomingFilePayloadPolicy {
             val peerId = stableIds[endpoint].orEmpty()
             val name = names[endpoint].orEmpty()
             if (NeaRerIdentity.normalize(peerId) == null) null
-            else ConnectedPeerSnapshot(endpoint, name.ifBlank { "Nearby member" }, peerId)
+            else ConnectedPeerSnapshot(endpoint, name.ifBlank { "Nearby member" }, peerId, avatarIds[endpoint] ?: "orbit")
         }
     }
 
@@ -2694,19 +2874,81 @@ internal object IncomingFilePayloadPolicy {
         }
     }
 
-    fun request(id: String, onFailure: (() -> Unit)? = null) {
-        connectionTimingMeter.begin(id, SystemClock.elapsedRealtime())
+    fun request(id: String, onFailure: (() -> Unit)? = null): Boolean {
+        var blockedReason = "A connection request to this person is already in progress."
+        val reserved = synchronized(authenticationLock) {
+            val alreadyActive = id.isBlank() || id in endedEndpoints ||
+                synchronized(activeEndpoints) { activeEndpoints.contains(id) }
+            if (alreadyActive) {
+                blockedReason = "A connection to this nearby device is already in progress."
+                false
+            } else {
+                val advertisedPeerId = synchronized(names) { stableIds[id].orEmpty() }
+                val normalizedPeerId = NeaRerIdentity.normalize(advertisedPeerId)
+                if (normalizedPeerId != null && hasAuthenticatedEndpointForPeer(normalizedPeerId)) {
+                    blockedReason = "You are already connected to this person."
+                    false
+                } else {
+                    connectionRequestTracker.begin(id, advertisedPeerId)
+                }
+            }
+        }
+        if (!reserved) {
+            listener.onStatus(blockedReason)
+            return false
+        }
+        val timeout = Runnable {
+            val timeoutState = synchronized(authenticationLock) {
+                if (connectionRequestTracker.expire(id)) {
+                    endedEndpoints.add(id)
+                    lostDiscoveryEndpoints.remove(id)
+                } else null
+            }
+            if (timeoutState != null) {
+                if (timeoutState) removeEndpointProfile(id)
+                connectionRequestTimeouts.remove(id)
+                connectionTimingMeter.cancel(id)
+                onFailure?.invoke()
+                try { client.disconnectFromEndpoint(id) } catch (_: Exception) { }
+                listener.onStatus("Nearby connection request timed out. Please try again.")
+            }
+        }
+        connectionRequestTimeouts[id] = timeout
+        deliveryHandler.postDelayed(timeout, 45_000L)
         try {
             client.requestConnection(encodedName(), id, lifecycle)
                 .addOnFailureListener {
+                    clearConnectionRequestTimeout(id)
+                    val failureState = synchronized(authenticationLock) {
+                        if (connectionRequestTracker.isAccepted(id)) false to false
+                        else {
+                            val finished = connectionRequestTracker.finish(id)
+                            if (finished) endedEndpoints.add(id)
+                            finished to lostDiscoveryEndpoints.remove(id)
+                        }
+                    }
                     connectionTimingMeter.cancel(id)
-                    onFailure?.invoke()
-                    listener.onStatus("Connection request failed: ${it.localizedMessage ?: "try again"}")
+                    if (failureState.first) {
+                        if (failureState.second) removeEndpointProfile(id)
+                        onFailure?.invoke()
+                        listener.onStatus("Connection request failed: ${it.localizedMessage ?: "try again"}")
+                    }
                 }
+            return true
         } catch (error: Exception) {
+            clearConnectionRequestTimeout(id)
+            val failureState = synchronized(authenticationLock) {
+                val finished = connectionRequestTracker.finish(id)
+                if (finished) endedEndpoints.add(id)
+                finished to lostDiscoveryEndpoints.remove(id)
+            }
             connectionTimingMeter.cancel(id)
-            onFailure?.invoke()
-            listener.onStatus("Connection request failed: ${error.localizedMessage ?: "try again"}")
+            if (failureState.first) {
+                if (failureState.second) removeEndpointProfile(id)
+                onFailure?.invoke()
+                listener.onStatus("Connection request failed: ${error.localizedMessage ?: "try again"}")
+            }
+            return false
         }
     }
     fun accept(id: String) { client.acceptConnection(id, payloads).addOnFailureListener { listener.onStatus("Could not accept nearby connection: ${it.localizedMessage ?: "try again"}") } }
@@ -3198,6 +3440,7 @@ internal object IncomingFilePayloadPolicy {
                 sendHyperTransferControl(
                     endpointId,
                     TransferResumeStreamMetadataCodec.encode(metadata),
+                    onSent = { listener.onFileStatus("Resuming your transfer…") },
                     onFailure = { fallbackHyperStreamToFile(next) }
                 )
                 armHyperStreamTimeout(next)
@@ -3722,7 +3965,7 @@ internal object IncomingFilePayloadPolicy {
             }
             outgoing.endpointId = endpointId
             outgoing.awaitingResume = false
-            listener.onFileStatus("Reconnecting the pending transfer for ${outgoing.name}…")
+            listener.onFileStatus("Resuming your transfer for ${outgoing.name}…")
             sendPreparedFile(payloadId, outgoing)
         }
     }
@@ -3820,9 +4063,20 @@ internal object IncomingFilePayloadPolicy {
 
     fun disconnect() {
         connectionTimingMeter.clearAll()
+        connectionRequestTimeouts.keys.toList().forEach(::clearConnectionRequestTimeout)
+        peerHandshakeTimeouts.keys.toList().forEach(::clearPeerHandshakeTimeout)
         try { client.stopAllEndpoints() } catch (_: Exception) { }
-        synchronized(activeEndpoints) { activeEndpoints.clear() }
-        authenticatedEndpoints.clear()
+        synchronized(authenticationLock) {
+            connectionRequestTracker.clearAll()
+            connectionInitiatedEndpoints.clear()
+            lostDiscoveryEndpoints.clear()
+            endedEndpoints.addAll(synchronized(names) { names.keys.toList() })
+            endedEndpoints.addAll(synchronized(activeEndpoints) { activeEndpoints.toList() })
+            synchronized(activeEndpoints) { activeEndpoints.clear() }
+            authenticatedEndpoints.clear()
+            peerHandshakes.clear()
+            messageSessions.clear()
+        }
         streamCapablePeers.clear()
         cancelledOutgoingPreparations.addAll(preparingHyperStreams)
         outgoingHyperStreams.values.forEach { state ->
@@ -3841,8 +4095,6 @@ internal object IncomingFilePayloadPolicy {
         incomingHyperEndpoints.clear()
         incomingHyperResumeOffsets.clear()
         streamController.clear()
-        peerHandshakes.clear()
-        messageSessions.clear()
     }
     fun stop() {
         stopSearching()

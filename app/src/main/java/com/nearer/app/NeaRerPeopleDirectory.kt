@@ -90,27 +90,32 @@ internal object NeaRerPeopleDirectory {
     private const val KEY = "directory_v1"
 
     @Synchronized
-    fun saved(context: Context): List<NeaRerPerson> = read(context)
-        .filter { it.isSaved }
-        .sortedByDescending { it.lastConnectedAtMillis }
+    fun saved(context: Context): List<NeaRerPerson> = readOrNull(context)
+        ?.filter { it.isSaved }
+        ?.sortedByDescending { it.lastConnectedAtMillis }
+        .orEmpty()
+
+    /** Allows the UI to distinguish an empty directory from unreadable saved data. */
+    @Synchronized
+    fun storageHealthy(context: Context): Boolean = readOrNull(context) != null
 
     @Synchronized
     fun find(context: Context, peerId: String?): NeaRerPerson? {
         val id = NeaRerIdentity.normalize(peerId) ?: return null
-        return read(context).firstOrNull { it.peerId == id }
+        return readOrNull(context)?.firstOrNull { it.peerId == id }
     }
 
     /** Updates presence only for a person already saved; strangers aren't silently added. */
     @Synchronized
     fun recordDiscovery(context: Context, peerId: String?, displayName: String, avatarId: String? = null, nowMillis: Long = System.currentTimeMillis()): Boolean {
         val id = NeaRerIdentity.normalize(peerId) ?: return false
-        val entries = read(context).toMutableList()
+        val entries = readOrNull(context)?.toMutableList() ?: return false
         val index = entries.indexOfFirst { it.peerId == id }
         if (index < 0) return true
         val merged = NeaRerPeopleDirectoryPolicy.merge(entries[index], id, displayName, nowMillis, nearby = true, avatarId = avatarId)
             ?: return false
         entries[index] = merged
-        return write(context, entries)
+        return write(context, entries, persistImmediately = false)
     }
 
     /** Explicitly saves a stable identity without pretending it is currently online. */
@@ -123,7 +128,7 @@ internal object NeaRerPeopleDirectory {
         avatarId: String? = null
     ): Boolean {
         val id = NeaRerIdentity.normalize(peerId) ?: return false
-        val entries = read(context).toMutableList()
+        val entries = readOrNull(context)?.toMutableList() ?: return false
         val index = entries.indexOfFirst { it.peerId == id }
         val old = entries.getOrNull(index)
         val merged = NeaRerPeopleDirectoryPolicy.merge(
@@ -143,70 +148,77 @@ internal object NeaRerPeopleDirectory {
         nowMillis: Long = System.currentTimeMillis()
     ): Boolean {
         val id = NeaRerIdentity.normalize(peerId) ?: return false
-        val entries = read(context).toMutableList()
+        val entries = readOrNull(context)?.toMutableList() ?: return false
         val index = entries.indexOfFirst { it.peerId == id }
         val old = entries.getOrNull(index)
         val merged = NeaRerPeopleDirectoryPolicy.merge(
             old, id, displayName, nowMillis, nearby = true, connected = true, saveConnection = true, avatarId = avatarId
         ) ?: return false
         if (index >= 0) entries[index] = merged else entries.add(merged)
-        return write(context, entries)
+        return write(context, entries, persistImmediately = false)
     }
 
     @Synchronized
     fun markNotNearby(context: Context, peerId: String?): Boolean {
         val id = NeaRerIdentity.normalize(peerId) ?: return false
-        val entries = read(context).toMutableList()
+        val entries = readOrNull(context)?.toMutableList() ?: return false
         val index = entries.indexOfFirst { it.peerId == id }
         if (index < 0) return true
         entries[index] = entries[index].copy(isNearby = false)
-        return write(context, entries)
+        return write(context, entries, persistImmediately = false)
     }
 
     @Synchronized
     fun markUnavailable(context: Context, peerId: String?): Boolean {
         val id = NeaRerIdentity.normalize(peerId) ?: return false
-        val entries = read(context).toMutableList()
+        val entries = readOrNull(context)?.toMutableList() ?: return false
         val index = entries.indexOfFirst { it.peerId == id }
         if (index < 0) return true
         entries[index] = NeaRerPeopleDirectoryPolicy.markUnavailable(entries[index])
-        return write(context, entries)
+        return write(context, entries, persistImmediately = false)
     }
 
     @Synchronized
     fun markEndpointLost(context: Context, peerId: String?, wasConnected: Boolean): Boolean {
         val id = NeaRerIdentity.normalize(peerId) ?: return false
-        val entries = read(context).toMutableList()
+        val entries = readOrNull(context)?.toMutableList() ?: return false
         val index = entries.indexOfFirst { it.peerId == id }
         if (index < 0) return true
         entries[index] = NeaRerPeopleDirectoryPolicy.markEndpointLost(entries[index], wasConnected)
-        return write(context, entries)
+        return write(context, entries, persistImmediately = false)
     }
 
     @Synchronized
     fun forget(context: Context, peerId: String?): Boolean {
         val id = NeaRerIdentity.normalize(peerId) ?: return false
-        val entries = read(context).filterNot { it.peerId == id }
+        val entries = readOrNull(context)?.filterNot { it.peerId == id } ?: return false
         return write(context, entries)
     }
 
     private fun read(context: Context): List<NeaRerPerson> {
         val preferences = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val raw = preferences.getString(KEY, null)
-        val stored = if (raw.isNullOrBlank()) emptyList() else runCatching {
+        val stored = if (raw.isNullOrBlank()) emptyList() else {
+            // Do not silently turn corrupt storage into an empty directory: a later
+            // Save/Remove must fail closed rather than overwrite records we could not read.
             val array = JSONArray(raw)
-            (0 until array.length()).mapNotNull { index ->
-                val item = array.optJSONObject(index) ?: return@mapNotNull null
-                val id = NeaRerIdentity.normalize(item.optString("peerId")) ?: return@mapNotNull null
+            (0 until array.length()).map { index ->
+                val item = array.optJSONObject(index)
+                    ?: throw IllegalStateException("Saved person record $index is not an object.")
+                val id = NeaRerIdentity.normalize(item.optString("peerId"))
+                    ?: throw IllegalStateException("Saved person record $index has an invalid identity.")
                 val firstSeen = item.optLong("firstSeenAtMillis", -1L)
                 val lastSeen = item.optLong("lastSeenAtMillis", -1L)
                 val lastConnected = item.optLong("lastConnectedAtMillis", 0L)
-                if (firstSeen < 0L || lastSeen < 0L || lastConnected < 0L) return@mapNotNull null
+                if (firstSeen < 0L || lastSeen < 0L || lastConnected < 0L ||
+                    !item.optBoolean("isSaved", false)) {
+                    throw IllegalStateException("Saved person record $index is incomplete.")
+                }
                 NeaRerPerson(
                     peerId = id,
                     displayName = ChatPrivacyPolicy.normalizeDisplayName(item.optString("displayName")),
                     avatarId = item.optString("avatarId").takeIf { it.isNotBlank() && it != "null" },
-                    isSaved = item.optBoolean("isSaved", false),
+                    isSaved = true,
                     isNearby = item.optBoolean("isNearby", false),
                     isConnected = item.optBoolean("isConnected", false),
                     firstSeenAtMillis = firstSeen,
@@ -214,13 +226,24 @@ internal object NeaRerPeopleDirectory {
                     lastConnectedAtMillis = lastConnected
                 )
             }
-        }.getOrDefault(emptyList())
+        }
         // Legacy IDs must still migrate when directory_v1 has never been written.
         val legacyIds = preferences.getStringSet("saved_nearer_ids", emptySet()).orEmpty()
         return NeaRerPeopleDirectoryPolicy.mergeLegacyIds(stored, legacyIds)
     }
 
-    private fun write(context: Context, people: List<NeaRerPerson>): Boolean {
+    private fun readOrNull(context: Context): List<NeaRerPerson>? =
+        try {
+            read(context)
+        } catch (_: Exception) {
+            null
+        }
+
+    private fun write(
+        context: Context,
+        people: List<NeaRerPerson>,
+        persistImmediately: Boolean = true
+    ): Boolean {
         val array = JSONArray()
         people.distinctBy { NeaRerIdentity.normalize(it.peerId) }.forEach { person ->
             val id = NeaRerIdentity.normalize(person.peerId) ?: return@forEach
@@ -238,7 +261,14 @@ internal object NeaRerPeopleDirectory {
             person.avatarId?.takeIf { it.isNotBlank() }?.let { item.put("avatarId", it) }
             array.put(item)
         }
-        return context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .edit().putString(KEY, array.toString()).apply().let { true }
+        return runCatching {
+            val editor = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .edit()
+                .putString(KEY, array.toString())
+            if (persistImmediately) editor.commit() else {
+                editor.apply()
+                true
+            }
+        }.getOrDefault(false)
     }
 }
