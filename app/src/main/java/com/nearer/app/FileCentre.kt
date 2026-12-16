@@ -1524,12 +1524,16 @@ internal fun FileCentreScreen(
             FileCentreCategory.VIDEOS,
             FileCentreCategory.MUSIC
         ) - report.unavailableCategories - report.failedCategories
+        val refreshedApps = appsResult.getOrNull()
+        // A successful but empty PackageManager response is not a trustworthy
+        // refresh: NeaRer itself should be visible, so retain the last good app index.
+        val appScanSucceeded = !refreshedApps.isNullOrEmpty()
         val refreshedCategories = buildSet {
-            if (appsResult.isSuccess) add(FileCentreCategory.APPS)
+            if (appScanSucceeded) add(FileCentreCategory.APPS)
             addAll(refreshedMediaCategories)
         }
         items.removeAll { it.category in refreshedCategories }
-        appsResult.getOrNull()?.let(items::addAll)
+        if (appScanSucceeded) items.addAll(refreshedApps)
         items.addAll(report.items.filter { it.category in refreshedMediaCategories })
         if (refreshedMediaCategories.isNotEmpty()) {
             lastMediaScanCategory = category.takeIf { it in setOf(
@@ -1542,8 +1546,11 @@ internal fun FileCentreScreen(
         val snapshot = items.toList()
         withContext(Dispatchers.IO) { FileCentreIndexCache.write(context, snapshot) }
         loading = false
-        val appNotice = appsResult.getOrNull()?.let { "${it.size} installed app(s) available." }
-            ?: "Installed apps could not be refreshed; previous app results were kept."
+        val appNotice = when {
+            appScanSucceeded -> "${refreshedApps?.size ?: 0} installed app(s) available."
+            appsResult.isSuccess -> "No installed apps were returned; previous app results were kept."
+            else -> "Installed apps could not be refreshed; previous app results were kept."
+        }
         notice = report.userMessage() + " " + appNotice
     }
 
