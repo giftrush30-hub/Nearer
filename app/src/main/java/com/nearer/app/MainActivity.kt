@@ -874,10 +874,23 @@ class MainActivity : ComponentActivity() {
                     ReceivedFileNotification.show(this@MainActivity, name, file.length())
                 }
             }
+            override fun onFileTransferDelivered(id: String, payloadId: Long, name: String) {
+                runOnUiThread {
+                    val previous = groupShareProgress[id] ?: return@runOnUiThread
+                    groupShareProgress[id] = previous.copy(
+                        progress = 1f,
+                        status = "Delivered · receiver save unconfirmed"
+                    )
+                    if (groupBundleInFlightEndpoint == id) {
+                        groupBundleInFlightEndpoint = null
+                        startNextGroupBundleRecipient()
+                    }
+                }
+            }
             override fun onFileTransferSaved(id: String, payloadId: Long, name: String) {
                 runOnUiThread {
                     val previous = groupShareProgress[id] ?: return@runOnUiThread
-                    groupShareProgress[id] = previous.copy(progress = 1f, status = "Saved")
+                    groupShareProgress[id] = previous.copy(progress = 1f, status = "Saved and verified")
                     if (groupBundleInFlightEndpoint == id) {
                         groupBundleInFlightEndpoint = null
                         startNextGroupBundleRecipient()
@@ -909,13 +922,19 @@ class MainActivity : ComponentActivity() {
                         message.startsWith("Connection ended. Your saved transfer")) {
                         outgoingTransferPaused = true
                     }
+                    val legacyPayloadDelivered = message.startsWith(
+                        "File delivered to the nearby phone; receiver save is not confirmed:"
+                    )
+                    val verifiedRecipientSave = message.startsWith(
+                        "File sent to the nearby phone and verified:"
+                    )
                     if (message.startsWith("Continuing your transfer") ||
                         message.startsWith("Resuming") ||
-                        message.startsWith("File sent to the nearby phone") ||
+                        legacyPayloadDelivered || verifiedRecipientSave ||
                         message.startsWith("Verified and saved on the recipient's phone:")) {
                         outgoingTransferPaused = false
                     }
-                    if ((message.startsWith("File sent to the nearby phone") && groupShareProgress.isEmpty()) ||
+                    if (((legacyPayloadDelivered || verifiedRecipientSave) && groupShareProgress.isEmpty()) ||
                         message.startsWith("Nearby file transfer failed") ||
                         message.startsWith("Nearby file transfer paused") ||
                         message.startsWith("Could not start file transfer") ||
@@ -923,8 +942,8 @@ class MainActivity : ComponentActivity() {
                         message.startsWith("File could not be prepared")) {
                         outgoingTransferId = null
                         outgoingProgress = 0f
-                        if (message.startsWith("File sent to the nearby phone")) {
-                            completeNearbyQueuedFileAfterDelivery()
+                        if (legacyPayloadDelivered || verifiedRecipientSave) {
+                            completeNearbyQueuedFileAfterDelivery(verifiedSave = verifiedRecipientSave)
                         } else if (nearbyQueueTotal > 0) {
                             // Keep the active file and remaining queue for retry after reconnect.
                             persistNearbyFileQueue()
@@ -941,7 +960,7 @@ class MainActivity : ComponentActivity() {
                             outgoingTransferId = null
                             outgoingProgress = 0f
                             if (nearbyQueueTotal > 0) {
-                                completeNearbyQueuedFileAfterDelivery()
+                                completeNearbyQueuedFileAfterDelivery(verifiedSave = true)
                             } else {
                                 completeDirectQueuedFile(true)
                             }
@@ -1395,6 +1414,7 @@ class MainActivity : ComponentActivity() {
                     onSetGroupShareEndpoints = { endpoints -> pendingGroupShareEndpoints = endpoints },
                     onSendFolder = ::prepareAndSendFolder,
                     connectedNearbyPeers = connectedNearbyPeers.toMap(),
+                    hasGroupShareRecipients = pendingGroupShareEndpoints.any { it in connectedNearbyPeers },
                     groupShareProgress = groupShareProgress.values.toList(),
                     onChooseGroupFiles = { endpoints -> pendingGroupShareEndpoints = endpoints },
                     onPauseGroupTransfer = { endpoint ->
@@ -4980,12 +5000,14 @@ class MainActivity : ComponentActivity() {
         outgoingTransferId = null
         outgoingProgress = 0f
         outgoingTransferPaused = false
-        val saved = groupShareProgress.values.count { it.status == "Saved" }
+        val saved = groupShareProgress.values.count { it.status == "Saved and verified" }
+        val delivered = groupShareProgress.values.count { it.status.startsWith("Delivered ·") }
         val failed = groupShareProgress.values.count { it.status.startsWith("Not sent:") }
         chatNotice = when {
-            failed == 0 -> "Files sent and saved on all selected phones."
-            saved == 0 -> "No files were saved. Check the phones marked Not sent and try again."
-            else -> "Group share finished: $saved saved, $failed not sent. Check each phone's result."
+            failed == 0 && delivered == 0 -> "Files saved and verified on all selected phones."
+            failed == 0 -> "Group share finished: $saved saved and verified; $delivered delivered, but receiver save was not confirmed."
+            saved == 0 && delivered == 0 -> "No files were saved or delivered. Check the phones marked Not sent and try again."
+            else -> "Group share finished: $saved saved and verified, $delivered delivered (save unconfirmed), $failed not sent."
         }
     }
 
@@ -5061,11 +5083,10 @@ class MainActivity : ComponentActivity() {
                 } catch (_: Exception) {
                     // Some providers grant temporary access only; the current session may still read them.
                 }
-                val canRead = try {
-                    contentResolver.openFileDescriptor(uri, "r")?.use { true } ?: false
-                } catch (_: Exception) {
-                    false
-                }
+                val canRead =
+                    runCatching { contentResolver.openFileDescriptor(uri, "r")?.use { true } }.getOrNull()
+                        ?: runCatching { contentResolver.openInputStream(uri)?.use { true } }.getOrNull()
+                        ?: false
                 if (canRead) readable.add(uri)
             }
             val bundleSources = readable.map { uri ->
@@ -5293,7 +5314,7 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun completeNearbyQueuedFileAfterDelivery() {
+    private fun completeNearbyQueuedFileAfterDelivery(verifiedSave: Boolean) {
         val deliveredUri = currentNearbyQueuedFile ?: return
         val deliveredName = activeOutgoingFileName
         val deliveredBytes = activeOutgoingFileBytes
@@ -5302,7 +5323,8 @@ class MainActivity : ComponentActivity() {
         nearbyQueueCompleted = previousCompleted + 1
         persistNearbyFileQueue { saved ->
             if (NearbyQueuePersistencePolicy.mayDeleteRecoveryArchive(saved)) {
-                recordNearbyTransfer("Sent", deliveredName, deliveredBytes, "Complete")
+                val result = if (verifiedSave) "Saved and verified" else "Delivered · receiver save unconfirmed"
+                recordNearbyTransfer("Sent", deliveredName, deliveredBytes, result)
                 deleteGeneratedFolderArchive(deliveredUri)
                 activeOutgoingFileName = "shared-file"
                 activeOutgoingFileBytes = 0L
@@ -5312,7 +5334,11 @@ class MainActivity : ComponentActivity() {
                 // restore the in-memory queue to match that durable recovery record.
                 currentNearbyQueuedFile = deliveredUri
                 nearbyQueueCompleted = previousCompleted
-                chatNotice = "The recipient confirmed delivery, but NeaRer could not save queue progress. The source file was retained; do not resend until you review the transfer."
+                chatNotice = if (verifiedSave) {
+                    "The recipient confirmed the save, but NeaRer could not save queue progress. The source file was retained; do not resend until you review the transfer."
+                } else {
+                    "Nearby delivered the file payload, but NeaRer could not save queue progress. The source was retained; receiver save remains unconfirmed."
+                }
             }
         }
     }
@@ -5446,11 +5472,10 @@ class MainActivity : ComponentActivity() {
                                 val raw = items.optString(i)
                                 if (raw.isBlank()) continue
                                 val uri = Uri.parse(raw)
-                                val readable = try {
-                                    contentResolver.openFileDescriptor(uri, "r")?.use { true } ?: false
-                                } catch (_: Exception) {
-                                    false
-                                }
+                                val readable =
+                                    runCatching { contentResolver.openFileDescriptor(uri, "r")?.use { true } }.getOrNull()
+                                        ?: runCatching { contentResolver.openInputStream(uri)?.use { true } }.getOrNull()
+                                        ?: false
                                 if (readable) readableUris.add(uri)
                                 else inaccessible.add(uri.lastPathSegment ?: "selected file")
                             }
@@ -5978,6 +6003,7 @@ private fun NeaRerHome(
     onSetGroupShareEndpoints: (List<String>) -> Unit,
     onSendFolder: (Uri) -> Unit,
     connectedNearbyPeers: Map<String, String>,
+    hasGroupShareRecipients: Boolean,
     groupShareProgress: List<SharePeerProgress>,
     onChooseGroupFiles: (List<String>) -> Unit,
     onPauseGroupTransfer: (String) -> Unit,
@@ -6187,6 +6213,7 @@ private fun NeaRerHome(
     val mainHandler = remember { Handler(Looper.getMainLooper()) }
     var shareableApps by remember { mutableStateOf<List<ShareableApp>>(emptyList()) }
     var appsLoading by remember { mutableStateOf(false) }
+    var appSharePreparing by remember { mutableStateOf(false) }
     var appNotice by remember { mutableStateOf("Load installed apps to prepare a verified APK package.") }
     var pendingAppShare by remember { mutableStateOf<AppShareArchiveInfo?>(null) }
     var validatingAppPath by remember { mutableStateOf<String?>(null) }
@@ -6284,108 +6311,180 @@ private fun NeaRerHome(
         }
     }
     val shareAppsNearby: (List<String>) -> Unit = { packageNames ->
-        val selectedApps = shareableApps.filter { it.packageName in packageNames }
-        Thread {
-            val result = runCatching {
-                selectedApps.map { app ->
-                    val prepared = appCatalog.preparePackage(app)
-                    AppShareArchive(context).create(prepared)
-                }.map { file ->
-                    androidx.core.content.FileProvider.getUriForFile(context, context.packageName + ".files", file)
+        if (appSharePreparing) {
+            appNotice = "NeaRer is already preparing an app share. Please wait."
+        } else {
+            val selectedApps = shareableApps.filter { it.packageName in packageNames }
+            if (selectedApps.isEmpty()) {
+                appNotice = "Choose at least one available app to share."
+            } else {
+                appSharePreparing = true
+                appNotice = "Preparing verified app package(s)…"
+                try {
+                    Thread {
+                        val result = runCatching {
+                            selectedApps.map { app ->
+                                val prepared = appCatalog.preparePackage(app)
+                                try {
+                                    AppShareArchive(context).create(prepared)
+                                } finally {
+                                    // The verified .nearerapp archive is the transfer source;
+                                    // discard duplicate staged APK copies immediately.
+                                    prepared.files.firstOrNull()?.parentFile?.deleteRecursively()
+                                }
+                            }.map { file ->
+                                androidx.core.content.FileProvider.getUriForFile(
+                                    context,
+                                    context.packageName + ".files",
+                                    file
+                                )
+                            }
+                        }
+                        mainHandler.post {
+                            appSharePreparing = false
+                            result.onSuccess { uris ->
+                                if (uris.isNotEmpty()) {
+                                    onSendFiles(uris)
+                                    appNotice = "Verified app archive(s) prepared. Check the transfer status to see whether sending started."
+                                } else {
+                                    appNotice = "No app files were prepared. Refresh the app list and try again."
+                                }
+                            }.onFailure { error ->
+                                appNotice = error.localizedMessage ?: "Could not prepare the selected app package(s)."
+                            }
+                        }
+                    }.apply { isDaemon = true; start() }
+                } catch (error: Exception) {
+                    appSharePreparing = false
+                    appNotice = error.localizedMessage ?: "Could not start app preparation."
                 }
             }
-            mainHandler.post {
-                result.onSuccess { uris ->
-                    if (uris.isNotEmpty()) {
-                        onSendFiles(uris)
-                        appNotice = "Verified app archive(s) queued for the connected NeaRer phone."
-                    }
-                }.onFailure { error ->
-                    appNotice = error.localizedMessage ?: "Could not prepare the selected app package(s)."
-                }
-            }
-        }.apply { isDaemon = true; start() }
+        }
     }
     val shareAppsToAnyPhone: (List<String>) -> Unit = { packageNames ->
-        val selectedApps = shareableApps.filter { it.packageName in packageNames }
-        Thread {
-            val result = runCatching {
-                selectedApps.map { app ->
-                    if (app.packageFiles.size == 1) {
-                        // A normal APK is the most compatible attachment for Bluetooth,
-                        // Quick Share and social apps that accept APK documents.
-                        val prepared = appCatalog.preparePackage(app)
-                        require(prepared.files.size == 1) { "The app package changed while it was being prepared." }
-                        // FileProvider exposes the final path segment as the attachment name.
-                        // Do not send several different apps as identically named "base.apk" files.
-                        val namedDirectory = File(
-                            context.cacheDir,
-                            "appshare/${UUID.randomUUID()}"
-                        ).apply {
-                            check(mkdirs()) { "Could not prepare the APK attachment folder." }
-                        }
-                        val namedApk = File(
-                            namedDirectory,
-                            AppShareFileNamePolicy.standaloneApkFileName(
-                                app.label,
-                                app.packageName,
-                                app.versionCode
-                            )
-                        )
-                        prepared.files.single().copyTo(namedApk)
-                        androidx.core.content.FileProvider.getUriForFile(
-                            context,
-                            context.packageName + ".files",
-                            namedApk
-                        ) to "application/vnd.android.package-archive"
-                    } else {
-                        // Play-delivered apps may be installed as base + split APKs.
-                        // Keep every part together in a standard ZIP so it can travel
-                        // through WhatsApp, email, Bluetooth or another document share target.
-                        val exported = AndroidFileCatalog.exportAppBundle(
-                            context,
-                            FileCentreItem(
-                                id = "installed-app:${app.packageName}",
-                                name = app.label,
-                                category = FileCentreCategory.APPS,
-                                packageName = app.packageName
-                            )
-                        )
-                        val uri = requireNotNull(exported.uri) { "The app bundle could not be shared." }
-                        uri to "application/zip"
-                    }
-                }
-            }
-            mainHandler.post {
-                result.onSuccess { preparedItems ->
-                    val attachments = preparedItems.distinctBy { it.first }
-                    if (attachments.isNotEmpty()) {
-                        val shareIntent = AppShareIntentFactory.create(
-                            attachments.map { (uri, mimeType) -> AppShareAttachment(uri, mimeType) }
-                        )
-                        val chooserTitle = when {
-                            attachments.all { it.second == "application/vnd.android.package-archive" } ->
-                                "Share APK files"
-                            attachments.all { it.second == "application/zip" } ->
-                                "Share app bundles"
-                            else -> "Share app files"
-                        }
-                        context.startActivity(Intent.createChooser(shareIntent, chooserTitle))
-                        val standaloneCount = selectedApps.count { it.packageFiles.size == 1 }
-                        val splitCount = selectedApps.size - standaloneCount
-                        appNotice = buildString {
-                            append("$standaloneCount standalone APK attachment(s) ready.")
-                            if (splitCount > 0) {
-                                append(" $splitCount split app bundle(s) are ZIP files and need a split-APK installer on the receiving phone.")
+        if (appSharePreparing) {
+            appNotice = "NeaRer is already preparing an app share. Please wait."
+        } else {
+            val selectedApps = shareableApps.filter { it.packageName in packageNames }
+            if (selectedApps.isEmpty()) {
+                appNotice = "Choose at least one available app to share."
+            } else {
+                appSharePreparing = true
+                appNotice = "Preparing APK attachments for Android sharing…"
+                try {
+                    Thread {
+                        val result = runCatching {
+                            selectedApps.map { app ->
+                                if (app.packageFiles.size == 1) {
+                                    // A normal APK is the most compatible attachment for Bluetooth,
+                                    // Quick Share and social apps that accept APK documents.
+                                    val prepared = appCatalog.preparePackage(app)
+                                    try {
+                                        require(prepared.files.size == 1) {
+                                            "The app package changed while it was being prepared."
+                                        }
+                                        val namedDirectory = File(
+                                            context.cacheDir,
+                                            "appshare/${UUID.randomUUID()}"
+                                        ).apply {
+                                            check(mkdirs()) { "Could not prepare the APK attachment folder." }
+                                        }
+                                        val namedApk = File(
+                                            namedDirectory,
+                                            AppShareFileNamePolicy.standaloneApkFileName(
+                                                app.label,
+                                                app.packageName,
+                                                app.versionCode
+                                            )
+                                        )
+                                        var keepApk = false
+                                        try {
+                                            val sourceApk = prepared.files.single()
+                                            sourceApk.copyTo(namedApk)
+                                            check(namedApk.length() == sourceApk.length() && namedApk.length() > 0L) {
+                                                "The APK attachment could not be copied completely."
+                                            }
+                                            val uri = androidx.core.content.FileProvider.getUriForFile(
+                                                context,
+                                                context.packageName + ".files",
+                                                namedApk
+                                            )
+                                            keepApk = true
+                                            uri to "application/vnd.android.package-archive"
+                                        } finally {
+                                            if (!keepApk) {
+                                                namedApk.delete()
+                                                namedDirectory.delete()
+                                            }
+                                        }
+                                    } finally {
+                                        // Keep only the named FileProvider copy that the
+                                        // external sharing app will read.
+                                        prepared.files.firstOrNull()?.parentFile?.deleteRecursively()
+                                    }
+                                } else {
+                                    // Keep every declared split together in a NeaRer bundle.
+                                    val exported = AndroidFileCatalog.exportInstalledApp(
+                                        context,
+                                        FileCentreItem(
+                                            id = "installed-app:${app.packageName}",
+                                            name = app.label,
+                                            category = FileCentreCategory.APPS,
+                                            packageName = app.packageName
+                                        )
+                                    )
+                                    val uri = requireNotNull(exported.uri) {
+                                        "The app bundle could not be shared."
+                                    }
+                                    uri to (exported.mimeType ?: "application/zip")
+                                }
                             }
-                            append(" Choose WhatsApp, Bluetooth, Quick Share or another available sharing app.")
                         }
-                    }
-                }.onFailure { error ->
-                    appNotice = error.localizedMessage ?: "Could not prepare the selected app file(s)."
+                        mainHandler.post {
+                            appSharePreparing = false
+                            result.onSuccess { preparedItems ->
+                                val attachments = preparedItems.distinctBy { it.first }
+                                if (attachments.isNotEmpty()) {
+                                    val shareResult = runCatching {
+                                        val shareIntent = AppShareIntentFactory.create(
+                                            attachments.map { (uri, mimeType) -> AppShareAttachment(uri, mimeType) }
+                                        )
+                                        val chooserTitle = when {
+                                            attachments.all { it.second == "application/vnd.android.package-archive" } ->
+                                                "Share APK files"
+                                            attachments.all { it.second == "application/zip" } ->
+                                                "Share app bundles"
+                                            else -> "Share app files"
+                                        }
+                                        context.startActivity(Intent.createChooser(shareIntent, chooserTitle))
+                                        val standaloneCount = attachments.count { it.second == "application/vnd.android.package-archive" }
+                                        val splitCount = attachments.count { it.second == "application/zip" }
+                                        buildString {
+                                            append("$standaloneCount standalone APK attachment(s) ready.")
+                                            if (splitCount > 0) {
+                                                append(" $splitCount split app bundle(s) are ZIP files and need a split-APK installer on the receiving phone.")
+                                            }
+                                            append(" Choose WhatsApp, Bluetooth, Quick Share or another available sharing app.")
+                                        }
+                                    }
+                                    shareResult.onSuccess { message -> appNotice = message }
+                                        .onFailure { error ->
+                                            appNotice = error.localizedMessage ?: "Android could not open the sharing apps."
+                                        }
+                                } else {
+                                    appNotice = "No app files were prepared. Refresh the app list and try again."
+                                }
+                            }.onFailure { error ->
+                                appNotice = error.localizedMessage ?: "Could not prepare the selected app file(s)."
+                            }
+                        }
+                    }.apply { isDaemon = true; start() }
+                } catch (error: Exception) {
+                    appSharePreparing = false
+                    appNotice = error.localizedMessage ?: "Could not start app preparation."
                 }
             }
-        }.apply { isDaemon = true; start() }
+        }
     }
     val installPendingApp: () -> Unit = {
         val app = pendingAppShare
@@ -6768,7 +6867,7 @@ private fun NeaRerHome(
                 }
                 if (shareSection == "Files") {
                     FileCentreScreen(
-                        connected = chatReady || usingNearbyConnections,
+                        connected = chatReady || hasGroupShareRecipients,
                         initialCategory = requestedShareCategory,
                         onSendFiles = onSendFiles,
                         onSendFilesWithPreview = { uris, previewUri ->
@@ -6949,6 +7048,7 @@ private fun NeaRerHome(
                         context.startActivity(Intent.createChooser(inviteIntent, "Invite someone to NeaRer"))
                     },
                     appsLoading = appsLoading,
+                    appsPreparingShare = appSharePreparing,
                     appNotice = appNotice,
                     onLoadApps = loadShareableApps,
                     onShareApps = shareAppsNearby,
@@ -7355,8 +7455,10 @@ private fun NeaRerHome(
 
                 }
             }
-            Spacer(modifier = Modifier.weight(1f, fill = false))
-            Text("NEARER  •  ${selectedTab.uppercase()}", color = Muted, fontSize = 10.sp, letterSpacing = 1.sp)
+            if (!(selectedTab == "Share" && shareSection == "Files")) {
+                Spacer(modifier = Modifier.weight(1f, fill = false))
+                Text("NEARER  •  ${selectedTab.uppercase()}", color = Muted, fontSize = 10.sp, letterSpacing = 1.sp)
+            }
             }
             Surface(
                 modifier = Modifier.fillMaxWidth(),

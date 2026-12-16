@@ -16,9 +16,9 @@ class AppSharePackageFilesPolicyTest {
 
     @Test
     fun keepsBaseAndEveryReadableSplitInInstallerOrder() {
-        val base = temporaryFolder.newFile("base.apk")
-        val config = temporaryFolder.newFile("split_config.apk")
-        val language = temporaryFolder.newFile("split_language.apk")
+        val base = temporaryFolder.newFile("base.apk").apply { writeBytes(byteArrayOf(1)) }
+        val config = temporaryFolder.newFile("split_config.apk").apply { writeBytes(byteArrayOf(2)) }
+        val language = temporaryFolder.newFile("split_language.apk").apply { writeBytes(byteArrayOf(3)) }
 
         val result = AppSharePackageFilesPolicy.readablePackageFiles(base, listOf(config, language))
 
@@ -27,7 +27,7 @@ class AppSharePackageFilesPolicyTest {
 
     @Test
     fun rejectsPackageWhenAnySplitIsMissingInsteadOfSilentlyDroppingIt() {
-        val base = temporaryFolder.newFile("base.apk")
+        val base = temporaryFolder.newFile("base.apk").apply { writeBytes(byteArrayOf(1)) }
         val missingSplit = File(temporaryFolder.root, "split_missing.apk")
 
         assertNull(AppSharePackageFilesPolicy.readablePackageFiles(base, listOf(missingSplit)))
@@ -35,7 +35,7 @@ class AppSharePackageFilesPolicyTest {
 
     @Test
     fun allowsSingleApkAndDeduplicatesRepeatedSplitPath() {
-        val base = temporaryFolder.newFile("base.apk")
+        val base = temporaryFolder.newFile("base.apk").apply { writeBytes(byteArrayOf(1)) }
 
         val single = AppSharePackageFilesPolicy.readablePackageFiles(base, emptyList())
         val duplicate = AppSharePackageFilesPolicy.readablePackageFiles(base, listOf(base))
@@ -46,11 +46,29 @@ class AppSharePackageFilesPolicyTest {
     }
 
     @Test
+    fun rejectsEmptyBaseAndSplitApks() {
+        val emptyBase = temporaryFolder.newFile("empty-base.apk")
+        val nonEmptyBase = temporaryFolder.newFile("non-empty-base.apk").apply { writeBytes(byteArrayOf(1)) }
+        val emptySplit = temporaryFolder.newFile("empty-split.apk")
+
+        assertNull(AppSharePackageFilesPolicy.readablePackageFiles(emptyBase, emptyList()))
+        assertNull(AppSharePackageFilesPolicy.readablePackageFiles(nonEmptyBase, listOf(emptySplit)))
+    }
+
+    @Test
     fun rejectsMissingBaseApk() {
         val missingBase = File(temporaryFolder.root, "missing-base.apk")
 
         assertNull(AppSharePackageFilesPolicy.readablePackageFiles(missingBase, emptyList()))
     }
+    @Test
+    fun cleanupOnlyRecognizesUuidPreparedDirectories() {
+        assertTrue(AppShareCacheCleanupPolicy.isPreparedDirectoryName("550e8400-e29b-41d4-a716-446655440000"))
+        assertFalse(AppShareCacheCleanupPolicy.isPreparedDirectoryName("outgoing"))
+        assertFalse(AppShareCacheCleanupPolicy.isPreparedDirectoryName("incoming"))
+        assertFalse(AppShareCacheCleanupPolicy.isPreparedDirectoryName("nearer-folder-shares"))
+    }
+
     @Test
     fun cacheCleanupExpiresOnlyAfterRetentionWindow() {
         val retention = AppShareCacheCleanupPolicy.DEFAULT_RETENTION_MILLIS

@@ -127,7 +127,8 @@ internal class WifiDirectTcpTransferEngine(
             val digest = MessageDigest.getInstance("SHA-256")
             var received = 0L
             FileOutputStream(part).use { fileOutput ->
-                BufferedOutputStream(fileOutput, bufferBytes).use { buffered ->
+                val buffered = BufferedOutputStream(fileOutput, bufferBytes)
+                try {
                     val buffer = ByteArray(bufferBytes)
                     while (received < size) {
                         cancellation.check()
@@ -138,6 +139,12 @@ internal class WifiDirectTcpTransferEngine(
                         buffered.write(buffer, 0, count); digest.update(buffer, 0, count); received += count
                         progressReporter.report(received, size, listener)
                     }
+                    // A successful ACK means the completed file has been flushed to
+                    // durable storage, not merely moved while bytes remain buffered.
+                    buffered.flush()
+                    fileOutput.fd.sync()
+                } finally {
+                    runCatching { buffered.close() }
                 }
             }
             progressReporter.report(received, size, listener, force = true)
@@ -278,7 +285,8 @@ internal class WifiDirectTcpTransferEngine(
             val digest = MessageDigest.getInstance("SHA-256")
             var received = 0L
             FileOutputStream(part).use { fileOutput ->
-                BufferedOutputStream(fileOutput, bufferBytes).use { buffered ->
+                val buffered = BufferedOutputStream(fileOutput, bufferBytes)
+                try {
                     while (received < size) {
                         cancellation.check()
                         val record = channel.readRecord(input)
@@ -290,6 +298,12 @@ internal class WifiDirectTcpTransferEngine(
                         received += record.size
                         progressReporter.report(received, size, listener)
                     }
+                    // Do not acknowledge a file until all verified bytes are flushed
+                    // through the filesystem before the temporary file is published.
+                    buffered.flush()
+                    fileOutput.fd.sync()
+                } finally {
+                    runCatching { buffered.close() }
                 }
             }
             progressReporter.report(received, size, listener, force = true)
