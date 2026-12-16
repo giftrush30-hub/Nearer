@@ -16,6 +16,7 @@ import androidx.core.content.ContextCompat
 /** Posts a generic private alert after a new encrypted inbox entry is committed. */
 internal object PrivateMessageNotification {
     private const val CHANNEL_ID = "nearer_private_messages"
+    const val EXTRA_PEER_ID = "nearer.private_message.peer_id"
 
     fun show(context: Context, messageId: String, isNewMessage: Boolean, inboxPersisted: Boolean, peerId: String, body: String): Boolean {
         val activityManager = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
@@ -47,6 +48,7 @@ internal object PrivateMessageNotification {
                 notificationId,
                 Intent(context, MainActivity::class.java).apply {
                     flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                    putExtra(EXTRA_PEER_ID, peerId)
                 },
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )

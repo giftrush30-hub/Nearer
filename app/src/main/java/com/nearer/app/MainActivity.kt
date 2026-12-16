@@ -1015,6 +1015,7 @@ class MainActivity : ComponentActivity() {
     private var incomingGameInvite by mutableStateOf<GameInvite?>(null)
     private var activeGame by mutableStateOf<LudoNetworkMatch?>(null)
     private var pendingGameInvitePeerId: String? = null
+    private var pendingNearbyChatPeerId by mutableStateOf<String?>(null)
     private var pendingGameInvitePeerName: String? = null
     private val gameChatMessages = mutableStateListOf<String>()
     private val receivedFiles = mutableStateListOf<ReceivedFile>()
@@ -1141,6 +1142,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         NeaRerOnlineApi.configureSessionStore(this)
         captureExternalShareIntent(intent)
+        pendingNearbyChatPeerId = intent?.getStringExtra(PrivateMessageNotification.EXTRA_PEER_ID)?.takeIf { it.isNotBlank() }
         window.statusBarColor = android.graphics.Color.rgb(7, 24, 42)
         window.navigationBarColor = android.graphics.Color.rgb(7, 24, 42)
         window.decorView.systemUiVisibility = 0
@@ -1313,6 +1315,11 @@ class MainActivity : ComponentActivity() {
                         pendingGameInvitePeerName = null
                     },
                     pendingGameInvitePeerId = pendingGameInvitePeerId,
+                    pendingNearbyChatPeerId = pendingNearbyChatPeerId,
+                    onConsumePendingNearbyChatNotification = {
+                        pendingNearbyChatPeerId = null
+                        intent?.removeExtra(PrivateMessageNotification.EXTRA_PEER_ID)
+                    },
                     onChatBackupRestored = { restoreLocalData() },
                     // Keep automatic SmartConnect discovery separate from the manual Wi-Fi Direct refresh spinner.
                     // Otherwise the screen would look permanently busy and disable its refresh action.
@@ -4660,6 +4667,9 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         captureExternalShareIntent(intent)
+        intent.getStringExtra(PrivateMessageNotification.EXTRA_PEER_ID)
+            ?.takeIf { it.isNotBlank() }
+            ?.let { pendingNearbyChatPeerId = it }
     }
 
     private fun openReceivedFile(item: ReceivedFile) {
@@ -5910,6 +5920,8 @@ private fun NeaRerHome(
     onOpenGameForPeer: (String, String) -> Unit,
     onClearPendingGameInvite: () -> Unit,
     pendingGameInvitePeerId: String?,
+    pendingNearbyChatPeerId: String?,
+    onConsumePendingNearbyChatNotification: () -> Unit,
     onChatBackupRestored: () -> Unit,
     scanning: Boolean,
     devices: List<WifiP2pDevice>,
@@ -6120,7 +6132,24 @@ private fun NeaRerHome(
     val onlineDraftKey = selectedOnlineConversationId
     var selectedOnlineConversationTitle by remember { mutableStateOf("Online conversation") }
     var showOnlineNewChat by remember { mutableStateOf(false) }
+    var forceNearbyChatFromNotification by remember { mutableStateOf(false) }
     var onlineInboxRefreshKey by remember { mutableStateOf(0) }
+
+    LaunchedEffect(pendingNearbyChatPeerId, selectedTab) {
+        val peerId = pendingNearbyChatPeerId?.takeIf { it.isNotBlank() } ?: return@LaunchedEffect
+        if (selectedTab != "Chats") {
+            selectedTab = "Chats"
+            return@LaunchedEffect
+        }
+        forceNearbyChatFromNotification = true
+        selectedOnlineConversationId = null
+        showOnlineNewChat = false
+        onSelectMeshRecipient(peerId)
+        onConsumePendingNearbyChatNotification()
+    }
+    LaunchedEffect(selectedTab) {
+        if (selectedTab != "Chats") forceNearbyChatFromNotification = false
+    }
     // Home and Chats use one persisted app-wide mode. Changing either control
     // updates onlineMode; the effect only clears an Online-only destination on exit.
     LaunchedEffect(onlineMode) {
@@ -6836,25 +6865,27 @@ private fun NeaRerHome(
             if (selectedTab == "Chats") {
                 Column(modifier = Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     ChatsModeSwitcher(
-                        onlineSelected = onlineMode,
+                        onlineSelected = onlineMode && !forceNearbyChatFromNotification,
                         onSelectNearby = {
+                            forceNearbyChatFromNotification = false
                             onOnlineModeChange(nearerGlobalOnlineModeForChatsSelection("Nearby"))
                             selectedOnlineConversationId = null
                             showOnlineNewChat = false
                             onSelectMeshRecipient(null)
                         },
                         onSelectOnline = {
+                            forceNearbyChatFromNotification = false
                             onOnlineModeChange(nearerGlobalOnlineModeForChatsSelection("Online"))
                             onSelectMeshRecipient(null)
                         }
                     )
-                    if (!onlineMode) {
+                    if (!onlineMode || forceNearbyChatFromNotification) {
                         Text(
-                            "Turn on Online mode on Home to use online chats. Nearby chats work without data.",
+                            "Nearby chats work without data.",
                             color = Muted, fontSize = 11.sp, lineHeight = 16.sp
                         )
                     }
-                    if ((selectedOnlineConversationId != null || showOnlineNewChat) && onlineMode) {
+                    if ((selectedOnlineConversationId != null || showOnlineNewChat) && onlineMode && !forceNearbyChatFromNotification) {
                         OnlineChatsScreen(
                             onOpenHome = { selectedTab = "Home" },
                             onNearbyChats = { selectedTab = "People" },
@@ -6941,12 +6972,14 @@ private fun NeaRerHome(
                             onlineMode = onlineMode,
                             onlineInboxRefreshKey = onlineInboxRefreshKey,
                             onSelectOnlineConversation = { conversationId, title ->
+                                forceNearbyChatFromNotification = false
                                 onSelectMeshRecipient(null)
                                 showOnlineNewChat = false
                                 selectedOnlineConversationId = conversationId
                                 selectedOnlineConversationTitle = title
                             },
                             onStartOnlineChat = {
+                                forceNearbyChatFromNotification = false
                                 onSelectMeshRecipient(null)
                                 selectedOnlineConversationId = null
                                 showOnlineNewChat = true
