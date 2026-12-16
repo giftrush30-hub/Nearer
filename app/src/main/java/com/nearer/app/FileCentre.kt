@@ -1061,9 +1061,8 @@ internal fun FileCentreScreen(
                 }
                 (folderItems + documentItems).distinctBy { it.id } to folderScanTruncated
             }
-            restored.first.forEach { found ->
-                if (items.none { it.id == found.id }) items.add(found)
-            }
+            val existingRestoredIds = items.mapTo(HashSet()) { it.id }
+            items.addAll(restored.first.filter { existingRestoredIds.add(it.id) })
             loading = false
             if (restored.second) {
                 notice = if (restored.first.isEmpty()) {
@@ -1276,10 +1275,11 @@ internal fun FileCentreScreen(
                     }.getOrElse { FileCentreFolderScanReport(emptyList(), truncated = true) }
                 }
                 val folderItems = folderReport.items
-                folderItems.forEach { found ->
-                    if (items.none { it.id == found.id }) items.add(found)
-                    markRecent(found.id)
-                }
+                // A folder scan indexes candidates; it must not mark every file as
+                // recently used or perform thousands of synchronous preference edits.
+                // Batch only new rows to avoid O(n²) duplicate checks on large folders.
+                val existingFolderIds = items.mapTo(HashSet()) { it.id }
+                items.addAll(folderItems.filter { existingFolderIds.add(it.id) })
                 loading = false
                 notice = when {
                     folderItems.isEmpty() && folderReport.truncated ->
@@ -1400,9 +1400,8 @@ internal fun FileCentreScreen(
         val report = withContext(Dispatchers.IO) {
             AndroidFileCatalog.scanRemainingMedia(context, category, mediaPageOffsets, mediaHasMore)
         }
-        report.items.forEach { found ->
-            if (items.none { it.id == found.id }) items.add(found)
-        }
+        val existingMediaIds = items.mapTo(HashSet()) { it.id }
+        items.addAll(report.items.filter { existingMediaIds.add(it.id) })
         mediaPageOffsets = report.nextOffsets
         mediaHasMore = report.hasMoreCategories
         val snapshot = items.toList()
