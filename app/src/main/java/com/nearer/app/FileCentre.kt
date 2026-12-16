@@ -740,6 +740,7 @@ internal object AndroidFileCatalog {
         val outputDir = java.io.File(context.cacheDir, "nearer-share").apply {
             require(isDirectory || mkdirs()) { "NeaRer could not prepare temporary contact storage." }
         }
+        cleanupExpiredShareExports(context, outputDir)
         val displayName = if (contacts.size == 1) contacts.first().name + ".vcf"
             else contacts.size.toString() + " contacts.vcf"
         val safeContactName = displayName.replace(Regex("[^A-Za-z0-9._-]"), "_")
@@ -799,6 +800,38 @@ internal object AndroidFileCatalog {
         runCatching { context.packageManager.getApplicationIcon(packageName) }.getOrNull()
 
     
+    private fun cleanupExpiredShareExports(context: Context, outputDir: java.io.File) {
+        val pendingUris = runCatching {
+            val raw = context.getSharedPreferences("nearer_local", Context.MODE_PRIVATE)
+                .getString("nearby_file_queue", "[]")
+            val queue = org.json.JSONArray(raw ?: "[]")
+            buildSet {
+                repeat(queue.length()) { index ->
+                    val uri = queue.optString(index)
+                    if (uri.isNotBlank()) add(uri)
+                }
+            }
+        }.getOrDefault(emptySet())
+        val now = System.currentTimeMillis()
+        outputDir.listFiles().orEmpty()
+            .filter { file ->
+                file.isFile &&
+                    file.extension.lowercase(Locale.ROOT) in setOf("apk", "zip", "vcf") &&
+                    AppShareCacheCleanupPolicy.isExpired(
+                        file.lastModified(),
+                        now,
+                        AppShareCacheCleanupPolicy.DEFAULT_RETENTION_MILLIS
+                    )
+            }
+            .forEach { file ->
+                val uri = runCatching {
+                    FileProvider.getUriForFile(context, "${context.packageName}.files", file).toString()
+                }.getOrNull()
+                // Keep files that a saved Nearby queue still needs to read.
+                if (uri != null && uri !in pendingUris) file.delete()
+            }
+    }
+
     /**
      * Export a normal app as an installable APK. Only apps with split APK parts
      * become a NeaRer bundle, because a ZIP is not directly installable by Android.
@@ -814,6 +847,7 @@ internal object AndroidFileCatalog {
         val outputDir = java.io.File(context.cacheDir, "nearer-share").apply {
             require(isDirectory || mkdirs()) { "NeaRer could not prepare temporary app storage." }
         }
+        cleanupExpiredShareExports(context, outputDir)
         val safeLabel = item.name.replace(Regex("[^A-Za-z0-9._-]"), "_")
             .trim('_').take(48).ifBlank { "app" }.padEnd(3, '_')
 
