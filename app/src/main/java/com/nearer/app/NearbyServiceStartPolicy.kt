@@ -13,4 +13,11 @@ internal object NearbyServiceStartPolicy {
         locationServicesEnabled: Boolean
     ): Boolean = onboardingComplete && permissionsGranted && radioAvailable &&
         (!requiresLocationServices(sdkInt) || locationServicesEnabled)
+
+    /**
+     * A sticky service restart is legitimate only while the user-enabled nearby
+     * feature is still active. An explicit start remains authoritative.
+     */
+    fun shouldKeepForegroundService(explicitStart: Boolean, persistedActive: Boolean): Boolean =
+        explicitStart || persistedActive
 }

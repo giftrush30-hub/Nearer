@@ -535,10 +535,21 @@ class NearbyTransportService : Service() {
     }
 
 override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        // Only an explicit service start is promoted. Promote before inbox recovery.
+        val preferences = getSharedPreferences("nearer_local", Context.MODE_PRIVATE)
+        val persistedActive = preferences.getBoolean("nearby_service_active", false)
+        val explicitStart = intent?.action == ACTION_START
+        if (!NearbyServiceStartPolicy.shouldKeepForegroundService(explicitStart, persistedActive)) {
+            // Android may recreate a START_STICKY service with a null Intent after
+            // process death. Do not resurrect its persistent notification after the
+            // user has already disabled nearby mode.
+            stopSelf(startId)
+            return START_NOT_STICKY
+        }
+
+        // Promote only while the user-enabled nearby feature is active.
         createNotificationChannel()
         val startupNotification = NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.stat_sys_upload)
+            .setSmallIcon(android.R.drawable.ic_menu_search)
             .setContentTitle("NeaRer nearby")
             .setContentText("Preparing secure nearby messaging…")
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
@@ -558,7 +569,6 @@ override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
             Intent(this, MainActivity::class.java),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        val preferences = getSharedPreferences("nearer_local", Context.MODE_PRIVATE)
         val onboardingComplete = preferences.getBoolean("onboarding_complete", false)
         val permissionsGranted = NearbyPermissionPolicy.runtimePermissions(Build.VERSION.SDK_INT).all { permission ->
             ContextCompat.checkSelfPermission(this, permission) == PackageManager.PERMISSION_GRANTED
@@ -588,7 +598,7 @@ override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         )
         val notificationText = if (readyForDiscovery) "Nearby discovery and message recovery can continue while you use other apps." else "Nearby discovery is paused. Open NeaRer to review permissions, Bluetooth and Wi-Fi."
         val notification = NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.stat_sys_upload)
+            .setSmallIcon(android.R.drawable.ic_menu_search)
             .setContentTitle(if (readyForDiscovery) "NeaRer nearby is ready" else "NeaRer nearby is paused")
             .setContentText(notificationText)
             .setCategory(NotificationCompat.CATEGORY_SERVICE)

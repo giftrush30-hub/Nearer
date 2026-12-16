@@ -27,4 +27,10 @@ class NearbyServiceStartPolicyTest {
         assertFalse(NearbyServiceStartPolicy.shouldStartDiscovery(true, false, true, 30, true))
         assertTrue(NearbyServiceStartPolicy.shouldStartDiscovery(true, true, true, 30, true))
     }
+
+    @Test fun stickyRestartDoesNotResurrectAServiceTheUserDisabled() {
+        assertFalse(NearbyServiceStartPolicy.shouldKeepForegroundService(false, false))
+        assertTrue(NearbyServiceStartPolicy.shouldKeepForegroundService(true, false))
+        assertTrue(NearbyServiceStartPolicy.shouldKeepForegroundService(false, true))
+    }
 }
