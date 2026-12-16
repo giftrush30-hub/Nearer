@@ -37,6 +37,21 @@ class NearbyConnectionRequestTrackerTest {
         assertTrue(tracker.begin("endpoint-b", "invalid"))
     }
 
+    @Test fun requestTimeoutCannotExpireAnAcceptedHandshake() {
+        val tracker = NearbyConnectionRequestTracker()
+        assertTrue(tracker.begin("endpoint-a", peerA))
+        tracker.markAccepted("endpoint-a")
+        assertFalse(tracker.expire("endpoint-a"))
+        assertTrue(tracker.finish("endpoint-a"))
+    }
+
+    @Test fun unacceptedRequestCanExpire() {
+        val tracker = NearbyConnectionRequestTracker()
+        assertTrue(tracker.begin("endpoint-a", peerA))
+        assertTrue(tracker.expire("endpoint-a"))
+        assertFalse(tracker.isPending("endpoint-a"))
+    }
+
     @Test fun clearingReleasesAllPendingRequests() {
         val tracker = NearbyConnectionRequestTracker()
         assertTrue(tracker.begin("endpoint-a", peerA))
