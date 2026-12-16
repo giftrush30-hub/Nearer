@@ -79,7 +79,7 @@ class HyperTransferTcpOfferCodecTest {
     @Test
     fun rejectsMalformedDecision() {
         val encoded = HyperTransferTcpOfferCodec.encodeDecision(
-            HyperTransferTcpOfferCodec.Decision("1".repeat(64), true)
+            HyperTransferTcpOfferCodec.decisionFor(HyperTransferTcpOfferCodec.Offer("1".repeat(64), "item.bin", 1, "2".repeat(64)), true)
         )
         val badMagic = encoded.copyOf().also { it[0] = 0 }
         org.junit.Assert.assertThrows(IOException::class.java) {
