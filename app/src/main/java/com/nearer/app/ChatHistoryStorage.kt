@@ -48,8 +48,8 @@ internal object ChatHistoryStorage {
     ): Boolean = try {
         JSONArray(json)
         val ciphertext = encrypt(json.toByteArray(Charsets.UTF_8))
-        if (!ciphertext.startsWith(PREFIX)) return false
-        context.applicationContext.getSharedPreferences(STORE, Context.MODE_PRIVATE)
+        if (!ciphertext.startsWith(PREFIX)) false
+        else context.applicationContext.getSharedPreferences(STORE, Context.MODE_PRIVATE)
             .edit().putString(KEY, ciphertext).commit()
     } catch (_: Exception) {
         false
