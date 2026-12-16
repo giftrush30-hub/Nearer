@@ -746,8 +746,8 @@ internal object IncomingFilePayloadPolicy {
                 val shouldReportFailure = synchronized(authenticationLock) {
                     val firstFailure = id !in endedEndpoints
                     endedEndpoints.add(id)
-                    connectionRequestTracker.finish(id)
-                    firstFailure
+                    val finished = connectionRequestTracker.finish(id)
+                    firstFailure || finished
                 }
                 connectionTimingMeter.cancel(id)
                 if (shouldReportFailure) listener.onStatus("Nearby connection was not approved. Try again.")
