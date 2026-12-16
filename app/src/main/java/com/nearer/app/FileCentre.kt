@@ -691,29 +691,20 @@ internal object AndroidFileCatalog {
         FileCentreItem(id = id, name = name, category = category, uri = uri, sizeBytes = size, mimeType = mime)
     }.getOrNull()
 
-    fun installedApps(context: Context): List<FileCentreItem> {
-        val launcher = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-        return try {
-            context.packageManager.queryIntentActivities(launcher, 0)
-                .asSequence()
-                .mapNotNull { resolve ->
-                    val info = resolve.activityInfo?.applicationInfo ?: return@mapNotNull null
-                    val label = runCatching { context.packageManager.getApplicationLabel(info).toString() }.getOrNull()
-                        ?.takeIf { it.isNotBlank() } ?: info.packageName
-                    FileCentreItem(
-                        id = "app:${info.packageName}",
-                        name = label,
-                        category = FileCentreCategory.APPS,
-                        packageName = info.packageName
-                    )
-                }
-                .distinctBy { it.packageName }
-                .sortedBy { it.name.lowercase(Locale.getDefault()) }
-                .toList()
-        } catch (_: SecurityException) {
-            emptyList()
-        }
-    }
+    fun installedApps(context: Context): List<FileCentreItem> = runCatching {
+        // Use the same validated installed-app catalogue as Share → Apps. A launcher
+        // query misses legitimate installed apps that do not expose a home-screen icon.
+        AppShareCatalog(context).listApps(includeSystemApps = false)
+            .map { app ->
+                FileCentreItem(
+                    id = "app:${app.packageName}",
+                    name = app.label,
+                    category = FileCentreCategory.APPS,
+                    packageName = app.packageName,
+                    sizeBytes = app.totalBytes
+                )
+            }
+    }.getOrDefault(emptyList())
 
     fun scanContacts(context: Context): List<FileCentreItem> {
         val resolver = context.contentResolver
