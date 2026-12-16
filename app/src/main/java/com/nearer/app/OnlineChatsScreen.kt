@@ -384,12 +384,19 @@ internal fun OnlineChatsScreen(
         val body = draft.trim()
         if (body.isEmpty() || busy) return
         val fingerprint = "$id:$body"
-        val savedSubmission = pendingDraftSubmission?.split('\n', limit = 2)
-        val clientMessageId = if (savedSubmission?.size == 2 && savedSubmission[0] == fingerprint) {
-            savedSubmission[1]
+        val savedSubmission = pendingDraftSubmission?.let { raw ->
+            runCatching { JSONObject(raw) }.getOrNull()
+        }
+        val clientMessageId = if (
+            savedSubmission?.optString("fingerprint") == fingerprint &&
+            savedSubmission.optString("id").isNotBlank()
+        ) {
+            savedSubmission.optString("id")
         } else {
             UUID.randomUUID().toString().also {
-                onPendingDraftSubmissionChange("$fingerprint\n$it")
+                onPendingDraftSubmissionChange(
+                    JSONObject().put("fingerprint", fingerprint).put("id", it).toString()
+                )
             }
         }
         scope.launch {
