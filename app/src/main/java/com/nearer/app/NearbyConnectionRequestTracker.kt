@@ -1,0 +1,35 @@
+package com.nearer.app
+
+/**
+ * Suppresses simultaneous manual connection requests to the same endpoint or
+ * stable peer identity. The reservation is released only when the request fails,
+ * the handshake completes, or the endpoint is lost.
+ */
+internal class NearbyConnectionRequestTracker {
+    private val pendingByEndpoint = HashMap<String, String?>()
+    private val pendingByPeer = HashMap<String, String>()
+
+    @Synchronized
+    fun begin(endpointId: String, advertisedPeerId: String?): Boolean {
+        if (endpointId.isBlank() || pendingByEndpoint.containsKey(endpointId)) return false
+        val peerId = NeaRerIdentity.normalize(advertisedPeerId)
+        if (peerId != null && pendingByPeer.containsKey(peerId)) return false
+        pendingByEndpoint[endpointId] = peerId
+        if (peerId != null) pendingByPeer[peerId] = endpointId
+        return true
+    }
+
+    @Synchronized
+    fun finish(endpointId: String): Boolean {
+        if (!pendingByEndpoint.containsKey(endpointId)) return false
+        val peerId = pendingByEndpoint.remove(endpointId)
+        if (peerId != null) pendingByPeer.remove(peerId, endpointId)
+        return true
+    }
+
+    @Synchronized
+    fun clearAll() {
+        pendingByEndpoint.clear()
+        pendingByPeer.clear()
+    }
+}
