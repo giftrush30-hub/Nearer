@@ -34,7 +34,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.padding
@@ -147,8 +146,8 @@ private fun loadFileCentreThumbnail(context: Context, item: FileCentreItem): and
 }
 
 internal enum class FileCentreCategory(val label: String) {
-    ALL_FILES("All files"), PICTURES("Photos"), VIDEOS("Videos"), MUSIC("Music"), APPS("Apps"),
-    DOCUMENTS("Documents"), DOWNLOADS("Downloads"), OTHER("Other files"), CONTACTS("Contacts"), FAVOURITES("Saved"), RECENT("Recent")
+    ALL_FILES("All files"), PICTURES("Pictures"), VIDEOS("Videos"), MUSIC("Audio"), APPS("Apps"),
+    DOCUMENTS("Documents"), DOWNLOADS("Downloads"), OTHER("Other files"), CONTACTS("Contacts"), FAVOURITES("Favourites"), RECENT("Recent")
 }
 
 internal data class FileCentreItem(
@@ -811,9 +810,6 @@ internal fun FileCentreScreen(
         FileCentreCategory.RECENT
     )
     var category by remember(initialCategory) { mutableStateOf(initialCategory) }
-    var showMoreCategories by remember(initialCategory) {
-        mutableStateOf(initialCategory in secondaryCategories)
-    }
     var search by remember { mutableStateOf("") }
     // Keep composition and thumbnail work bounded for very large phone libraries.
     val lowRamDevice = remember(context) {
@@ -842,7 +838,7 @@ internal fun FileCentreScreen(
     val hasAccess = AndroidFileCatalog.hasMediaAccess(context, category)
     // Keep recovery visible when only some Android media permissions were granted.
     val missingMediaCategories = AndroidFileCatalog.mediaCategoriesNeedingAccess(context)
-    var notice by remember { mutableStateOf("Your phone's accessible media and apps will appear here.") }
+    var notice by remember { mutableStateOf("") }
     LaunchedEffect(transferIdentity, transferStatus, transferCompleted, transferSentUnverified) {
         if (transferIdentity != "idle" && transferStatus.isNotBlank()) {
             notice = when {
@@ -1376,7 +1372,7 @@ internal fun FileCentreScreen(
     Column(
         modifier = Modifier.fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(bottom = 82.dp),
+            .padding(bottom = if (selectedItems.isNotEmpty()) 92.dp else 0.dp),
         verticalArrangement = Arrangement.spacedBy(7.dp)
     ) {
         Row(
@@ -1391,68 +1387,103 @@ internal fun FileCentreScreen(
                 Text("NeaRer Share", color = White, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
                 Text("On this phone • ${items.size} items", color = Muted, fontSize = 10.sp)
             }
-            Surface(
-                color = if (loading) Gold.copy(alpha = 0.14f) else Mint.copy(alpha = 0.12f),
-                shape = RoundedCornerShape(50)
-            ) {
-                Text(
-                    if (loading) "Scanning" else "On this phone",
-                    color = if (loading) Gold else Mint,
-                    fontSize = 9.sp,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
-                )
+            if (loading) {
+                Surface(
+                    color = Gold.copy(alpha = 0.14f),
+                    shape = RoundedCornerShape(50)
+                ) {
+                    Text(
+                        "Scanning",
+                        color = Gold,
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
+                    )
+                }
             }
             TextButton(onClick = { if (!loading) refreshRequested++ }, enabled = !loading) {
                 Text("↻", color = Gold, fontSize = 21.sp, fontWeight = FontWeight.Bold)
             }
         }
-        val categoryEntries = primaryCategories + if (showMoreCategories) secondaryCategories else emptyList()
-        val categoryChoices = categoryEntries.map { it to it.label } +
-            (null to if (showMoreCategories) "Less" else "More")
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            categoryChoices.chunked(categoryChoices.size.coerceAtLeast(1)).forEach { rowChoices ->
-                Row(
-                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    rowChoices.forEach { (entry, label) ->
-                        FilterChip(
-                            modifier = Modifier.weight(1f),
-                            selected = if (entry == null) showMoreCategories else category == entry,
-                            onClick = {
-                                if (entry == null) {
-                                    if (showMoreCategories && category in secondaryCategories) {
-                                        category = FileCentreCategory.ALL_FILES
-                                        showMoreCategories = false
-                                    } else {
-                                        showMoreCategories = !showMoreCategories
-                                    }
-                                } else {
-                                    category = entry
-                                    if (entry in secondaryCategories) showMoreCategories = true
-                                    if (entry == FileCentreCategory.CONTACTS) {
-                                        if (context.checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED) {
-                                            loading = true
-                                            scope.launch {
-                                                val contacts = withContext(Dispatchers.IO) {
-                                                    runCatching { AndroidFileCatalog.scanContacts(context) }.getOrDefault(emptyList())
+        val categoryEntries = primaryCategories + secondaryCategories
+        val categoryIcons = mapOf(
+            FileCentreCategory.ALL_FILES to "▦",
+            FileCentreCategory.PICTURES to "▧",
+            FileCentreCategory.VIDEOS to "▶",
+            FileCentreCategory.MUSIC to "♫",
+            FileCentreCategory.APPS to "◈",
+            FileCentreCategory.DOCUMENTS to "▤",
+            FileCentreCategory.OTHER to "⋯",
+            FileCentreCategory.DOWNLOADS to "↓",
+            FileCentreCategory.CONTACTS to "♙",
+            FileCentreCategory.FAVOURITES to "★",
+            FileCentreCategory.RECENT to "◷"
+        )
+        Text("Browse your files", color = White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+            val columns = if (maxWidth >= 340.dp) 3 else 2
+            Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                categoryEntries.chunked(columns).forEach { rowCategories ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(9.dp)
+                    ) {
+                        rowCategories.forEach { entry ->
+                            val selectedCategory = category == entry
+                            Surface(
+                                modifier = Modifier.weight(1f)
+                                    .height(68.dp)
+                                    .clickable {
+                                        category = entry
+                                        if (entry == FileCentreCategory.CONTACTS) {
+                                            if (context.checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED) {
+                                                loading = true
+                                                scope.launch {
+                                                    val contacts = withContext(Dispatchers.IO) {
+                                                        runCatching { AndroidFileCatalog.scanContacts(context) }.getOrDefault(emptyList())
+                                                    }
+                                                    items.removeAll { it.category == FileCentreCategory.CONTACTS }
+                                                    items.addAll(contacts)
+                                                    loading = false
+                                                    notice = "Loaded " + contacts.size + " contacts. Select the people you want to share."
                                                 }
-                                                items.removeAll { it.category == FileCentreCategory.CONTACTS }
-                                                items.addAll(contacts)
-                                                loading = false
-                                                notice = "Loaded " + contacts.size + " contacts. Select the people you want to share."
+                                            } else {
+                                                notice = "Allow contacts access only if you want to share contacts. NeaRer will not upload them."
                                             }
-                                        } else {
-                                            notice = "Allow contacts access only if you want to share contacts. NeaRer will not upload them."
                                         }
-                                    }
+                                    },
+                                shape = RoundedCornerShape(16.dp),
+                                color = if (selectedCategory) Gold.copy(alpha = 0.16f) else Panel,
+                                border = BorderStroke(
+                                    if (selectedCategory) 1.5.dp else 1.dp,
+                                    if (selectedCategory) Gold else White.copy(alpha = 0.08f)
+                                )
+                            ) {
+                                Column(
+                                    modifier = Modifier.fillMaxSize().padding(horizontal = 10.dp, vertical = 9.dp),
+                                    verticalArrangement = Arrangement.SpaceBetween,
+                                    horizontalAlignment = Alignment.Start
+                                ) {
+                                    Text(
+                                        categoryIcons[entry] ?: "•",
+                                        color = if (selectedCategory) Gold else Mint,
+                                        fontSize = 21.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Text(
+                                        entry.label,
+                                        color = if (selectedCategory) Gold else White,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1
+                                    )
                                 }
-                            },
-                            label = { Text(label, fontSize = 10.sp, maxLines = 1) }
-                        )
+                            }
+                        }
+                        repeat(columns - rowCategories.size) {
+                            Spacer(Modifier.weight(1f))
+                        }
                     }
-                    repeat(4 - rowChoices.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
         }
@@ -1689,7 +1720,9 @@ internal fun FileCentreScreen(
                 }
             }
         }
-        Text(notice, color = Muted, fontSize = 10.sp)
+        if (notice.isNotBlank()) {
+            Text(notice, color = Muted, fontSize = 10.sp)
+        }
         if (visible.isEmpty() && !loading && (category == FileCentreCategory.APPS || category == FileCentreCategory.ALL_FILES || hasAccess)) {
             Box(Modifier.fillMaxWidth().heightIn(min = 160.dp, max = 220.dp), contentAlignment = Alignment.Center) {
                 Text(if (search.isBlank()) "Nothing found in this category yet." else "No matches. Try another search.", color = Muted)
