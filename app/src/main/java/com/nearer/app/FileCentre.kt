@@ -1064,12 +1064,14 @@ internal fun FileCentreScreen(
                 if (items.none { it.id == found.id }) items.add(found)
             }
             loading = false
-            if (restored.first.isNotEmpty()) {
-                notice = if (restored.second) {
-                    "${restored.first.size} saved file(s) restored. Some folder contents could not all be indexed; reopen the folder to refresh."
+            if (restored.second) {
+                notice = if (restored.first.isEmpty()) {
+                    "Some saved folders could not be fully read. Reopen the folder and check its access."
                 } else {
-                    "${restored.first.size} file(s) from your saved folders and documents are available again."
+                    "${restored.first.size} saved file(s) restored. Some folder contents could not all be indexed; reopen the folder to refresh."
                 }
+            } else if (restored.first.isNotEmpty()) {
+                notice = "${restored.first.size} file(s) from your saved folders and documents are available again."
             }
         }
     }
