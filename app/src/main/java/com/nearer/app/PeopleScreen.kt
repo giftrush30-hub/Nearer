@@ -195,6 +195,7 @@ internal fun PeopleScreen(
     val savedPeople = remember { mutableStateListOf<NeaRerPerson>() }
     var search by remember { mutableStateOf("") }
     var disconnectNotice by remember { mutableStateOf("") }
+    var directoryNotice by remember { mutableStateOf("") }
     var previousConnectedPeers by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var showSavedPeople by remember { mutableStateOf(false) }
 
@@ -299,6 +300,10 @@ internal fun PeopleScreen(
             }
         }
 
+        if (directoryNotice.isNotBlank()) {
+            Text(directoryNotice, color = Color(0xFFFFC7A8), fontSize = 10.sp, modifier = Modifier.fillMaxWidth())
+        }
+
         if (disconnectNotice.isNotBlank()) {
             Surface(
                 color = Color(0xFF382A2A),
@@ -396,10 +401,18 @@ internal fun PeopleScreen(
                                             fontSize = 10.sp,
                                             fontWeight = FontWeight.Bold,
                                             modifier = Modifier.sizeIn(minWidth = 56.dp, minHeight = 48.dp).clickable {
-                                                if (saved) NeaRerPeopleDirectory.forget(context, normalizedId)
-                                                else NeaRerPeopleDirectory.savePerson(context, normalizedId, peerName, avatarId = hybridPeerAvatarIds[endpointId])
-                                                savedPeople.clear()
-                                                savedPeople.addAll(NeaRerPeopleDirectory.saved(context))
+                                                val changed = if (saved) {
+                                                    NeaRerPeopleDirectory.forget(context, normalizedId)
+                                                } else {
+                                                    NeaRerPeopleDirectory.savePerson(context, normalizedId, peerName, avatarId = hybridPeerAvatarIds[endpointId])
+                                                }
+                                                if (changed) {
+                                                    directoryNotice = ""
+                                                    savedPeople.clear()
+                                                    savedPeople.addAll(NeaRerPeopleDirectory.saved(context))
+                                                } else {
+                                                    directoryNotice = if (saved) "Could not remove this person. Please try again." else "Could not save this person. Your saved list was not changed."
+                                                }
                                             }.padding(horizontal = 5.dp, vertical = 3.dp)
                                         )
                                     }
@@ -510,9 +523,13 @@ internal fun PeopleScreen(
                                 Spacer(Modifier.weight(1f))
                                 Text("Remove", color = NeaRerPalette.TextMuted, fontSize = 10.sp, fontWeight = FontWeight.Medium,
                                     modifier = Modifier.sizeIn(minWidth = 64.dp, minHeight = 48.dp).clickable {
-                                        NeaRerPeopleDirectory.forget(context, person.peerId)
-                                        savedPeople.clear()
-                                        savedPeople.addAll(NeaRerPeopleDirectory.saved(context))
+                                        if (NeaRerPeopleDirectory.forget(context, person.peerId)) {
+                                            directoryNotice = ""
+                                            savedPeople.clear()
+                                            savedPeople.addAll(NeaRerPeopleDirectory.saved(context))
+                                        } else {
+                                            directoryNotice = "Could not remove this person. Please try again."
+                                        }
                                     }.padding(horizontal = 6.dp, vertical = 5.dp))
                             }
                         }
