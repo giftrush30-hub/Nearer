@@ -720,7 +720,7 @@ internal fun OnlineChatsScreen(
             }
             NeaRerChatComposer(
                 value = draft,
-                onValueChange = { draft = it.take(4000) },
+                onValueChange = { onDraftChange(it.take(4000)) },
                 enabled = !busy && myUserId.isNotBlank(),
                 sendEnabled = !busy && myUserId.isNotBlank() && draft.isNotBlank(),
                 placeholder = if (myUserId.isBlank()) "Getting your account ready…" else "Write a message…",
