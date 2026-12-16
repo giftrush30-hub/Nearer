@@ -750,6 +750,12 @@ internal object IncomingFilePayloadPolicy {
             notifyMeshRoutesChanged()
             pauseOutgoingFilesForEndpoint(id)
             pauseHyperStreamsForEndpoint(id)
+            pendingIncomingConsents.entries.filter { it.value.endpointId == id }.forEach {
+                pendingIncomingConsents.remove(it.key, it.value)
+            }
+            approvedIncomingConsents.entries.filter { it.value.endpointId == id }.forEach {
+                approvedIncomingConsents.remove(it.key, it.value)
+            }
             val details = synchronized(names) { (stableIds.remove(id).orEmpty()) to (names.remove(id) ?: "Nearby NeaRer user") }
             streamCapablePeers.remove(details.first)
             if (wasAuthenticated && empty) listener.onDisconnected(id, details.first, details.second)
@@ -2261,17 +2267,17 @@ internal object IncomingFilePayloadPolicy {
     private fun handleHyperStreamMetadata(endpointId: String, raw: ByteArray) {
         val peerId = synchronized(names) { stableIds[endpointId].orEmpty() }
         val metadata = runCatching { TransferResumeStreamMetadataCodec.decode(raw) }.getOrNull() ?: return
-        if (!hasApprovedIncomingConsent(
-                endpointId, peerId, metadata.transferId, metadata.item.displayName,
-                metadata.item.sizeBytes, metadata.sha256
-            )) {
-            listener.onFileStatus("A resumable file arrived without current approval. It was rejected.")
-            return
-        }
-        // If the receiver committed the file but the sender died before seeing its
-        // receipt, answer the retried metadata without creating a duplicate file.
+        // A previously verified transfer may safely re-issue its receipt even after
+        // the original approval window expired; it must never create another copy.
         if (verifiedTransferStore.containsVerified(peerId, metadata)) {
             sendHyperTransferCompletionReceipt(endpointId, metadata.payloadId, metadata, saved = true)
+            return
+        }
+        if (!hasApprovedIncomingConsent(
+                endpointId, peerId, metadata.transferId, metadata.item.displayName,
+                metadata.item.sizeBytes, metadata.wholeFileSha256
+            )) {
+            listener.onFileStatus("A resumable file arrived without current approval. It was rejected.")
             return
         }
         val result = streamController.recordMetadata(endpointId, peerId, raw)
