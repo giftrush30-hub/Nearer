@@ -2905,6 +2905,7 @@ internal object IncomingFilePayloadPolicy {
                 } else null
             }
             if (timeoutState != null) {
+                if (timeoutState) removeEndpointProfile(id)
                 connectionRequestTimeouts.remove(id)
                 connectionTimingMeter.cancel(id)
                 onFailure?.invoke()
@@ -2918,16 +2919,17 @@ internal object IncomingFilePayloadPolicy {
             client.requestConnection(encodedName(), id, lifecycle)
                 .addOnFailureListener {
                     clearConnectionRequestTimeout(id)
-                    val failed = synchronized(authenticationLock) {
-                        if (connectionRequestTracker.isAccepted(id)) false
+                    val failureState = synchronized(authenticationLock) {
+                        if (connectionRequestTracker.isAccepted(id)) false to false
                         else {
                             val finished = connectionRequestTracker.finish(id)
                             if (finished) endedEndpoints.add(id)
-                            finished
+                            finished to lostDiscoveryEndpoints.remove(id)
                         }
                     }
                     connectionTimingMeter.cancel(id)
-                    if (failed) {
+                    if (failureState.first) {
+                        if (failureState.second) removeEndpointProfile(id)
                         onFailure?.invoke()
                         listener.onStatus("Connection request failed: ${it.localizedMessage ?: "try again"}")
                     }
@@ -2935,13 +2937,14 @@ internal object IncomingFilePayloadPolicy {
             return true
         } catch (error: Exception) {
             clearConnectionRequestTimeout(id)
-            val failed = synchronized(authenticationLock) {
+            val failureState = synchronized(authenticationLock) {
                 val finished = connectionRequestTracker.finish(id)
                 if (finished) endedEndpoints.add(id)
-                finished
+                finished to lostDiscoveryEndpoints.remove(id)
             }
             connectionTimingMeter.cancel(id)
-            if (failed) {
+            if (failureState.first) {
+                if (failureState.second) removeEndpointProfile(id)
                 onFailure?.invoke()
                 listener.onStatus("Connection request failed: ${error.localizedMessage ?: "try again"}")
             }
