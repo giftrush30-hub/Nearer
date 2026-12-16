@@ -6,6 +6,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
+import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -19,12 +20,16 @@ class NeaRerChatBackupTest {
     @Before fun setUp() {
         context = ApplicationProvider.getApplicationContext()
         context.getSharedPreferences("nearer_local", Context.MODE_PRIVATE).edit().clear().commit()
+        ChatHistoryStorage.cipher = TestChatHistoryCipher
     }
+
+    @After fun tearDown() { ChatHistoryStorage.resetCipher() }
 
     @Test fun backupRestoresPortableChatHistoryAndPreservesCurrentMessages() {
         val preferences = context.getSharedPreferences("nearer_local", Context.MODE_PRIVATE)
         preferences.edit().putString("messages", JSONArray().put(message("old")).toString()).commit()
         val archive = NeaRerChatBackup.create(context, password)
+        assertEquals(true, ChatHistoryStorage.isEncrypted(preferences.getString("messages", null)))
         preferences.edit().putString("messages", JSONArray().put(message("new")).toString()).commit()
 
         val result = NeaRerChatBackup.restore(context, archive, password)
@@ -87,4 +92,15 @@ class NeaRerChatBackupTest {
         .put("id", id).put("body", body).put("outgoing", true).put("delivery", "Sent")
         .put("timestamp", 123456789L).put("conversationId", "peer-1")
         .put("conversationName", "Friend")
+}
+
+
+private object TestChatHistoryCipher : ChatHistoryCipher {
+    override fun encrypt(context: Context, plaintext: ByteArray): String =
+        "v1:" + java.util.Base64.getEncoder().encodeToString(plaintext)
+
+    override fun decrypt(context: Context, stored: String): ByteArray? =
+        runCatching { java.util.Base64.getDecoder().decode(stored.removePrefix("v1:")) }
+            .getOrNull()
+            ?.takeIf { stored.startsWith("v1:") }
 }
