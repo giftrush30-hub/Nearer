@@ -62,6 +62,14 @@ class AppSharePackageFilesPolicyTest {
         assertNull(AppSharePackageFilesPolicy.readablePackageFiles(missingBase, emptyList()))
     }
     @Test
+    fun cleanupOnlyRecognizesUuidPreparedDirectories() {
+        assertTrue(AppShareCacheCleanupPolicy.isPreparedDirectoryName("550e8400-e29b-41d4-a716-446655440000"))
+        assertFalse(AppShareCacheCleanupPolicy.isPreparedDirectoryName("outgoing"))
+        assertFalse(AppShareCacheCleanupPolicy.isPreparedDirectoryName("incoming"))
+        assertFalse(AppShareCacheCleanupPolicy.isPreparedDirectoryName("nearer-folder-shares"))
+    }
+
+    @Test
     fun cacheCleanupExpiresOnlyAfterRetentionWindow() {
         val retention = AppShareCacheCleanupPolicy.DEFAULT_RETENTION_MILLIS
         val now = 10L * retention
