@@ -10,8 +10,8 @@ import java.io.File
  */
 internal object AppSharePackageFilesPolicy {
     fun readablePackageFiles(baseApk: File, splitApks: List<File>): List<File>? {
-        if (!baseApk.isFile || !baseApk.canRead()) return null
-        if (splitApks.any { !it.isFile || !it.canRead() }) return null
+        if (!baseApk.isFile || !baseApk.canRead() || baseApk.length() <= 0L) return null
+        if (splitApks.any { !it.isFile || !it.canRead() || it.length() <= 0L }) return null
         return (listOf(baseApk) + splitApks).distinctBy { it.absolutePath }
     }
 }
