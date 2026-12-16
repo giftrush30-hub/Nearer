@@ -410,7 +410,7 @@ internal fun PeopleScreen(
                                 }
                             }
                             Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                if (normalizedId != null) {
+                                if (directlyConnected && normalizedId != null) {
                                     val saved = savedPeople.any { it.peerId == normalizedId }
                                     if (saved || NeaRerPeopleDirectoryPolicy.maySaveFromNearbyCard(stableId, directlyConnected)) {
                                         Text(
