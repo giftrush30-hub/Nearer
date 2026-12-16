@@ -315,12 +315,12 @@ class MainActivity : ComponentActivity() {
                 }
             }
             override fun onFound(id: String, name: String, stableId: String) { runOnUiThread {
-                val savedName = NeaRerPeopleDirectory.find(this@MainActivity, stableId)?.displayName
                 if (stableId.isNotBlank()) hybridPeerStableIds[id] = stableId
-                hybridPeers[id] = savedName ?: name
+                // Endpoint advertisements are not authenticated yet. Never use an
+                // advertised ID to borrow a saved person's name or update their
+                // persistent presence before the signed handshake succeeds.
+                hybridPeers[id] = name
                 if (stableId.isNotBlank()) {
-                    NeaRerPeopleDirectory.recordDiscovery(this@MainActivity, stableId, name, hybridPeerAvatarIds[id])
-                    recentlySeenPeers.remove(stableId)
                     // Only identities whose cryptographic key was trusted in an
                     // earlier in-person pairing are reconnected automatically.
                     // First-time peers still require the existing comparison/approval.
@@ -349,18 +349,13 @@ class MainActivity : ComponentActivity() {
                 // onLost represents discovery-only or unverified endpoint loss.
                 // Authenticated disconnects use onDisconnected so peer-wide cleanup
                 // can account for the other live endpoints of the same stable identity.
-                val wasDirectlyConnected = connectedNearbyPeers.remove(id) != null
-                val name = hybridPeers.remove(id)
+                // This callback is for discovery-only/unverified endpoints. It
+                // must not change a saved person's authenticated presence, contact
+                // disclosure state or recently-seen identity record.
+                connectedNearbyPeers.remove(id)
+                hybridPeers.remove(id)
                 hybridPeerAvatarIds.remove(id)
                 hybridPeerStableIds.remove(id)
-                if (stableId.isNotBlank()) {
-                    requeueInFlightChatMessages(stableId)
-                    NeaRerPeopleDirectory.markEndpointLost(this@MainActivity, stableId, wasDirectlyConnected)
-                    contactIdentityPeerOptIns.remove(stableId)
-                    contactIdentitySentForMutualOptIn.remove(stableId)
-                    verifiedPeerPhoneNumbers.remove(stableId)
-                }
-                if (name != null) recordRecentlySeen(stableId.ifBlank { id }, name)
                 if (pendingHybridEndpoint == id) {
                     pendingHybridEndpoint = null
                     incomingRequesterName = null
@@ -401,6 +396,8 @@ class MainActivity : ComponentActivity() {
                     val savedName = NeaRerPeopleDirectory.find(this@MainActivity, stableId)?.displayName
                     val canonicalName = savedName ?: name
                     connectedNearbyPeers[id] = canonicalName
+                    hybridPeers[id] = canonicalName
+                    recentlySeenPeers.remove(stableId)
                     if (selectedMeshRecipientId == null) {
                         selectedMeshRecipientId = NeaRerIdentity.normalize(stableId)
                     }
