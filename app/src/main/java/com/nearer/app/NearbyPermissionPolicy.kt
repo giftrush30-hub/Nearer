@@ -14,6 +14,13 @@ internal object NearbyPermissionPolicy {
         if (sdkInt >= 33) Manifest.permission.NEARBY_WIFI_DEVICES
         else Manifest.permission.ACCESS_FINE_LOCATION
 
+    fun bluetoothPermissions(sdkInt: Int): List<String> =
+        if (sdkInt >= 31) listOf(
+            Manifest.permission.BLUETOOTH_SCAN,
+            Manifest.permission.BLUETOOTH_ADVERTISE,
+            Manifest.permission.BLUETOOTH_CONNECT
+        ) else emptyList()
+
     fun runtimePermissions(sdkInt: Int): List<String> =
         requiredPermissions(sdkInt, bluetoothEnabled = true, wifiEnabled = true)
 
@@ -30,11 +37,7 @@ internal object NearbyPermissionPolicy {
     ): List<String> {
         if (!bluetoothEnabled && !wifiEnabled) return emptyList()
         return buildList {
-            if (sdkInt >= 31) {
-                add(Manifest.permission.BLUETOOTH_SCAN)
-                add(Manifest.permission.BLUETOOTH_ADVERTISE)
-                add(Manifest.permission.BLUETOOTH_CONNECT)
-            }
+            addAll(bluetoothPermissions(sdkInt))
             if (sdkInt < 31) {
                 add(Manifest.permission.ACCESS_FINE_LOCATION)
             } else if (wifiEnabled) {
