@@ -128,20 +128,24 @@ internal class WifiDirectTcpTransferEngine(
             var received = 0L
             FileOutputStream(part).use { fileOutput ->
                 val buffered = BufferedOutputStream(fileOutput, bufferBytes)
-                val buffer = ByteArray(bufferBytes)
-                while (received < size) {
-                    cancellation.check()
-                    val wanted = minOf(buffer.size.toLong(), size - received).toInt()
-                    val count = input.read(buffer, 0, wanted)
-                    if (count < 0) throw EOFException("Connection ended before file completed")
-                    if (count == 0) continue
-                    buffered.write(buffer, 0, count); digest.update(buffer, 0, count); received += count
-                    progressReporter.report(received, size, listener)
+                try {
+                    val buffer = ByteArray(bufferBytes)
+                    while (received < size) {
+                        cancellation.check()
+                        val wanted = minOf(buffer.size.toLong(), size - received).toInt()
+                        val count = input.read(buffer, 0, wanted)
+                        if (count < 0) throw EOFException("Connection ended before file completed")
+                        if (count == 0) continue
+                        buffered.write(buffer, 0, count); digest.update(buffer, 0, count); received += count
+                        progressReporter.report(received, size, listener)
+                    }
+                    // A successful ACK means the completed file has been flushed to
+                    // durable storage, not merely moved while bytes remain buffered.
+                    buffered.flush()
+                    fileOutput.fd.sync()
+                } finally {
+                    runCatching { buffered.close() }
                 }
-                // A successful ACK means the completed file has been flushed to
-                // durable storage, not merely moved while bytes remain buffered.
-                buffered.flush()
-                fileOutput.fd.sync()
             }
             progressReporter.report(received, size, listener, force = true)
             val expectedHash = ByteArray(SHA256_BYTES); input.readFully(expectedHash)
@@ -282,21 +286,25 @@ internal class WifiDirectTcpTransferEngine(
             var received = 0L
             FileOutputStream(part).use { fileOutput ->
                 val buffered = BufferedOutputStream(fileOutput, bufferBytes)
-                while (received < size) {
-                    cancellation.check()
-                    val record = channel.readRecord(input)
-                    if (record.isEmpty() || record.size.toLong() > size - received) {
-                        throw IOException("Invalid encrypted file chunk length")
+                try {
+                    while (received < size) {
+                        cancellation.check()
+                        val record = channel.readRecord(input)
+                        if (record.isEmpty() || record.size.toLong() > size - received) {
+                            throw IOException("Invalid encrypted file chunk length")
+                        }
+                        buffered.write(record)
+                        digest.update(record)
+                        received += record.size
+                        progressReporter.report(received, size, listener)
                     }
-                    buffered.write(record)
-                    digest.update(record)
-                    received += record.size
-                    progressReporter.report(received, size, listener)
+                    // Do not acknowledge a file until all verified bytes are flushed
+                    // through the filesystem before the temporary file is published.
+                    buffered.flush()
+                    fileOutput.fd.sync()
+                } finally {
+                    runCatching { buffered.close() }
                 }
-                // Do not acknowledge a file until all verified bytes are flushed
-                // through the filesystem before the temporary file is published.
-                buffered.flush()
-                fileOutput.fd.sync()
             }
             progressReporter.report(received, size, listener, force = true)
             val receivedHash = channel.readRecord(input)
