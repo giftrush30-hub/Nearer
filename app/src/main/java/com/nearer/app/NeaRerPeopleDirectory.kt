@@ -130,7 +130,7 @@ internal object NeaRerPeopleDirectory {
             old, id, displayName, nowMillis, saveConnection = true, avatarId = avatarId
         ) ?: return false
         if (index >= 0) entries[index] = merged else entries.add(merged)
-        return write(context, entries, persistImmediately = false)
+        return write(context, entries)
     }
 
     /** A successful authenticated connection creates or refreshes the saved person. */
