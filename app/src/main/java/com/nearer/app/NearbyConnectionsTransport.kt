@@ -250,7 +250,16 @@ internal object IncomingFilePayloadPolicy {
     }
 }
 
-    private data class FileMeta(val endpointId: String, val name: String, val size: Long, val sha256: String = "")
+    private data class FileMeta(
+        val endpointId: String, val name: String, val size: Long,
+        val sha256: String = "", val transferId: String = ""
+    )
+    private data class IncomingConsentRecord(
+        val endpointId: String,
+        val peerId: String,
+        val offer: HyperTransferTcpOfferCodec.Offer,
+        val expiresAtMillis: Long
+    )
     private data class OutgoingFile(
         @Volatile var endpointId: String,
         val stablePeerId: String,
@@ -266,6 +275,8 @@ internal object IncomingFilePayloadPolicy {
         @Volatile var consentTimeout: Runnable? = null
     )
     private val incomingMetadata = ConcurrentHashMap<Long, FileMeta>()
+    private val pendingIncomingConsents = ConcurrentHashMap<String, IncomingConsentRecord>()
+    private val approvedIncomingConsents = ConcurrentHashMap<String, IncomingConsentRecord>()
     private val incomingPeerIds = ConcurrentHashMap<Long, String>()
     private val incomingPayloadEndpoints = ConcurrentHashMap<Long, String>()
     private val incomingPayloads = ConcurrentHashMap<Long, Payload>()
@@ -1951,7 +1962,18 @@ internal object IncomingFilePayloadPolicy {
             if (offer == null || NeaRerIdentity.normalize(peerId) == null) {
                 listener.onFileStatus("An invalid HyperTransfer file offer was rejected.")
             } else {
-                listener.onIncomingHyperTransferOffer(endpointId, peerId, offer)
+                val record = IncomingConsentRecord(
+                    endpointId, peerId, offer, System.currentTimeMillis() + 90_000L
+                )
+                val previous = pendingIncomingConsents.putIfAbsent(offer.transferId, record)
+                if (previous == null || (
+                    previous.endpointId == endpointId && previous.peerId == peerId &&
+                    previous.offer == offer && previous.expiresAtMillis > System.currentTimeMillis()
+                )) {
+                    if (previous == null) listener.onIncomingHyperTransferOffer(endpointId, peerId, offer)
+                } else {
+                    listener.onFileStatus("A duplicate or conflicting file request was rejected.")
+                }
             }
             return
         }
@@ -1982,6 +2004,22 @@ internal object IncomingFilePayloadPolicy {
             }
             HyperTransferCompletionReceiptCodec.MAGIC -> handleHyperTransferCompletionReceipt(endpointId, controlBytes)
         }
+    }
+
+    private fun hasApprovedIncomingConsent(
+        endpointId: String, peerId: String, transferId: String,
+        name: String, size: Long, sha256: String
+    ): Boolean {
+        val record = approvedIncomingConsents[transferId] ?: return false
+        if (record.expiresAtMillis < System.currentTimeMillis() ||
+            record.endpointId != endpointId || record.peerId != peerId ||
+            record.offer.transferId != transferId ||
+            record.offer.name != name || record.offer.sizeBytes != size ||
+            !record.offer.sha256.equals(sha256, ignoreCase = true)) {
+            approvedIncomingConsents.remove(transferId, record)
+            return false
+        }
+        return true
     }
 
     private fun createNearbyConsentTransferId(
@@ -2155,9 +2193,17 @@ internal object IncomingFilePayloadPolicy {
         accepted: Boolean
     ): Boolean {
         val peerId = synchronized(names) { stableIds[endpointId].orEmpty() }
-        if (!authenticatedEndpoints.contains(endpointId) ||
+        val pending = pendingIncomingConsents[transferId] ?: return false
+        if (pending.endpointId != endpointId || pending.peerId != peerId ||
+            pending.expiresAtMillis < System.currentTimeMillis() ||
+            !authenticatedEndpoints.contains(endpointId) ||
             !synchronized(activeEndpoints) { activeEndpoints.contains(endpointId) } ||
-            NeaRerIdentity.normalize(peerId) == null) return false
+            NeaRerIdentity.normalize(peerId) == null) {
+            pendingIncomingConsents.remove(transferId, pending)
+            return false
+        }
+        if (accepted) approvedIncomingConsents[transferId] = pending
+        pendingIncomingConsents.remove(transferId, pending)
         return try {
             sendHyperTransferControl(
                 endpointId,
@@ -2215,6 +2261,13 @@ internal object IncomingFilePayloadPolicy {
     private fun handleHyperStreamMetadata(endpointId: String, raw: ByteArray) {
         val peerId = synchronized(names) { stableIds[endpointId].orEmpty() }
         val metadata = runCatching { TransferResumeStreamMetadataCodec.decode(raw) }.getOrNull() ?: return
+        if (!hasApprovedIncomingConsent(
+                endpointId, peerId, metadata.transferId, metadata.item.displayName,
+                metadata.item.sizeBytes, metadata.sha256
+            )) {
+            listener.onFileStatus("A resumable file arrived without current approval. It was rejected.")
+            return
+        }
         // If the receiver committed the file but the sender died before seeing its
         // receipt, answer the retried metadata without creating a duplicate file.
         if (verifiedTransferStore.containsVerified(peerId, metadata)) {
@@ -2493,11 +2546,18 @@ internal object IncomingFilePayloadPolicy {
                 val name = safeFileName(envelope.optString("name", "shared-file"))
                 val size = envelope.optLong("size", -1L)
                 val sha256 = envelope.optString("sha256", "").lowercase()
-                if (payloadId < 0L || size < 0L || (sha256.isNotEmpty() && !sha256.matches(Regex("[a-f0-9]{64}")))) {
+                val transferId = envelope.optString("transferId", "").lowercase()
+                if (payloadId < 0L || size < 0L ||
+                    !transferId.matches(Regex("^[a-f0-9]{64}$")) ||
+                    !sha256.matches(Regex("^[a-f0-9]{64}$"))) {
                     listener.onFileStatus("A nearby phone sent invalid file information. The transfer was ignored.")
                     return
                 }
                 val incomingPeerId = synchronized(names) { stableIds[endpointId].orEmpty() }
+                if (!hasApprovedIncomingConsent(endpointId, incomingPeerId, transferId, name, size, sha256)) {
+                    listener.onFileStatus("A file arrived without a current matching approval. It was rejected.")
+                    return
+                }
                 val previousPeerId = incomingPeerIds[payloadId].orEmpty()
                 if (previousPeerId.isNotBlank() && incomingPeerId.isNotBlank() && previousPeerId != incomingPeerId) {
                     listener.onFileStatus("A different nearby phone tried to replace this file's transfer details. The update was rejected.")
@@ -2534,7 +2594,7 @@ internal object IncomingFilePayloadPolicy {
                 val meter = transferSpeedMeters.computeIfAbsent(payloadId) { TransferSpeedMeter() }
                 if (existing != null) meter.reset()
                 val speed = meter.record(resumeOffset, size)
-                incomingMetadata[payloadId] = FileMeta(endpointId, name, size, acceptedHash)
+                incomingMetadata[payloadId] = FileMeta(endpointId, name, size, acceptedHash, transferId)
                 if (incomingPeerId.isNotBlank() || previousPeerId.isBlank()) {
                     incomingPeerIds[payloadId] = incomingPeerId
                 }
@@ -3820,7 +3880,8 @@ internal object IncomingFilePayloadPolicy {
             return
         }
         val metadata = JSONObject().put("kind", "file_meta").put("payloadId", payloadId)
-            .put("name", outgoing.name).put("size", outgoing.size).put("sha256", outgoing.sha256)
+            .put("name", outgoing.name).put("size", outgoing.size)
+            .put("sha256", outgoing.sha256).put("transferId", outgoing.transferId)
         client.sendPayload(endpointId, Payload.fromBytes(metadata.toString().toByteArray(Charsets.UTF_8)))
             .addOnSuccessListener {
                 outgoing.metadataReady = true
