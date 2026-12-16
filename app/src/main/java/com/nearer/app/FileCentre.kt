@@ -1407,52 +1407,85 @@ internal fun FileCentreScreen(
                 Text("↻", color = Gold, fontSize = 21.sp, fontWeight = FontWeight.Bold)
             }
         }
-        val categoryEntries = primaryCategories + if (showMoreCategories) secondaryCategories else emptyList()
-        val categoryChoices = categoryEntries.map { it to it.label } +
-            (null to if (showMoreCategories) "Less" else "More")
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            categoryChoices.chunked(categoryChoices.size.coerceAtLeast(1)).forEach { rowChoices ->
-                Row(
-                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    rowChoices.forEach { (entry, label) ->
-                        FilterChip(
-                            modifier = Modifier.weight(1f),
-                            selected = if (entry == null) showMoreCategories else category == entry,
-                            onClick = {
-                                if (entry == null) {
-                                    if (showMoreCategories && category in secondaryCategories) {
-                                        category = FileCentreCategory.ALL_FILES
-                                        showMoreCategories = false
-                                    } else {
-                                        showMoreCategories = !showMoreCategories
-                                    }
-                                } else {
-                                    category = entry
-                                    if (entry in secondaryCategories) showMoreCategories = true
-                                    if (entry == FileCentreCategory.CONTACTS) {
-                                        if (context.checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED) {
-                                            loading = true
-                                            scope.launch {
-                                                val contacts = withContext(Dispatchers.IO) {
-                                                    runCatching { AndroidFileCatalog.scanContacts(context) }.getOrDefault(emptyList())
+        val categoryEntries = primaryCategories + secondaryCategories
+        val categoryIcons = mapOf(
+            FileCentreCategory.ALL_FILES to "▦",
+            FileCentreCategory.PICTURES to "▧",
+            FileCentreCategory.VIDEOS to "▶",
+            FileCentreCategory.MUSIC to "♫",
+            FileCentreCategory.APPS to "◈",
+            FileCentreCategory.DOCUMENTS to "▤",
+            FileCentreCategory.OTHER to "⋯",
+            FileCentreCategory.DOWNLOADS to "↓",
+            FileCentreCategory.CONTACTS to "♙",
+            FileCentreCategory.FAVOURITES to "★",
+            FileCentreCategory.RECENT to "◷"
+        )
+        Text("Browse your files", color = White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+            val columns = if (maxWidth >= 420.dp) 3 else 2
+            Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                categoryEntries.chunked(columns).forEach { rowCategories ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(9.dp)
+                    ) {
+                        rowCategories.forEach { entry ->
+                            val selectedCategory = category == entry
+                            Surface(
+                                modifier = Modifier.weight(1f)
+                                    .height(76.dp)
+                                    .clickable {
+                                        category = entry
+                                        if (entry == FileCentreCategory.CONTACTS) {
+                                            if (context.checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED) {
+                                                loading = true
+                                                scope.launch {
+                                                    val contacts = withContext(Dispatchers.IO) {
+                                                        runCatching { AndroidFileCatalog.scanContacts(context) }.getOrDefault(emptyList())
+                                                    }
+                                                    items.removeAll { it.category == FileCentreCategory.CONTACTS }
+                                                    items.addAll(contacts)
+                                                    loading = false
+                                                    notice = "Loaded " + contacts.size + " contacts. Select the people you want to share."
                                                 }
-                                                items.removeAll { it.category == FileCentreCategory.CONTACTS }
-                                                items.addAll(contacts)
-                                                loading = false
-                                                notice = "Loaded " + contacts.size + " contacts. Select the people you want to share."
+                                            } else {
+                                                notice = "Allow contacts access only if you want to share contacts. NeaRer will not upload them."
                                             }
-                                        } else {
-                                            notice = "Allow contacts access only if you want to share contacts. NeaRer will not upload them."
                                         }
-                                    }
+                                    },
+                                shape = RoundedCornerShape(16.dp),
+                                color = if (selectedCategory) Gold.copy(alpha = 0.16f) else Panel,
+                                border = BorderStroke(
+                                    if (selectedCategory) 1.5.dp else 1.dp,
+                                    if (selectedCategory) Gold else White.copy(alpha = 0.08f)
+                                )
+                            ) {
+                                Column(
+                                    modifier = Modifier.fillMaxSize().padding(horizontal = 10.dp, vertical = 9.dp),
+                                    verticalArrangement = Arrangement.SpaceBetween,
+                                    horizontalAlignment = Alignment.Start
+                                ) {
+                                    Text(
+                                        categoryIcons[entry] ?: "•",
+                                        color = if (selectedCategory) Gold else Mint,
+                                        fontSize = 21.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Text(
+                                        entry.label,
+                                        color = if (selectedCategory) Gold else White,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1
+                                    )
                                 }
-                            },
-                            label = { Text(label, fontSize = 10.sp, maxLines = 1) }
-                        )
+                            }
+                        }
+                        repeat(columns - rowCategories.size) {
+                            Spacer(Modifier.weight(1f))
+                        }
                     }
-                    repeat(4 - rowChoices.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
         }
