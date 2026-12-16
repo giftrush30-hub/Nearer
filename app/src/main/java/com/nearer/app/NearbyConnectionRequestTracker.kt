@@ -2,8 +2,9 @@ package com.nearer.app
 
 /**
  * Suppresses simultaneous manual connection requests to the same endpoint or
- * stable peer identity. The reservation is released only when the request fails,
- * the handshake completes, or the endpoint is lost.
+ * stable peer identity. The reservation is released when the request fails,
+ * the handshake completes, the endpoint disconnects, or the request times out.
+ * A discovery miss alone does not cancel an in-flight connection attempt.
  */
 internal class NearbyConnectionRequestTracker {
     private val pendingByEndpoint = HashMap<String, String?>()
