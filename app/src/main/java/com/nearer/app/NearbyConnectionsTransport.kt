@@ -260,7 +260,10 @@ internal object IncomingFilePayloadPolicy {
         val temporarySourceFile: java.io.File? = null,
         @Volatile var sha256: String = "",
         @Volatile var metadataReady: Boolean = false,
-        @Volatile var awaitingResume: Boolean = false
+        @Volatile var awaitingResume: Boolean = false,
+        @Volatile var transferId: String = "",
+        @Volatile var awaitingConsent: Boolean = true,
+        @Volatile var consentTimeout: Runnable? = null
     )
     private val incomingMetadata = ConcurrentHashMap<Long, FileMeta>()
     private val incomingPeerIds = ConcurrentHashMap<Long, String>()
@@ -278,6 +281,8 @@ internal object IncomingFilePayloadPolicy {
         val sha256: String,
         val prepared: NearbyStreamPayloadBridge.PreparedOutgoingStream,
         @Volatile var awaitingDecision: Boolean = true,
+        @Volatile var awaitingConsent: Boolean = true,
+        @Volatile var consentTimeout: Runnable? = null,
         @Volatile var timeout: Runnable? = null,
         @Volatile var retryCount: Int = 0,
         @Volatile var resumedFromBytes: Long = 0L,
@@ -1953,6 +1958,7 @@ internal object IncomingFilePayloadPolicy {
         if (HyperTransferTcpOfferCodec.isDecision(controlBytes)) {
             val decision = runCatching { HyperTransferTcpOfferCodec.decodeDecision(controlBytes) }.getOrNull()
             if (decision != null && NeaRerIdentity.normalize(peerId) != null) {
+                handleOutgoingConsentDecision(endpointId, peerId, decision)
                 listener.onHyperTransferOfferDecision(endpointId, peerId, decision)
             }
             return
@@ -1976,6 +1982,151 @@ internal object IncomingFilePayloadPolicy {
             }
             HyperTransferCompletionReceiptCodec.MAGIC -> handleHyperTransferCompletionReceipt(endpointId, controlBytes)
         }
+    }
+
+    private fun createNearbyConsentTransferId(
+        endpointId: String, peerId: String, payloadId: Long, name: String, size: Long, sha256: String
+    ): String {
+        val material = listOf(localStableId, peerId, endpointId, payloadId, name, size, sha256).joinToString("|")
+        val digest = MessageDigest.getInstance("SHA-256").digest(material.toByteArray(Charsets.UTF_8))
+        val hex = "0123456789abcdef"
+        return buildString(64) {
+            digest.forEach { byte ->
+                val value = byte.toInt() and 0xff
+                append(hex[value ushr 4])
+                append(hex[value and 0x0f])
+            }
+        }
+    }
+
+    private fun requestLegacyFileConsent(payloadId: Long, outgoing: OutgoingFile) {
+        val endpointId = outgoing.endpointId
+        if (outgoing.sha256.isBlank() || outgoing.transferId.isBlank() ||
+            !authenticatedEndpoints.contains(endpointId) ||
+            !synchronized(activeEndpoints) { activeEndpoints.contains(endpointId) }) {
+            listener.onFileTransferFailed(endpointId, outgoing.name, "Secure file approval could not be requested.")
+            return
+        }
+        outgoing.awaitingConsent = true
+        val sent = sendHyperTransferTcpOffer(
+            endpointId,
+            HyperTransferTcpOfferCodec.Offer(
+                outgoing.transferId, outgoing.name, outgoing.size, outgoing.sha256
+            )
+        )
+        if (!sent) {
+            listener.onFileTransferFailed(endpointId, outgoing.name, "Secure file approval could not be delivered.")
+            outgoingFiles.remove(payloadId, outgoing)
+            runCatching { outgoing.payload.close() }
+            outgoing.temporarySourceFile?.delete()
+            return
+        }
+        outgoing.consentTimeout?.let(deliveryHandler::removeCallbacks)
+        val timeout = Runnable {
+            if (outgoing.awaitingConsent && outgoingFiles.remove(payloadId, outgoing)) {
+                outgoing.awaitingConsent = false
+                runCatching { client.cancelPayload(payloadId) }
+                runCatching { outgoing.payload.close() }
+                outgoing.temporarySourceFile?.delete()
+                transferSpeedMeters.remove(payloadId)
+                listener.onFileTransferFailed(endpointId, outgoing.name, "The recipient did not respond to the file request.")
+            }
+        }
+        outgoing.consentTimeout = timeout
+        deliveryHandler.postDelayed(timeout, 90_000L)
+        listener.onFileStatus("Waiting for the recipient to approve ${outgoing.name}…")
+    }
+
+    private fun requestHyperStreamConsent(state: OutgoingHyperStream) {
+        val endpointId = state.endpointId
+        if (endpointId.isBlank() || !authenticatedEndpoints.contains(endpointId) ||
+            !synchronized(activeEndpoints) { activeEndpoints.contains(endpointId) }) {
+            listener.onFileStatus("Waiting for a secure connection before requesting file approval.")
+            return
+        }
+        state.awaitingConsent = true
+        val sent = sendHyperTransferTcpOffer(
+            endpointId,
+            HyperTransferTcpOfferCodec.Offer(
+                state.transferId, state.name, state.item.sizeBytes, state.sha256
+            )
+        )
+        if (!sent) {
+            listener.onFileStatus("The secure file approval request could not be sent. The file remains queued.")
+            return
+        }
+        state.consentTimeout?.let(deliveryHandler::removeCallbacks)
+        val timeout = Runnable {
+            if (state.awaitingConsent && outgoingHyperStreams.remove(state.prepared.payloadId, state)) {
+                state.awaitingConsent = false
+                state.prepared.close()
+                state.sourceFile.delete()
+                outgoingHyperStore.remove(state.transferId)
+                transferSpeedMeters.remove(state.prepared.payloadId)
+                listener.onFileTransferFailed(endpointId, state.name, "The recipient did not respond to the file request.")
+            }
+        }
+        state.consentTimeout = timeout
+        deliveryHandler.postDelayed(timeout, 90_000L)
+        listener.onFileStatus("Waiting for the recipient to approve ${state.name}…")
+    }
+
+    private fun handleOutgoingConsentDecision(
+        endpointId: String, peerId: String, decision: HyperTransferTcpOfferCodec.Decision
+    ) {
+        val legacyEntry = outgoingFiles.entries.firstOrNull {
+            it.value.transferId == decision.transferId &&
+                it.value.endpointId == endpointId && it.value.stablePeerId == peerId &&
+                it.value.awaitingConsent
+        }
+        if (legacyEntry != null) {
+            val (payloadId, outgoing) = legacyEntry
+            outgoing.consentTimeout?.let(deliveryHandler::removeCallbacks)
+            outgoing.consentTimeout = null
+            if (!decision.accepted) {
+                outgoing.awaitingConsent = false
+                outgoingFiles.remove(payloadId, outgoing)
+                runCatching { client.cancelPayload(payloadId) }
+                runCatching { outgoing.payload.close() }
+                outgoing.temporarySourceFile?.delete()
+                transferSpeedMeters.remove(payloadId)
+                listener.onFileTransferFailed(endpointId, outgoing.name, "The recipient declined this file.")
+                return
+            }
+            outgoing.awaitingConsent = false
+            listener.onFileStatus("The recipient approved ${outgoing.name}. Sending the file…")
+            sendPreparedFile(payloadId, outgoing)
+            return
+        }
+
+        val stream = outgoingHyperStreams.values.firstOrNull {
+            it.transferId == decision.transferId && it.endpointId == endpointId &&
+                it.stablePeerId == peerId && it.awaitingConsent
+        } ?: return
+        stream.consentTimeout?.let(deliveryHandler::removeCallbacks)
+        stream.consentTimeout = null
+        if (!decision.accepted) {
+            stream.awaitingConsent = false
+            outgoingHyperStreams.remove(stream.prepared.payloadId, stream)
+            stream.timeout?.let(deliveryHandler::removeCallbacks)
+            stream.prepared.close()
+            stream.sourceFile.delete()
+            outgoingHyperStore.remove(stream.transferId)
+            transferSpeedMeters.remove(stream.prepared.payloadId)
+            listener.onFileTransferFailed(endpointId, stream.name, "The recipient declined this file.")
+            return
+        }
+        stream.awaitingConsent = false
+        val metadata = TransferResumeStreamMetadataCodec.Metadata(
+            stream.prepared.payloadId, stream.transferId, stream.item, null, stream.sha256
+        )
+        sendHyperTransferControl(
+            endpointId,
+            TransferResumeStreamMetadataCodec.encode(metadata),
+            onFailure = { fallbackHyperStreamToFile(stream) }
+        )
+        armHyperStreamTimeout(stream)
+        listener.onFileStatus("The recipient approved ${stream.name}. Preparing the verified transfer…")
     }
 
     /** Sends an offer only over the already authenticated and encrypted Nearby control channel. */
@@ -2400,11 +2551,10 @@ internal object IncomingFilePayloadPolicy {
                     outgoing.stablePeerId != requesterStableId || offset < 0L || offset > outgoing.size) return
                 outgoing.endpointId = endpointId
                 outgoing.awaitingResume = false
-                val resumedMeter = transferSpeedMeters.computeIfAbsent(payloadId) { TransferSpeedMeter() }
-                resumedMeter.reset()
-                val resumedSpeed = resumedMeter.record(offset, outgoing.size)
-                listener.onFileTransferUpdate(endpointId, payloadId, outgoing.name, offset, outgoing.size, false, resumedSpeed)
-                sendPreparedFile(payloadId, outgoing, offset)
+                // A reconnect is a new receive session: request fresh approval before
+                // resending metadata or resuming any payload bytes.
+                outgoing.awaitingConsent = true
+                requestLegacyFileConsent(payloadId, outgoing)
                 return
             }
             if (envelope.optString("kind") == "file_resume_request") {
@@ -3059,15 +3209,7 @@ internal object IncomingFilePayloadPolicy {
                 val initialSpeed = transferSpeedMeters.computeIfAbsent(payloadId) { TransferSpeedMeter() }
                     .record(0L, item.sizeBytes)
                 listener.onFileTransferUpdate(endpointId, payloadId, name, 0L, item.sizeBytes, false, initialSpeed)
-                val metadata = TransferResumeStreamMetadataCodec.Metadata(
-                    payloadId, transferId, item, null, copied.sha256
-                )
-                sendHyperTransferControl(
-                    endpointId,
-                    TransferResumeStreamMetadataCodec.encode(metadata),
-                    onFailure = { fallbackHyperStreamToFile(state) }
-                )
-                armHyperStreamTimeout(state)
+                requestHyperStreamConsent(state)
             } catch (error: Exception) {
                 preparingHyperStreams.remove(payloadId)
                 val wasCancelled = cancelledOutgoingPreparations.remove(payloadId)
@@ -3131,6 +3273,8 @@ internal object IncomingFilePayloadPolicy {
             state.item.sizeBytes, filePayload, state.sourceFile
         )
         legacy.sha256 = state.sha256
+        legacy.transferId = state.transferId
+        legacy.awaitingConsent = false
         outgoingFiles[filePayload.id] = legacy
         listener.onFileStatus("Using standard file transfer with this nearby phone.")
         sendPreparedFile(filePayload.id, legacy)
@@ -3196,21 +3340,12 @@ internal object IncomingFilePayloadPolicy {
             prepared.payload.setSensitive(true)
             transferSpeedMeters.remove(previous.prepared.payloadId)
             previous.prepared.close()
-            val next = previous.copy(endpointId = endpointId, prepared = prepared, awaitingDecision = true, timeout = null)
-            outgoingHyperStreams[prepared.payloadId] = next
-            val metadata = TransferResumeStreamMetadataCodec.Metadata(
-                prepared.payloadId, next.transferId, next.item, null, next.sha256
+            val next = previous.copy(
+                endpointId = endpointId, prepared = prepared, awaitingDecision = true,
+                awaitingConsent = true, consentTimeout = null, timeout = null
             )
-            try {
-                sendHyperTransferControl(
-                    endpointId,
-                    TransferResumeStreamMetadataCodec.encode(metadata),
-                    onFailure = { fallbackHyperStreamToFile(next) }
-                )
-                armHyperStreamTimeout(next)
-            } catch (_: Exception) {
-                fallbackHyperStreamToFile(next)
-            }
+            outgoingHyperStreams[prepared.payloadId] = next
+            requestHyperStreamConsent(next)
         }
     }
 
@@ -3647,7 +3782,10 @@ internal object IncomingFilePayloadPolicy {
                     if (!synchronized(activeEndpoints) { activeEndpoints.contains(endpointId) }) {
                         throw IllegalStateException("Nearby connection ended before transfer started")
                     }
-                    sendPreparedFile(id, outgoing)
+                    outgoing.transferId = createNearbyConsentTransferId(
+                        endpointId, peerStableId, id, name, size, sha256
+                    )
+                    requestLegacyFileConsent(id, outgoing)
                 } catch (error: Exception) {
                     outgoingFiles.remove(id)
                     transferSpeedMeters.remove(id)
@@ -3669,6 +3807,7 @@ internal object IncomingFilePayloadPolicy {
 
     private fun sendPreparedFile(payloadId: Long, outgoing: OutgoingFile, resumeOffset: Long = 0L) {
         val endpointId = outgoing.endpointId
+        if (outgoing.awaitingConsent) return
         if (endpointId.isBlank() || !authenticatedEndpoints.contains(endpointId) ||
             !synchronized(activeEndpoints) { activeEndpoints.contains(endpointId) }) {
             outgoing.awaitingResume = true
