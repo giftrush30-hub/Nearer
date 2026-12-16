@@ -57,6 +57,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.io.File
+import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.coroutineScope
@@ -101,6 +102,8 @@ internal fun OnlineChatsScreen(
     var selectedConversationTitle by remember(initialConversationTitle) { mutableStateOf(initialConversationTitle?.takeIf { it.isNotBlank() } ?: "Online chat") }
     var searchText by remember { mutableStateOf("") }
     var draft by remember { mutableStateOf("") }
+    var pendingDraftClientId by remember { mutableStateOf<String?>(null) }
+    var pendingDraftFingerprint by remember { mutableStateOf<String?>(null) }
     var messageSearchQuery by remember(selectedConversationId) { mutableStateOf("") }
     var showMessageSearch by remember(selectedConversationId) { mutableStateOf(false) }
     var expandedMessageActions by remember { mutableStateOf<String?>(null) }
@@ -379,11 +382,25 @@ internal fun OnlineChatsScreen(
         }
         val body = draft.trim()
         if (body.isEmpty() || busy) return
+        val fingerprint = "$id:$body"
+        val clientMessageId = if (pendingDraftFingerprint == fingerprint) {
+            pendingDraftClientId ?: UUID.randomUUID().toString().also {
+                pendingDraftFingerprint = fingerprint
+                pendingDraftClientId = it
+            }
+        } else {
+            UUID.randomUUID().toString().also {
+                pendingDraftFingerprint = fingerprint
+                pendingDraftClientId = it
+            }
+        }
         scope.launch {
             busy = true
             try {
-                NeaRerOnlineApi.sendMessage(accessToken, id, message = body)
+                NeaRerOnlineApi.sendMessage(accessToken, id, message = body, clientMessageId = clientMessageId)
                 draft = ""
+                pendingDraftFingerprint = null
+                pendingDraftClientId = null
                 loadMessages(id)
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -603,7 +620,11 @@ internal fun OnlineChatsScreen(
                                     scope.launch {
                                         busy = true
                                         try {
-                                            NeaRerOnlineApi.sendVoiceNote(token, pending.conversationId, OnlineVoiceNoteQueue(context).fileFor(pending, myUserId), pending.durationSeconds)
+                                            NeaRerOnlineApi.sendVoiceNote(
+                                                token, pending.conversationId,
+                                                OnlineVoiceNoteQueue(context).fileFor(pending, myUserId),
+                                                pending.durationSeconds, clientMessageId = pending.id
+                                            )
                                             val cleaned = OnlineVoiceNoteQueue(context).remove(pending.id)
                                             pendingVoiceNotes = OnlineVoiceNoteQueue(context).listForAccount(myUserId)
                                             loadMessages(pending.conversationId)
@@ -724,7 +745,10 @@ internal fun OnlineChatsScreen(
                             val queue = OnlineVoiceNoteQueue(context)
                             val pending = queue.enqueue(uri, id, duration, myUserId)
                             pendingVoiceNotes = queue.listForAccount(myUserId)
-                            NeaRerOnlineApi.sendVoiceNote(token, id, queue.fileFor(pending, myUserId), duration)
+                            NeaRerOnlineApi.sendVoiceNote(
+                                token, id, queue.fileFor(pending, myUserId), duration,
+                                clientMessageId = pending.id
+                            )
                             val cleaned = queue.remove(pending.id)
                             pendingVoiceNotes = queue.listForAccount(myUserId)
                             loadMessages(id)
