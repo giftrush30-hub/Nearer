@@ -13,11 +13,9 @@ internal object SmartConnectPolicy {
         onboardingComplete: Boolean,
         permissionsGranted: Boolean,
         radioAvailable: Boolean,
-        alreadySearching: Boolean,
-        alreadyConnected: Boolean
+        alreadySearching: Boolean
     ): Boolean =
-        onboardingComplete && permissionsGranted && radioAvailable &&
-            !alreadySearching && !alreadyConnected
+        onboardingComplete && permissionsGranted && radioAvailable && !alreadySearching
 
     /** Both previously verified key pins are required for frictionless reconnect. */
     fun shouldAutoAcceptReconnect(
