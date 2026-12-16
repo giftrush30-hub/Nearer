@@ -7386,7 +7386,7 @@ private fun NeaRerHome(
                                 verticalArrangement = Arrangement.spacedBy(3.dp)
                             ) {
                                 NeaRerNavigationIcon(item.id, modifier = Modifier.size(23.dp), active = selected)
-                                Text(item.label, color = if (selected) White else Muted, fontSize = 9.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium)
+                                Text(item.label, color = if (selected) White else Muted, fontSize = 10.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium)
                                 Surface(
                                     modifier = Modifier.width(16.dp).height(2.dp),
                                     shape = RoundedCornerShape(2.dp),
