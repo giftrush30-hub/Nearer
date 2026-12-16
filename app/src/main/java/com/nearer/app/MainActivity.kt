@@ -6394,7 +6394,7 @@ private fun NeaRerHome(
                                     val uri = requireNotNull(exported.uri) {
                                         "The app bundle could not be shared."
                                     }
-                                    uri to "application/zip"
+                                    uri to (exported.mimeType ?: "application/zip")
                                 }
                             }
                         }
@@ -6415,8 +6415,8 @@ private fun NeaRerHome(
                                             else -> "Share app files"
                                         }
                                         context.startActivity(Intent.createChooser(shareIntent, chooserTitle))
-                                        val standaloneCount = selectedApps.count { it.packageFiles.size == 1 }
-                                        val splitCount = selectedApps.size - standaloneCount
+                                        val standaloneCount = attachments.count { it.second == "application/vnd.android.package-archive" }
+                                        val splitCount = attachments.count { it.second == "application/zip" }
                                         buildString {
                                             append("$standaloneCount standalone APK attachment(s) ready.")
                                             if (splitCount > 0) {
