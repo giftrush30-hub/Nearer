@@ -310,9 +310,7 @@ class MainActivity : ComponentActivity() {
                 runOnUiThread {
                     hybridPeerAvatarIds[id] = avatarId
                     if (stableId.isNotBlank()) hybridPeerStableIds[id] = stableId
-                    if (stableId.isNotBlank()) {
-                        NeaRerPeopleDirectory.recordDiscovery(this@MainActivity, stableId, name, avatarId)
-                    }
+                    // onFound performs the single directory/presence update for this advertisement.
                     onFound(id, name, stableId)
                 }
             }
@@ -384,7 +382,7 @@ class MainActivity : ComponentActivity() {
                 runOnUiThread {
                     hybridPeerAvatarIds[id] = avatarId
                     if (stableId.isNotBlank()) hybridPeerStableIds[id] = stableId
-                    NeaRerPeopleDirectory.recordConnection(this@MainActivity, stableId, name, avatarId)
+                    // onConnected records the authenticated connection once, with this avatar already cached.
                     onConnected(id, name, stableId)
                 }
             }
