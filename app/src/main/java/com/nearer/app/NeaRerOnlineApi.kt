@@ -417,7 +417,8 @@ internal object NeaRerOnlineApi {
         accessToken: String,
         conversationId: String,
         message: String? = null,
-        voiceNote: JSONObject? = null
+        voiceNote: JSONObject? = null,
+        clientMessageId: String? = null
     ): JSONObject = withContext(Dispatchers.IO) {
         require(conversationId.isNotBlank())
         require(!message.isNullOrBlank() || voiceNote != null) {
@@ -426,6 +427,7 @@ internal object NeaRerOnlineApi {
         val body = JSONObject()
         if (!message.isNullOrBlank()) body.put("message", message)
         if (voiceNote != null) body.put("voiceNote", voiceNote)
+        if (!clientMessageId.isNullOrBlank()) body.put("clientMessageId", clientMessageId)
         request(
             "/api/chat/conversations/${segment(conversationId)}/messages",
             "POST",
@@ -438,7 +440,7 @@ internal object NeaRerOnlineApi {
      * Uploads directly to Supabase Storage using a short-lived ticket issued by
      * NeaRer. Audio bytes never pass through the Vercel API request body.
      */
-    suspend fun uploadVoiceNote(accessToken: String, file: File): UploadedVoiceNote =
+    suspend fun uploadVoiceNote(accessToken: String, file: File, clientMessageId: String? = null): UploadedVoiceNote =
         withContext(Dispatchers.IO) {
             require(accessToken.isNotBlank()) { "Connect your NeaRer account first." }
             require(BuildConfig.NEARER_VOICE_BUCKET_NAME.isNotBlank()) { "NeaRer voice storage is not configured yet." }
@@ -452,7 +454,9 @@ internal object NeaRerOnlineApi {
                 method = "POST",
                 body = JSONObject()
                     .put("mimeType", mime)
-                    .put("byteCount", file.length()),
+                    .put("byteCount", file.length()).apply {
+                        if (!clientMessageId.isNullOrBlank()) put("clientMessageId", clientMessageId)
+                    },
                 token = accessToken
             )
             val ticket = VoiceUploadTicket(
@@ -495,6 +499,7 @@ internal object NeaRerOnlineApi {
             .header("Upload-Length", file.length().toString())
             .header("Upload-Metadata", metadata)
             .header("x-signature", ticket.token)
+            .header("x-upsert", "true")
             .header("apikey", ticket.publishableKey)
             .build()
         val uploadLocation = tusClient.newCall(createRequest).execute().use { response ->
@@ -540,10 +545,11 @@ internal object NeaRerOnlineApi {
         conversationId: String,
         file: File,
         durationSeconds: Int,
-        waveform: List<Int> = emptyList()
+        waveform: List<Int> = emptyList(),
+        clientMessageId: String? = null
     ): JSONObject {
         require(durationSeconds in 1..600) { "Voice note duration must be between 1 second and 10 minutes." }
-        val uploaded = uploadVoiceNote(accessToken, file)
+        val uploaded = uploadVoiceNote(accessToken, file, clientMessageId)
         val waveformJson = JSONArray()
         waveform.take(48).forEach { waveformJson.put(it.coerceIn(0, 100)) }
         val voicePayload = JSONObject()
@@ -553,7 +559,8 @@ internal object NeaRerOnlineApi {
         return sendMessage(
             accessToken = accessToken,
             conversationId = conversationId,
-            voiceNote = voicePayload
+            voiceNote = voicePayload,
+            clientMessageId = clientMessageId
         )
     }
 
