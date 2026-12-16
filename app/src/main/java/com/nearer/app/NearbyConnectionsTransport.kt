@@ -2838,6 +2838,11 @@ internal object IncomingFilePayloadPolicy {
 
     fun request(id: String, onFailure: (() -> Unit)? = null): Boolean {
         val advertisedPeerId = synchronized(names) { stableIds[id].orEmpty() }
+        val normalizedPeerId = NeaRerIdentity.normalize(advertisedPeerId)
+        if (normalizedPeerId != null && hasAuthenticatedEndpointForPeer(normalizedPeerId)) {
+            listener.onStatus("You are already connected to this person.")
+            return false
+        }
         if (!connectionRequestTracker.begin(id, advertisedPeerId)) {
             listener.onStatus("A connection request to this person is already in progress.")
             return false
