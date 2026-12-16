@@ -35,6 +35,20 @@ class ChatHistoryStorageTest {
         assertEquals(legacy, ChatHistoryStorage.read(context))
     }
 
+    @Test fun failedLegacyEncryptionLeavesOriginalPlaintextUntouched() {
+        val legacy = JSONArray().put(org.json.JSONObject().put("id", "still-safe")).toString()
+        val preferences = context.getSharedPreferences("nearer_local", Context.MODE_PRIVATE)
+        preferences.edit().putString("messages", legacy).commit()
+        ChatHistoryStorage.cipher = object : ChatHistoryCipher {
+            override fun encrypt(context: Context, plaintext: ByteArray): String =
+                throw IllegalStateException("Keystore unavailable")
+            override fun decrypt(context: Context, stored: String): ByteArray? = null
+        }
+
+        assertThrows(IllegalStateException::class.java) { ChatHistoryStorage.read(context) }
+        assertEquals(legacy, preferences.getString("messages", null))
+    }
+
     @Test fun unreadableCiphertextIsPreservedAndNeverReturnedAsEmptyHistory() {
         val preferences = context.getSharedPreferences("nearer_local", Context.MODE_PRIVATE)
         val ciphertext = "v1:corrupted-data"
