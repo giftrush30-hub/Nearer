@@ -6705,7 +6705,6 @@ private fun NeaRerHome(
 
             if (selectedTab == "People") {
                 PeopleScreen(
-                    meshRecipients = meshRecipients,
                     hybridPeers = hybridPeers,
                     hybridPeerStableIds = hybridPeerStableIds.toMap(),
                     hybridPeerAvatarIds = hybridPeerAvatarIds.toMap(),
