@@ -2231,7 +2231,11 @@ internal object IncomingFilePayloadPolicy {
             pendingIncomingConsents.remove(transferId, pending)
             return false
         }
-        if (accepted) approvedIncomingConsents[transferId] = pending
+        if (accepted) {
+            approvedIncomingConsents[transferId] = pending.copy(
+                expiresAtMillis = System.currentTimeMillis() + 6 * 60 * 60 * 1000L
+            )
+        }
         pendingIncomingConsents.remove(transferId, pending)
         return try {
             sendHyperTransferControl(
@@ -3504,21 +3508,10 @@ internal object IncomingFilePayloadPolicy {
                             listener.onFileStatus("A paused transfer is ready. Tap Continue when you want to send it.")
                             return@forEach
                         }
-                        val metadata = TransferResumeStreamMetadataCodec.Metadata(
-                            prepared.payloadId, state.transferId, state.item, null, state.sha256
-                        )
-                        try {
-                            sendHyperTransferControl(
-                                endpointId,
-                                TransferResumeStreamMetadataCodec.encode(metadata),
-                                onFailure = { fallbackHyperStreamToFile(state) }
-                            )
-                            armHyperStreamTimeout(state)
-                            listener.onFileStatus("Restored a pending transfer to " + state.name + ". Reconnecting safely…")
-                        } catch (_: Exception) {
-                            state.endpointId = ""
-                            state.prepared.close()
-                        }
+                        // A process restart invalidates the old user approval. Ask
+                        // the recipient again before sending any stream metadata.
+                        requestHyperStreamConsent(state)
+                        listener.onFileStatus("Restored a pending transfer to " + state.name + ". Waiting for recipient approval…")
                     }
                 } finally {
                     restoringHyperTransfers.remove(peerId)
