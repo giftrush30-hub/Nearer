@@ -6864,8 +6864,12 @@ private fun NeaRerHome(
                             draft = onlineDraftKey?.let { onlineDrafts[it] }.orEmpty(),
                             onDraftChange = { value ->
                                 onlineDraftKey?.let { key ->
-                                    onlineDrafts = if (value.isEmpty()) onlineDrafts - key
-                                    else onlineDrafts + (key to value.take(ChatEditPolicy.MAX_BODY_LENGTH))
+                                    if (value.isEmpty()) {
+                                        onlineDrafts = onlineDrafts - key
+                                        onlineDraftSubmissions = onlineDraftSubmissions - key
+                                    } else {
+                                        onlineDrafts = onlineDrafts + (key to value.take(ChatEditPolicy.MAX_BODY_LENGTH))
+                                    }
                                 }
                             },
                             pendingDraftSubmission = onlineDraftKey?.let { onlineDraftSubmissions[it] },
