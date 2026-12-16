@@ -1258,11 +1258,15 @@ internal fun FileCentreScreen(
                     }
                 }.getOrNull()
                 if (report != null) {
-                    items.removeAll {
-                        it.category == FileCentreCategory.PICTURES ||
-                            it.category == FileCentreCategory.VIDEOS ||
-                            it.category == FileCentreCategory.MUSIC
-                    }
+                    // Match the guarded refresh paths below: a provider failure or
+                    // missing permission must not erase a cached category. A successful
+                    // empty scan may replace that category with an empty result.
+                    val refreshedCategories = FileCentreMediaPermissionPolicy.refreshedCategories(
+                        FileCentreCategory.ALL_FILES,
+                        report.unavailableCategories,
+                        report.failedCategories
+                    )
+                    items.removeAll { it.category in refreshedCategories }
                     items.addAll(report.items)
                     lastMediaScanCategory = category
                     mediaPageOffsets = report.nextOffsets
