@@ -2040,15 +2040,20 @@ internal object IncomingFilePayloadPolicy {
         name: String, size: Long, sha256: String
     ): Boolean {
         val record = approvedIncomingConsents[transferId] ?: return false
-        if (record.expiresAtMillis < System.currentTimeMillis() ||
-            record.endpointId != endpointId || record.peerId != peerId ||
-            record.offer.transferId != transferId ||
-            record.offer.name != name || record.offer.sizeBytes != size ||
-            !record.offer.sha256.equals(sha256, ignoreCase = true)) {
-            approvedIncomingConsents.remove(transferId, record)
-            return false
-        }
-        return true
+        val matches = NearbyFileConsentPolicy.matches(
+            NearbyFileConsentGrant(
+                endpointId = record.endpointId,
+                peerId = record.peerId,
+                transferId = record.offer.transferId,
+                fileName = record.offer.name,
+                sizeBytes = record.offer.sizeBytes,
+                sha256 = record.offer.sha256,
+                expiresAtMillis = record.expiresAtMillis
+            ),
+            endpointId, peerId, transferId, name, size, sha256, System.currentTimeMillis()
+        )
+        if (!matches) approvedIncomingConsents.remove(transferId, record)
+        return matches
     }
 
     private fun createNearbyConsentTransferId(
