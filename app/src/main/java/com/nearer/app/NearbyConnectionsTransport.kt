@@ -278,6 +278,7 @@ internal object IncomingFilePayloadPolicy {
     private val incomingMetadata = ConcurrentHashMap<Long, FileMeta>()
     private val pendingIncomingConsents = ConcurrentHashMap<String, IncomingConsentRecord>()
     private val approvedIncomingConsents = ConcurrentHashMap<String, IncomingConsentRecord>()
+    private val declinedIncomingConsents = ConcurrentHashMap<String, IncomingConsentRecord>()
     private val incomingPeerIds = ConcurrentHashMap<Long, String>()
     private val incomingPayloadEndpoints = ConcurrentHashMap<Long, String>()
     private val incomingPayloads = ConcurrentHashMap<Long, Payload>()
@@ -756,6 +757,9 @@ internal object IncomingFilePayloadPolicy {
             }
             approvedIncomingConsents.entries.filter { it.value.endpointId == id }.forEach {
                 approvedIncomingConsents.remove(it.key, it.value)
+            }
+            declinedIncomingConsents.entries.filter { it.value.endpointId == id }.forEach {
+                declinedIncomingConsents.remove(it.key, it.value)
             }
             val details = synchronized(names) { (stableIds.remove(id).orEmpty()) to (names.remove(id) ?: "Nearby NeaRer user") }
             streamCapablePeers.remove(details.first)
@@ -1987,6 +1991,27 @@ internal object IncomingFilePayloadPolicy {
             if (offer == null || NeaRerIdentity.normalize(peerId) == null) {
                 listener.onFileStatus("An invalid HyperTransfer file offer was rejected.")
             } else {
+                val approved = approvedIncomingConsents[offer.transferId]
+                val declined = declinedIncomingConsents[offer.transferId]
+                val priorDecision = approved ?: declined
+                if (priorDecision != null && priorDecision.expiresAtMillis >= System.currentTimeMillis()) {
+                    if (priorDecision.endpointId == endpointId && priorDecision.peerId == peerId &&
+                        priorDecision.offer == offer) {
+                        sendHyperTransferControl(
+                            endpointId,
+                            HyperTransferTcpOfferCodec.encodeDecision(
+                                HyperTransferTcpOfferCodec.Decision(offer.transferId, approved != null)
+                            )
+                        )
+                    } else {
+                        listener.onFileStatus("A replayed or conflicting file request was rejected.")
+                    }
+                    return
+                }
+                if (priorDecision != null) {
+                    approvedIncomingConsents.remove(offer.transferId, priorDecision)
+                    declinedIncomingConsents.remove(offer.transferId, priorDecision)
+                }
                 val record = IncomingConsentRecord(
                     endpointId, peerId, offer, System.currentTimeMillis() + 90_000L
                 )
@@ -2238,11 +2263,11 @@ internal object IncomingFilePayloadPolicy {
             pendingIncomingConsents.remove(transferId, pending)
             return false
         }
-        if (accepted) {
-            approvedIncomingConsents[transferId] = pending.copy(
-                expiresAtMillis = System.currentTimeMillis() + 6 * 60 * 60 * 1000L
-            )
-        }
+        val decisionRecord = pending.copy(
+            expiresAtMillis = System.currentTimeMillis() + 6 * 60 * 60 * 1000L
+        )
+        if (accepted) approvedIncomingConsents[transferId] = decisionRecord
+        else declinedIncomingConsents[transferId] = decisionRecord
         pendingIncomingConsents.remove(transferId, pending)
         return try {
             sendHyperTransferControl(
