@@ -5062,11 +5062,10 @@ class MainActivity : ComponentActivity() {
                 } catch (_: Exception) {
                     // Some providers grant temporary access only; the current session may still read them.
                 }
-                val canRead = try {
-                    contentResolver.openFileDescriptor(uri, "r")?.use { true } ?: false
-                } catch (_: Exception) {
-                    false
-                }
+                val canRead =
+                    runCatching { contentResolver.openFileDescriptor(uri, "r")?.use { true } }.getOrNull()
+                        ?: runCatching { contentResolver.openInputStream(uri)?.use { true } }.getOrNull()
+                        ?: false
                 if (canRead) readable.add(uri)
             }
             val bundleSources = readable.map { uri ->
