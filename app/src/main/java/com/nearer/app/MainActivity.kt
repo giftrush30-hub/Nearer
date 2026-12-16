@@ -398,7 +398,9 @@ class MainActivity : ComponentActivity() {
                         selectedMeshRecipientId = NeaRerIdentity.normalize(stableId)
                     }
                     reconcileSelectedNearbyConnection()
-                    NeaRerPeopleDirectory.recordConnection(this@MainActivity, stableId, name, hybridPeerAvatarIds[id])
+                    if (!NeaRerPeopleDirectory.recordConnection(this@MainActivity, stableId, name, hybridPeerAvatarIds[id])) {
+                        statusMessage = "NeaRer could not update this person's saved details. Your existing saved list was kept safe."
+                    }
                     val requestedIncomingResume = nearbyTransport?.requestPendingIncomingFilesForPeer(stableId, id) == true
                     val hasQueuedOutgoingFile = currentNearbyQueuedFile != null || pendingNearbyFileQueue.isNotEmpty()
                     if (hasQueuedOutgoingFile) {
@@ -489,7 +491,9 @@ class MainActivity : ComponentActivity() {
                     hybridPeerAvatarIds.remove(id)
                     hybridPeerStableIds.remove(id)
                     if (!hasOtherAuthenticatedEndpointForPeer) {
-                        NeaRerPeopleDirectory.markUnavailable(this@MainActivity, stableId)
+                        if (!NeaRerPeopleDirectory.markUnavailable(this@MainActivity, stableId)) {
+                            statusMessage = "NeaRer could not update this person's offline status. Your saved details were kept safe."
+                        }
                         contactIdentityPeerOptIns.remove(stableId)
                         contactIdentitySentForMutualOptIn.remove(stableId)
                         verifiedPeerPhoneNumbers.remove(stableId)
