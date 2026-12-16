@@ -1395,6 +1395,7 @@ class MainActivity : ComponentActivity() {
                     onSetGroupShareEndpoints = { endpoints -> pendingGroupShareEndpoints = endpoints },
                     onSendFolder = ::prepareAndSendFolder,
                     connectedNearbyPeers = connectedNearbyPeers.toMap(),
+                    hasGroupShareRecipients = pendingGroupShareEndpoints.any { it in connectedNearbyPeers },
                     groupShareProgress = groupShareProgress.values.toList(),
                     onChooseGroupFiles = { endpoints -> pendingGroupShareEndpoints = endpoints },
                     onPauseGroupTransfer = { endpoint ->
@@ -5978,6 +5979,7 @@ private fun NeaRerHome(
     onSetGroupShareEndpoints: (List<String>) -> Unit,
     onSendFolder: (Uri) -> Unit,
     connectedNearbyPeers: Map<String, String>,
+    hasGroupShareRecipients: Boolean,
     groupShareProgress: List<SharePeerProgress>,
     onChooseGroupFiles: (List<String>) -> Unit,
     onPauseGroupTransfer: (String) -> Unit,
@@ -6825,7 +6827,7 @@ private fun NeaRerHome(
                 }
                 if (shareSection == "Files") {
                     FileCentreScreen(
-                        connected = chatReady || pendingGroupShareEndpoints.any { it in connectedNearbyPeers },
+                        connected = chatReady || hasGroupShareRecipients,
                         initialCategory = requestedShareCategory,
                         onSendFiles = onSendFiles,
                         onSendFilesWithPreview = { uris, previewUri ->
