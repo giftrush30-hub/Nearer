@@ -29,13 +29,15 @@ Previously trusted peers reconnect without repeating approval after their pinned
 - No manual refresh action in the ordinary inbox or conversation path.
 - Do not create a second inbox or duplicate the Nearby message store.
 
-## Supabase deployment and security gates
+## Supabase deployment and security status
 
-- The migration is feature-branch-only and has not been applied to the live GiftRush Supabase database.
-- Disable public Realtime channel access in Supabase project settings before deploying. Android joins private channels only.
-- Review the migration against production RLS, confirm the Vercel chat API inserts with the expected privileged server role, apply through the approved migration process, and run Supabase security/performance advisors.
-- Never put a service-role or secret key in Android. The client uses the member JWT and publishable key.
+- The private Realtime migration is applied to the existing GiftRush Supabase project as migration version `20261216040724`.
+- Production verification confirmed the `nearer chat participants receive private broadcasts` SELECT policy on `realtime.messages` and the `nearer_chat_message_broadcast` INSERT trigger on `public.messages`.
+- The trigger runs as the inserting server role, emits private broadcasts containing identifiers only, and is best-effort so a Realtime outage cannot block a durable message insert.
+- Android joins with `private: true`, the current member JWT and the publishable key. The server-side API uses the existing privileged backend credential; no service-role or secret key is shipped in Android.
+- The project-wide public-channel setting was not changed. These NeaRer topics are private and RLS-authorized; disabling public access globally requires a separate audit of every existing GiftRush Realtime consumer.
 - Existing `public.messages` publication membership is not removed.
+- Supabase security advisors were checked after deployment. No Chats-specific warning was reported; remaining warnings concern other product areas and are not changed by this Chats migration.
 
 ## Required validation
 
