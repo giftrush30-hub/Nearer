@@ -56,3 +56,10 @@ Two physical Android phones:
 10. Verify blocked peers remain blocked and non-members receive no chat events.
 
 Chats is not release-ready until automated checks pass and two-phone acceptance is completed on the supported physical devices.
+
+
+## Background notification acceptance
+
+- Nearby message alerts are local Android notifications emitted after the encrypted incoming inbox has been persisted. The notification deep-link now carries the stable peer ID so tapping it opens that Nearby conversation.
+- Online Realtime subscriptions are lifecycle-aware and pause when the app is no longer in the foreground. The current app/backend has no Firebase Cloud Messaging service or other OS push provider configured, so an incoming Online message is not guaranteed to raise an Android notification while the app is backgrounded or terminated.
+- Do not keep a permanent foreground Realtime socket solely to simulate push; that would impose battery and background-service costs. Online background push remains a production acceptance item requiring an explicitly approved push provider and device-token lifecycle. No Firebase/FCM integration or paid push service is introduced by this Chats audit.
