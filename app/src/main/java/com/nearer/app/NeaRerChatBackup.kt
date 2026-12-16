@@ -9,8 +9,6 @@ import org.json.JSONObject
  * account tokens, device keys, contact permissions, and other local preferences are excluded.
  */
 internal object NeaRerChatBackup {
-    private const val STORE = "nearer_local"
-    private const val KEY = "messages"
     private const val FORMAT = "nearer-chat-backup"
     private const val VERSION = 1
     private const val MAX_MESSAGES = 500
@@ -19,9 +17,7 @@ internal object NeaRerChatBackup {
     data class RestoreResult(val restoredCount: Int, val totalCount: Int)
 
     fun create(context: Context, recoveryPassword: CharArray): ByteArray {
-        val stored = context.applicationContext
-            .getSharedPreferences(STORE, Context.MODE_PRIVATE)
-            .getString(KEY, null)
+        val stored = ChatHistoryStorage.read(context)
         val source = if (stored.isNullOrBlank()) JSONArray() else JSONArray(stored)
         require(source.length() <= MAX_MESSAGES) { "Chat history is larger than the supported backup window." }
         val validated = validateMessages(source)
@@ -60,8 +56,7 @@ internal object NeaRerChatBackup {
             require(root.optString("format") == FORMAT) { "This file is not a NeaRer chat backup." }
             require(root.optInt("version", -1) == VERSION) { "This chat backup version is not supported." }
             val imported = validateMessages(root.getJSONArray("messages"))
-            val preferences = context.applicationContext.getSharedPreferences(STORE, Context.MODE_PRIVATE)
-            val existingRaw = preferences.getString(KEY, null)
+            val existingRaw = ChatHistoryStorage.read(context)
             val existing = if (existingRaw.isNullOrBlank()) JSONArray() else validateMessages(JSONArray(existingRaw))
 
             val byId = LinkedHashMap<String, JSONObject>()
@@ -75,8 +70,8 @@ internal object NeaRerChatBackup {
             }
             val merged = JSONArray()
             byId.values.toList().takeLast(MAX_MESSAGES).forEach(merged::put)
-            check(preferences.edit().putString(KEY, merged.toString()).commit()) {
-                "NeaRer could not safely save the restored chat history."
+            check(ChatHistoryStorage.write(context, merged.toString())) {
+                "NeaRer could not safely encrypt and save the restored chat history."
             }
             return RestoreResult(imported.length(), merged.length())
         } finally {

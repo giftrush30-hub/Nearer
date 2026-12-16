@@ -2499,11 +2499,11 @@ class MainActivity : ComponentActivity() {
         // The received-file scan is independent; let it start while chat history is decoded.
         restoreReceivedFiles()
         lifecycleScope.launch {
+            var historyRestoreSucceeded = true
             val restored: List<ChatMessage> = try {
                 withContext(Dispatchers.IO) {
                     traceStartupSection("NeaRer.readChatHistory") {
-                        val stored = getSharedPreferences("nearer_local", Context.MODE_PRIVATE)
-                            .getString("messages", null)
+                        val stored = ChatHistoryStorage.read(this@MainActivity)
                         val messages = ArrayList<ChatMessage>()
                         if (!stored.isNullOrBlank()) {
                             // Stream one saved message object at a time. Retaining only the
@@ -2552,9 +2552,15 @@ class MainActivity : ComponentActivity() {
             } catch (cancelled: kotlinx.coroutines.CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
-                chatNotice = "NeaRer opened, but saved chat history could not be restored."
+                historyRestoreSucceeded = false
+                chatHistoryRestorePending = true
+                chatNotice = "NeaRer could not safely unlock saved chats. Your original history has been preserved; Chats is paused to protect it."
                 emptyList()
             }
+
+            // Never let an unreadable or failed migration be mistaken for an empty history.
+            // Keeping restore pending prevents a later message write from replacing the saved ciphertext.
+            if (!historyRestoreSucceeded) return@launch
 
             // Apply the snapshot on the main thread. Any live entries win for matching IDs.
             val merged = ChatHistoryRestorePolicy.merge(restored, chatMessages.toList())
@@ -3338,8 +3344,8 @@ class MainActivity : ComponentActivity() {
             }
             // commit() is intentional here: a delivery receipt must follow the disk write,
             // not just an in-memory SharedPreferences update queued by apply().
-            getSharedPreferences("nearer_local", Context.MODE_PRIVATE)
-                .edit().putString("messages", array.toString()).commit()
+            // Encrypt before the durable commit; delivery acknowledgements must follow disk persistence.
+            ChatHistoryStorage.write(this, array.toString())
         } catch (_: Exception) { false }
     }
 
