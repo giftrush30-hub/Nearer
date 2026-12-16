@@ -732,7 +732,7 @@ internal fun OnlineChatsScreen(
             VoiceNoteComposer(
                 enabled = !busy && myUserId.isNotBlank(),
                 onSend = { uri ->
-                    val id = selectedConversationId ?: return@VoiceNoteComposer
+                    val id = selectedConversationId ?: return@VoiceNoteComposer false
                     scope.launch {
                         busy = true
                         try {
@@ -762,8 +762,9 @@ internal fun OnlineChatsScreen(
                             busy = false
                         }
                     }
+                    true
                 },
-                successMessage = "Voice note recorded. Sending to your online chat…"
+                successMessage = "Sending voice note…"
             )
         }
         forwardingMessage?.let { sourceMessage ->

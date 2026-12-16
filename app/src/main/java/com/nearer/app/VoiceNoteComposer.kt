@@ -42,9 +42,9 @@ import java.io.File
 @Composable
 internal fun VoiceNoteComposer(
     enabled: Boolean,
-    onSend: (Uri) -> Unit,
+    onSend: (Uri) -> Boolean,
     modifier: Modifier = Modifier,
-    successMessage: String = "Voice note added to the nearby file transfer."
+    successMessage: String = "Voice note submitted for transfer preparation."
 ) {
     val context = LocalContext.current
     var recorder by remember { mutableStateOf<MediaRecorder?>(null) }
@@ -102,8 +102,12 @@ internal fun VoiceNoteComposer(
             notice = "NeaRer could not prepare the voice note for sharing."
             return
         }
+        val accepted = runCatching { onSend(uri) }.getOrDefault(false)
+        if (!accepted) {
+            notice = "NeaRer could not add this voice note to the sending queue. Your preview is still available."
+            return
+        }
         previewFile = null
-        onSend(uri)
         notice = successMessage
     }
 
