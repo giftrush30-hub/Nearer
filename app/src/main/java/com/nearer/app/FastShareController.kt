@@ -216,17 +216,17 @@ class FastShareController(private val context: Context) {
                                 activeTransfers = transferLedger.snapshot()
                             }
                             status = when {
-                                interrupted -> "Download interrupted at ${formatProgressSize(sent)}. Keep both phones connected and retry."
-                                complete && partialResponse -> "Download section sent · ${formatProgressSize(sent)}"
-                                complete -> "Transfer completed · average $averageSpeed/s"
+                                interrupted -> "Download stream interrupted at ${formatProgressSize(sent)}. Check the receiving device before retrying."
+                                complete && partialResponse -> "Download section sent to browser · ${formatProgressSize(sent)}"
+                                complete -> "All file bytes sent to browser · average $averageSpeed/s. Receiver save is not confirmed."
                                 total >= 0L -> "Sending ${formatProgressSize(sent)} of ${formatProgressSize(total)}$speedLabel…"
                                 else -> "Sending ${formatProgressSize(sent)}$speedLabel…"
                             }
                             if (complete || interrupted) {
                                 val result = when {
-                                    interrupted -> "Interrupted"
-                                    partialResponse -> "Range sent"
-                                    else -> "Completed"
+                                    interrupted -> "Interrupted · receiver state unknown"
+                                    partialResponse -> "Range sent to browser"
+                                    else -> "Sent to browser · save unconfirmed"
                                 }
                                 recordHistory(fileName, sent, result)
                             }

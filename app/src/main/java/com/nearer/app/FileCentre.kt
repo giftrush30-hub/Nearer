@@ -163,6 +163,23 @@ internal data class FileCentreItem(
     val contactId: String? = null
 )
 
+internal data class FileCentreFolderScanReport(
+    val items: List<FileCentreItem>,
+    val truncated: Boolean
+)
+
+/** Reject incomplete installed-app exports instead of silently omitting required split APKs. */
+internal object FileCentreAppBundlePolicy {
+    fun validateSourceFiles(baseApk: java.io.File, splitApks: List<java.io.File>) {
+        require(baseApk.isFile && baseApk.canRead() && baseApk.length() > 0L) {
+            "The app's base APK is unavailable."
+        }
+        require(splitApks.all { it.isFile && it.canRead() && it.length() > 0L }) {
+            "One or more required app parts are unavailable. Refresh installed apps and try again."
+        }
+    }
+}
+
 internal object FileCentreMediaPermissionPolicy {
     fun refreshedCategories(
         requestedCategory: FileCentreCategory,
@@ -475,37 +492,81 @@ internal object AndroidFileCatalog {
     }
 
     /** Traverse only a folder tree explicitly approved by the user. */
-    fun scanFolderTree(context: Context, treeUri: Uri, categoryOverride: FileCentreCategory? = null): List<FileCentreItem> {
+    fun scanFolderTree(
+        context: Context,
+        treeUri: Uri,
+        categoryOverride: FileCentreCategory? = null
+    ): FileCentreFolderScanReport {
         val resolver = context.contentResolver
         val results = ArrayList<FileCentreItem>()
         val pending = ArrayDeque<Pair<String, Int>>()
+        val scheduled = HashSet<String>()
         val visited = HashSet<String>()
-        val rootId = runCatching { DocumentsContract.getTreeDocumentId(treeUri) }.getOrNull() ?: return emptyList()
+        val maxFiles = 5000
+        val maxDirectories = 5000
+        var truncated = false
+        val rootId = runCatching { DocumentsContract.getTreeDocumentId(treeUri) }.getOrNull()
+            ?: return FileCentreFolderScanReport(emptyList(), truncated = true)
         pending.add(rootId to 0)
-        while (pending.isNotEmpty() && results.size < 5000) {
+        scheduled.add(rootId)
+
+        while (pending.isNotEmpty() && results.size < maxFiles && visited.size < maxDirectories) {
             val (parentId, depth) = pending.removeFirst()
-            if (depth > 12 || !visited.add(parentId)) continue
+            if (depth > 12) {
+                truncated = true
+                continue
+            }
+            if (!visited.add(parentId)) continue
             val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, parentId)
             try {
-                resolver.query(childrenUri, arrayOf(
-                    DocumentsContract.Document.COLUMN_DOCUMENT_ID,
-                    DocumentsContract.Document.COLUMN_DISPLAY_NAME,
-                    DocumentsContract.Document.COLUMN_MIME_TYPE,
-                    DocumentsContract.Document.COLUMN_SIZE,
-                    DocumentsContract.Document.COLUMN_LAST_MODIFIED
-                ), null, null, null)?.use { cursor ->
-                    val idCol = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_DOCUMENT_ID)
-                    val nameCol = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
-                    val mimeCol = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_MIME_TYPE)
-                    val sizeCol = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_SIZE)
-                    val dateCol = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_LAST_MODIFIED)
-                    while (cursor.moveToNext() && results.size < 5000) {
-                        if (idCol < 0 || nameCol < 0 || mimeCol < 0) continue
-                        val documentId = cursor.getString(idCol) ?: continue
-                        val name = cursor.getString(nameCol) ?: "Unnamed file"
-                        val mime = cursor.getString(mimeCol)
+                val cursor = resolver.query(
+                    childrenUri,
+                    arrayOf(
+                        DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                        DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                        DocumentsContract.Document.COLUMN_MIME_TYPE,
+                        DocumentsContract.Document.COLUMN_SIZE,
+                        DocumentsContract.Document.COLUMN_LAST_MODIFIED
+                    ),
+                    null,
+                    null,
+                    null
+                )
+                if (cursor == null) {
+                    truncated = true
+                    continue
+                }
+                cursor.use {
+                    val idCol = it.getColumnIndex(DocumentsContract.Document.COLUMN_DOCUMENT_ID)
+                    val nameCol = it.getColumnIndex(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
+                    val mimeCol = it.getColumnIndex(DocumentsContract.Document.COLUMN_MIME_TYPE)
+                    val sizeCol = it.getColumnIndex(DocumentsContract.Document.COLUMN_SIZE)
+                    val dateCol = it.getColumnIndex(DocumentsContract.Document.COLUMN_LAST_MODIFIED)
+                    if (idCol < 0 || nameCol < 0 || mimeCol < 0) {
+                        truncated = true
+                        return@use
+                    }
+                    while (it.moveToNext()) {
+                        if (results.size >= maxFiles) {
+                            truncated = true
+                            break
+                        }
+                        val documentId = it.getString(idCol) ?: continue
+                        val name = it.getString(nameCol) ?: "Unnamed file"
+                        val mime = it.getString(mimeCol)
                         if (mime == DocumentsContract.Document.MIME_TYPE_DIR) {
-                            pending.add(documentId to depth + 1)
+                            if (depth >= 12) {
+                                truncated = true
+                                continue
+                            }
+                            if (documentId !in scheduled) {
+                                if (scheduled.size >= maxDirectories) {
+                                    truncated = true
+                                } else {
+                                    scheduled.add(documentId)
+                                    pending.add(documentId to depth + 1)
+                                }
+                            }
                             continue
                         }
                         val uri = DocumentsContract.buildDocumentUriUsingTree(treeUri, documentId)
@@ -520,18 +581,25 @@ internal object AndroidFileCatalog {
                         }
                         val category = categoryOverride ?: detectedCategory
                         results += FileCentreItem(
-                            id = uri.toString(), name = name, category = category, uri = uri,
-                            sizeBytes = if (sizeCol >= 0 && !cursor.isNull(sizeCol)) cursor.getLong(sizeCol).coerceAtLeast(0L) else 0L,
-                            modifiedSeconds = if (dateCol >= 0 && !cursor.isNull(dateCol)) (cursor.getLong(dateCol) / 1000L).coerceAtLeast(0L) else 0L,
+                            id = uri.toString(),
+                            name = name,
+                            category = category,
+                            uri = uri,
+                            sizeBytes = if (sizeCol >= 0 && !it.isNull(sizeCol)) it.getLong(sizeCol).coerceAtLeast(0L) else 0L,
+                            modifiedSeconds = if (dateCol >= 0 && !it.isNull(dateCol)) (it.getLong(dateCol) / 1000L).coerceAtLeast(0L) else 0L,
                             mimeType = mime
                         )
                     }
                 }
             } catch (_: SecurityException) {
+                truncated = true
             } catch (_: RuntimeException) {
+                truncated = true
             }
         }
-        return results
+        if (pending.isNotEmpty()) truncated = true
+        if (results.size >= maxFiles && pending.isNotEmpty()) truncated = true
+        return FileCentreFolderScanReport(results, truncated)
     }
 
     fun isCachedItemAvailable(context: Context, item: FileCentreItem): Boolean {
@@ -549,29 +617,94 @@ internal object AndroidFileCatalog {
         }.getOrDefault(false)
     }
 
-    fun installedApps(context: Context): List<FileCentreItem> {
-        val launcher = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-        return try {
-            context.packageManager.queryIntentActivities(launcher, 0)
-                .asSequence()
-                .mapNotNull { resolve ->
-                    val info = resolve.activityInfo?.applicationInfo ?: return@mapNotNull null
-                    val label = runCatching { context.packageManager.getApplicationLabel(info).toString() }.getOrNull()
-                        ?.takeIf { it.isNotBlank() } ?: info.packageName
-                    FileCentreItem(
-                        id = "app:${info.packageName}",
-                        name = label,
-                        category = FileCentreCategory.APPS,
-                        packageName = info.packageName
-                    )
-                }
-                .distinctBy { it.packageName }
-                .sortedBy { it.name.lowercase(Locale.getDefault()) }
-                .toList()
-        } catch (_: SecurityException) {
-            emptyList()
+    /**
+     * Rebuild a persisted basket item when the library's first-page cache does not
+     * contain it. This prevents older media or saved SAF documents from silently
+     * disappearing from the selection after an app restart.
+     */
+    fun restoreSelectedItem(context: Context, id: String): FileCentreItem? = runCatching {
+        if (id.startsWith("app:")) {
+            val packageName = id.removePrefix("app:")
+            val info = context.packageManager.getApplicationInfo(packageName, 0)
+            val label = context.packageManager.getApplicationLabel(info).toString().ifBlank { packageName }
+            return@runCatching FileCentreItem(
+                id = id, name = label, category = FileCentreCategory.APPS, packageName = packageName
+            )
         }
-    }
+        if (id.startsWith("contact:")) {
+            if (context.checkSelfPermission(Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
+                return@runCatching null
+            }
+            val contactId = id.removePrefix("contact:")
+            val uri = android.provider.ContactsContract.Contacts.CONTENT_URI
+            return@runCatching context.contentResolver.query(
+                uri,
+                arrayOf(android.provider.ContactsContract.Contacts._ID, android.provider.ContactsContract.Contacts.DISPLAY_NAME),
+                android.provider.ContactsContract.Contacts._ID + "=?",
+                arrayOf(contactId),
+                null
+            )?.use { cursor ->
+                if (!cursor.moveToFirst()) return@use null
+                val nameIndex = cursor.getColumnIndex(android.provider.ContactsContract.Contacts.DISPLAY_NAME)
+                val name = if (nameIndex >= 0) cursor.getString(nameIndex) else null
+                FileCentreItem(
+                    id = id,
+                    name = name?.takeIf { it.isNotBlank() } ?: "Unnamed contact",
+                    category = FileCentreCategory.CONTACTS,
+                    mimeType = "text/vcard",
+                    contactId = contactId
+                )
+            }
+        }
+        val uri = Uri.parse(id)
+        if (uri.scheme != "content") return@runCatching null
+        val readable = runCatching {
+            context.contentResolver.openFileDescriptor(uri, "r")?.use { true }
+        }.getOrNull() ?: runCatching {
+            context.contentResolver.openInputStream(uri)?.use { true }
+        }.getOrNull() ?: false
+        if (!readable) return@runCatching null
+        var name = uri.lastPathSegment?.substringAfterLast('/') ?: "Selected file"
+        var size = 0L
+        context.contentResolver.query(
+            uri,
+            arrayOf(android.provider.OpenableColumns.DISPLAY_NAME, android.provider.OpenableColumns.SIZE),
+            null, null, null
+        )?.use { cursor ->
+            if (cursor.moveToFirst()) {
+                val nameIndex = cursor.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
+                val sizeIndex = cursor.getColumnIndex(android.provider.OpenableColumns.SIZE)
+                if (nameIndex >= 0) name = cursor.getString(nameIndex)?.takeIf { it.isNotBlank() } ?: name
+                if (sizeIndex >= 0 && !cursor.isNull(sizeIndex)) size = cursor.getLong(sizeIndex).coerceAtLeast(0L)
+            }
+        }
+        val mime = context.contentResolver.getType(uri)
+        val category = when {
+            mime?.startsWith("image/") == true -> FileCentreCategory.PICTURES
+            mime?.startsWith("video/") == true -> FileCentreCategory.VIDEOS
+            mime?.startsWith("audio/") == true -> FileCentreCategory.MUSIC
+            mime == "application/vnd.android.package-archive" -> FileCentreCategory.APPS
+            mime?.contains("pdf") == true || mime?.contains("word") == true ||
+                mime?.contains("sheet") == true || mime?.startsWith("text/") == true -> FileCentreCategory.DOCUMENTS
+            else -> FileCentreCategory.OTHER
+        }
+        FileCentreItem(id = id, name = name, category = category, uri = uri, sizeBytes = size, mimeType = mime)
+    }.getOrNull()
+
+    fun installedApps(context: Context): List<FileCentreItem> = runCatching {
+        // Use the same validated installed-app catalogue as Share → Apps. A launcher
+        // query misses legitimate installed apps that do not expose a home-screen icon.
+        AppShareCatalog(context).listApps(includeSystemApps = false)
+            .map { app ->
+                FileCentreItem(
+                    id = "app:${app.packageName}",
+                    name = app.label,
+                    category = FileCentreCategory.APPS,
+                    packageName = app.packageName,
+                    sizeBytes = app.totalBytes
+                )
+            }
+    }.getOrDefault(emptyList())
 
     fun scanContacts(context: Context): List<FileCentreItem> {
         val resolver = context.contentResolver
@@ -595,96 +728,186 @@ internal object AndroidFileCatalog {
     fun exportContactsBundle(context: Context, contacts: List<FileCentreItem>): FileCentreItem {
         require(contacts.isNotEmpty()) { "Select at least one contact." }
         val resolver = context.contentResolver
-        val outputDir = java.io.File(context.cacheDir, "nearer-share").apply { mkdirs() }
-        val output = java.io.File.createTempFile("nearer-contacts-", ".vcf", outputDir)
-        output.bufferedWriter(Charsets.UTF_8).use { writer ->
-            contacts.forEach { item ->
-                val id = requireNotNull(item.contactId) { "A selected contact is unavailable." }
-                val phoneNumbers = ArrayList<String>()
-                resolver.query(
-                    android.provider.ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
-                    arrayOf(android.provider.ContactsContract.CommonDataKinds.Phone.NUMBER),
-                    android.provider.ContactsContract.CommonDataKinds.Phone.CONTACT_ID + "=?",
-                    arrayOf(id),
-                    null
-                )?.use { cursor ->
-                    val column = cursor.getColumnIndexOrThrow(android.provider.ContactsContract.CommonDataKinds.Phone.NUMBER)
-                    while (cursor.moveToNext()) {
-                        cursor.getString(column)?.takeIf { it.isNotBlank() }?.let { phoneNumbers.add(it) }
-                    }
-                }
-                val emailAddresses = ArrayList<String>()
-                resolver.query(
-                    android.provider.ContactsContract.CommonDataKinds.Email.CONTENT_URI,
-                    arrayOf(android.provider.ContactsContract.CommonDataKinds.Email.ADDRESS),
-                    android.provider.ContactsContract.CommonDataKinds.Email.CONTACT_ID + "=?",
-                    arrayOf(id),
-                    null
-                )?.use { cursor ->
-                    val column = cursor.getColumnIndexOrThrow(android.provider.ContactsContract.CommonDataKinds.Email.ADDRESS)
-                    while (cursor.moveToNext()) {
-                        cursor.getString(column)?.takeIf { it.isNotBlank() }?.let { emailAddresses.add(it) }
-                    }
-                }
-                writer.append(VCardFormatPolicy.create(item.name, phoneNumbers, emailAddresses))
-            }
+        val outputDir = java.io.File(context.cacheDir, "nearer-share").apply {
+            require(isDirectory || mkdirs()) { "NeaRer could not prepare temporary contact storage." }
         }
-        val uri = FileProvider.getUriForFile(context, context.packageName + ".files", output)
-        return FileCentreItem(
-            id = uri.toString(),
-            name = if (contacts.size == 1) contacts.first().name + ".vcf" else contacts.size.toString() + " contacts.vcf",
-            category = FileCentreCategory.CONTACTS,
-            uri = uri,
-            sizeBytes = output.length(),
-            modifiedSeconds = System.currentTimeMillis() / 1000L,
-            mimeType = "text/vcard"
-        )
+        cleanupExpiredShareExports(context, outputDir)
+        val displayName = if (contacts.size == 1) contacts.first().name + ".vcf"
+            else contacts.size.toString() + " contacts.vcf"
+        val safeContactName = displayName.replace(Regex("[^A-Za-z0-9._-]"), "_")
+            .trim('_').take(48).ifBlank { "contacts" }
+        val output = java.io.File.createTempFile("$safeContactName-", ".vcf", outputDir)
+        var keepOutput = false
+        try {
+            output.bufferedWriter(Charsets.UTF_8).use { writer ->
+                contacts.forEach { item ->
+                    val id = requireNotNull(item.contactId) { "A selected contact is unavailable." }
+                    val phoneNumbers = ArrayList<String>()
+                    resolver.query(
+                        android.provider.ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+                        arrayOf(android.provider.ContactsContract.CommonDataKinds.Phone.NUMBER),
+                        android.provider.ContactsContract.CommonDataKinds.Phone.CONTACT_ID + "=?",
+                        arrayOf(id),
+                        null
+                    )?.use { cursor ->
+                        val column = cursor.getColumnIndexOrThrow(android.provider.ContactsContract.CommonDataKinds.Phone.NUMBER)
+                        while (cursor.moveToNext()) {
+                            cursor.getString(column)?.takeIf { it.isNotBlank() }?.let { phoneNumbers.add(it) }
+                        }
+                    }
+                    val emailAddresses = ArrayList<String>()
+                    resolver.query(
+                        android.provider.ContactsContract.CommonDataKinds.Email.CONTENT_URI,
+                        arrayOf(android.provider.ContactsContract.CommonDataKinds.Email.ADDRESS),
+                        android.provider.ContactsContract.CommonDataKinds.Email.CONTACT_ID + "=?",
+                        arrayOf(id),
+                        null
+                    )?.use { cursor ->
+                        val column = cursor.getColumnIndexOrThrow(android.provider.ContactsContract.CommonDataKinds.Email.ADDRESS)
+                        while (cursor.moveToNext()) {
+                            cursor.getString(column)?.takeIf { it.isNotBlank() }?.let { emailAddresses.add(it) }
+                        }
+                    }
+                    writer.append(VCardFormatPolicy.create(item.name, phoneNumbers, emailAddresses))
+                }
+            }
+            val uri = FileProvider.getUriForFile(context, context.packageName + ".files", output)
+            keepOutput = true
+            return FileCentreItem(
+                id = uri.toString(),
+                name = displayName,
+                category = FileCentreCategory.CONTACTS,
+                uri = uri,
+                sizeBytes = output.length(),
+                modifiedSeconds = System.currentTimeMillis() / 1000L,
+                mimeType = "text/vcard"
+            )
+        } finally {
+            if (!keepOutput) output.delete()
+        }
     }
 
     fun appIcon(context: Context, packageName: String): Drawable? =
         runCatching { context.packageManager.getApplicationIcon(packageName) }.getOrNull()
 
     
-    fun exportAppBundle(context: Context, item: FileCentreItem): FileCentreItem {
+    private fun cleanupExpiredShareExports(context: Context, outputDir: java.io.File) {
+        val pendingUris = runCatching {
+            val raw = context.getSharedPreferences("nearer_local", Context.MODE_PRIVATE)
+                .getString("nearby_file_queue", "[]")
+            val queue = org.json.JSONArray(raw ?: "[]")
+            buildSet {
+                repeat(queue.length()) { index ->
+                    val uri = queue.optString(index)
+                    if (uri.isNotBlank()) add(uri)
+                }
+            }
+        }.getOrDefault(emptySet())
+        val now = System.currentTimeMillis()
+        outputDir.listFiles().orEmpty()
+            .filter { file ->
+                file.isFile &&
+                    file.extension.lowercase(Locale.ROOT) in setOf("apk", "zip", "vcf") &&
+                    AppShareCacheCleanupPolicy.isExpired(
+                        file.lastModified(),
+                        now,
+                        AppShareCacheCleanupPolicy.DEFAULT_RETENTION_MILLIS
+                    )
+            }
+            .forEach { file ->
+                val uri = runCatching {
+                    FileProvider.getUriForFile(context, "${context.packageName}.files", file).toString()
+                }.getOrNull()
+                // Keep files that a saved Nearby queue still needs to read.
+                if (uri != null && uri !in pendingUris) file.delete()
+            }
+    }
+
+    /**
+     * Export a normal app as an installable APK. Only apps with split APK parts
+     * become a NeaRer bundle, because a ZIP is not directly installable by Android.
+     * Every declared split is required; never silently create an incomplete bundle.
+     */
+    fun exportInstalledApp(context: Context, item: FileCentreItem): FileCentreItem {
         val packageName = requireNotNull(item.packageName) { "This item is not an installed app." }
         val appInfo = context.packageManager.getApplicationInfo(packageName, 0)
         val baseApk = java.io.File(appInfo.sourceDir)
-        require(baseApk.isFile) { "The app's base APK is unavailable." }
-        val splitApks = appInfo.splitSourceDirs.orEmpty().map { java.io.File(it) }.filter { it.isFile }
-        val outputDir = java.io.File(context.cacheDir, "nearer-share").apply { mkdirs() }
-        val safePackage = packageName.replace(Regex("[^A-Za-z0-9._-]"), "_")
-        // Keep each export separate so a later export cannot overwrite a bundle being shared.
-        val output = java.io.File.createTempFile("$safePackage-", "-app-bundle.zip", outputDir)
-        ZipOutputStream(output.outputStream().buffered()).use { zip ->
-            // APK entries are already compressed; avoid wasting CPU recompressing them.
-            // APK files are already compressed; avoid spending CPU recompressing them.
-            zip.setLevel(0)
-            fun addApk(file: java.io.File, entryName: String) {
-                zip.putNextEntry(ZipEntry(entryName))
-                file.inputStream().buffered().use { input -> input.copyTo(zip, 64 * 1024) }
+        val splitApks = appInfo.splitSourceDirs.orEmpty().map { java.io.File(it) }
+        FileCentreAppBundlePolicy.validateSourceFiles(baseApk, splitApks)
+
+        val outputDir = java.io.File(context.cacheDir, "nearer-share").apply {
+            require(isDirectory || mkdirs()) { "NeaRer could not prepare temporary app storage." }
+        }
+        cleanupExpiredShareExports(context, outputDir)
+        val safeLabel = item.name.replace(Regex("[^A-Za-z0-9._-]"), "_")
+            .trim('_').take(48).ifBlank { "app" }.padEnd(3, '_')
+
+        if (splitApks.isEmpty()) {
+            val sourceLength = baseApk.length()
+            val output = java.io.File.createTempFile("$safeLabel-", ".apk", outputDir)
+            var keepOutput = false
+            try {
+                val copied = baseApk.inputStream().buffered().use { input ->
+                    output.outputStream().buffered().use { target -> input.copyTo(target, 64 * 1024) }
+                }
+                require(copied == sourceLength && baseApk.length() == sourceLength && output.length() == sourceLength) {
+                    "The APK changed or could not be copied completely. Try again."
+                }
+                val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", output)
+                keepOutput = true
+                return item.copy(
+                    name = item.name + ".apk",
+                    uri = uri,
+                    sizeBytes = output.length(),
+                    modifiedSeconds = System.currentTimeMillis() / 1000L,
+                    mimeType = "application/vnd.android.package-archive"
+                )
+            } finally {
+                if (!keepOutput) output.delete()
+            }
+        }
+
+        // APK entries are already compressed; avoid wasting CPU recompressing them.
+        val output = java.io.File.createTempFile("$safeLabel-", "-app-bundle.zip", outputDir)
+        var keepOutput = false
+        try {
+            ZipOutputStream(output.outputStream().buffered()).use { zip ->
+                zip.setLevel(0)
+                fun addApk(file: java.io.File, entryName: String) {
+                    val expectedLength = file.length()
+                    zip.putNextEntry(ZipEntry(entryName))
+                    val copied = file.inputStream().buffered().use { input -> input.copyTo(zip, 64 * 1024) }
+                    zip.closeEntry()
+                    require(copied == expectedLength && file.length() == expectedLength) {
+                        "An app part changed while NeaRer was preparing it. Try again."
+                    }
+                }
+                addApk(baseApk, "base.apk")
+                splitApks.forEach { file ->
+                    // Preserve Android's original split APK name for PackageInstaller.
+                    val safeName = file.name.replace(Regex("[^A-Za-z0-9._-]"), "_")
+                    addApk(file, "splits/$safeName")
+                }
+                zip.putNextEntry(ZipEntry("INSTALLATION.txt"))
+                zip.write(("NeaRer app bundle for $packageName\n" +
+                    "Contains base.apk and ${splitApks.size} split APK file(s).\n" +
+                    "Install with a compatible split-APK installer. Do not install only base.apk when split APKs are present.\n" +
+                    "Private app data, accounts and settings are not included.\n").toByteArray(Charsets.UTF_8))
                 zip.closeEntry()
             }
-            addApk(baseApk, "base.apk")
-            splitApks.forEachIndexed { index, file ->
-                val safeName = file.name.replace(Regex("[^A-Za-z0-9._-]"), "_")
-                addApk(file, "splits/${index + 1}-$safeName")
-            }
-            zip.putNextEntry(ZipEntry("INSTALLATION.txt"))
-            zip.write(("NeaRer app bundle for $packageName\n" +
-                "Contains base.apk and ${splitApks.size} split APK file(s).\n" +
-                "Install with a compatible split-APK installer. Do not install only base.apk when split APKs are present.\n" +
-                "Private app data, accounts and settings are not included.\n").toByteArray(Charsets.UTF_8))
-            zip.closeEntry()
+            val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", output)
+            keepOutput = true
+            return item.copy(
+                id = uri.toString(),
+                name = item.name + " • App bundle",
+                uri = uri,
+                sizeBytes = output.length(),
+                modifiedSeconds = System.currentTimeMillis() / 1000L,
+                mimeType = "application/zip"
+            )
+        } finally {
+            if (!keepOutput) output.delete()
         }
-        val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", output)
-        return item.copy(
-            id = uri.toString(),
-            name = item.name + " • App bundle",
-            uri = uri,
-            sizeBytes = output.length(),
-            modifiedSeconds = System.currentTimeMillis() / 1000L,
-            mimeType = "application/zip"
-        )
     }
 
     fun openPreview(context: Context, item: FileCentreItem): Boolean {
@@ -835,6 +1058,7 @@ internal fun FileCentreScreen(
     // The initial catalogue load already indexes all permitted media. Track it
     // so the category effect does not launch a second overlapping MediaStore scan.
     var initialCatalogReady by remember { mutableStateOf(false) }
+    var savedItemsRestoreComplete by remember { mutableStateOf(false) }
     var lastMediaScanCategory by remember { mutableStateOf<FileCentreCategory?>(null) }
     var mediaPageOffsets by remember { mutableStateOf(emptyMap<FileCentreCategory, Int>()) }
     var mediaHasMore by remember { mutableStateOf(emptySet<FileCentreCategory>()) }
@@ -843,8 +1067,10 @@ internal fun FileCentreScreen(
     // Keep recovery visible when only some Android media permissions were granted.
     val missingMediaCategories = AndroidFileCatalog.mediaCategoriesNeedingAccess(context)
     var notice by remember { mutableStateOf("Your phone's accessible media and apps will appear here.") }
-    LaunchedEffect(transferIdentity, transferStatus, transferCompleted, transferSentUnverified) {
+    var awaitingSendStatus by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(transferIdentity, transferStatus, transferCompleted, transferSentUnverified, awaitingSendStatus) {
         if (transferIdentity != "idle" && transferStatus.isNotBlank()) {
+            awaitingSendStatus = null
             notice = when {
                 transferCompleted -> "Transfer completed: receiver confirmation is available."
                 transferSentUnverified -> "Files were handed to the transport, but receiver delivery is not verified."
@@ -852,6 +1078,15 @@ internal fun FileCentreScreen(
                     "Transfer problem: $transferStatus"
                 else -> transferStatus
             }
+        } else if (
+            awaitingSendStatus != null &&
+            transferStatus.isNotBlank() &&
+            transferStatus != awaitingSendStatus
+        ) {
+            // sendFiles() can reject a request before a transfer identity exists.
+            // Reflect its actual reason instead of leaving a false "started" message.
+            notice = transferStatus
+            awaitingSendStatus = null
         }
     }
     LaunchedEffect(Unit) {
@@ -886,10 +1121,11 @@ internal fun FileCentreScreen(
         if (rootsToKeep.isNotEmpty() || documentsToKeep.isNotEmpty()) {
             loading = true
             val restored = withContext(Dispatchers.IO) {
-                val folderItems = rootsToKeep.flatMap { root ->
-                    runCatching { AndroidFileCatalog.scanFolderTree(context, Uri.parse(root)) }
-                        .getOrDefault(emptyList())
+                val folderReports = rootsToKeep.map { root ->
+                    runCatching { AndroidFileCatalog.scanFolderTree(context, Uri.parse(root)) }.getOrNull()
                 }
+                val folderItems = folderReports.filterNotNull().flatMap { it.items }
+                val folderScanTruncated = folderReports.any { it == null || it.truncated }
                 val documentItems = documentsToKeep.mapNotNull { rawUri ->
                     runCatching {
                         val uri = Uri.parse(rawUri)
@@ -923,16 +1159,22 @@ internal fun FileCentreScreen(
                         )
                     }.getOrNull()
                 }
-                (folderItems + documentItems).distinctBy { it.id }
+                (folderItems + documentItems).distinctBy { it.id } to folderScanTruncated
             }
-            restored.forEach { found ->
-                if (items.none { it.id == found.id }) items.add(found)
-            }
+            val existingRestoredIds = items.mapTo(HashSet()) { it.id }
+            items.addAll(restored.first.filter { existingRestoredIds.add(it.id) })
             loading = false
-            if (restored.isNotEmpty()) {
-                notice = "${restored.size} file(s) from your saved folders and documents are available again."
+            if (restored.second) {
+                notice = if (restored.first.isEmpty()) {
+                    "Some saved folders could not be fully read. Reopen the folder and check its access."
+                } else {
+                    "${restored.first.size} saved file(s) restored. Some folder contents could not all be indexed; reopen the folder to refresh."
+                }
+            } else if (restored.first.isNotEmpty()) {
+                notice = "${restored.first.size} file(s) from your saved folders and documents are available again."
             }
         }
+        savedItemsRestoreComplete = true
     }
     val markRecent: (String) -> Unit = { id ->
         recentIds.remove(id)
@@ -1128,16 +1370,26 @@ internal fun FileCentreScreen(
             loading = true
             notice = "Reading the folder you approved…"
             scope.launch {
-                val folderItems = withContext(Dispatchers.IO) {
-                    AndroidFileCatalog.scanFolderTree(context, treeUri, category.takeIf { it == FileCentreCategory.DOWNLOADS })
+                val folderReport = withContext(Dispatchers.IO) {
+                    runCatching {
+                        AndroidFileCatalog.scanFolderTree(context, treeUri, category.takeIf { it == FileCentreCategory.DOWNLOADS })
+                    }.getOrElse { FileCentreFolderScanReport(emptyList(), truncated = true) }
                 }
-                folderItems.forEach { found ->
-                    if (items.none { it.id == found.id }) items.add(found)
-                    markRecent(found.id)
-                }
+                val folderItems = folderReport.items
+                // A folder scan indexes candidates; it must not mark every file as
+                // recently used or perform thousands of synchronous preference edits.
+                // Batch only new rows to avoid O(n²) duplicate checks on large folders.
+                val existingFolderIds = items.mapTo(HashSet()) { it.id }
+                items.addAll(folderItems.filter { existingFolderIds.add(it.id) })
                 loading = false
-                notice = if (folderItems.isEmpty()) "No shareable files were found in that folder."
-                    else "${folderItems.size} file(s) found in the selected folder. Select the files you want to send."
+                notice = when {
+                    folderItems.isEmpty() && folderReport.truncated ->
+                        "NeaRer could not finish reading that folder. Check its access and try again."
+                    folderItems.isEmpty() -> "No shareable files were found in that folder."
+                    folderReport.truncated ->
+                        "${folderItems.size} file(s) found so far. The folder is large or some items could not be read; choose a smaller folder to see everything."
+                    else -> "${folderItems.size} file(s) found in the selected folder. Select the files you want to send."
+                }
             }
         }
     }
@@ -1196,11 +1448,15 @@ internal fun FileCentreScreen(
                     }
                 }.getOrNull()
                 if (report != null) {
-                    items.removeAll {
-                        it.category == FileCentreCategory.PICTURES ||
-                            it.category == FileCentreCategory.VIDEOS ||
-                            it.category == FileCentreCategory.MUSIC
-                    }
+                    // Match the guarded refresh paths below: a provider failure or
+                    // missing permission must not erase a cached category. A successful
+                    // empty scan may replace that category with an empty result.
+                    val refreshedCategories = FileCentreMediaPermissionPolicy.refreshedCategories(
+                        FileCentreCategory.ALL_FILES,
+                        report.unavailableCategories,
+                        report.failedCategories
+                    )
+                    items.removeAll { it.category in refreshedCategories }
                     items.addAll(report.items)
                     lastMediaScanCategory = category
                     mediaPageOffsets = report.nextOffsets
@@ -1245,9 +1501,8 @@ internal fun FileCentreScreen(
         val report = withContext(Dispatchers.IO) {
             AndroidFileCatalog.scanRemainingMedia(context, category, mediaPageOffsets, mediaHasMore)
         }
-        report.items.forEach { found ->
-            if (items.none { it.id == found.id }) items.add(found)
-        }
+        val existingMediaIds = items.mapTo(HashSet()) { it.id }
+        items.addAll(report.items.filter { existingMediaIds.add(it.id) })
         mediaPageOffsets = report.nextOffsets
         mediaHasMore = report.hasMoreCategories
         val snapshot = items.toList()
@@ -1294,12 +1549,16 @@ internal fun FileCentreScreen(
             FileCentreCategory.VIDEOS,
             FileCentreCategory.MUSIC
         ) - report.unavailableCategories - report.failedCategories
+        val refreshedApps = appsResult.getOrNull()
+        // A successful but empty PackageManager response is not a trustworthy
+        // refresh: NeaRer itself should be visible, so retain the last good app index.
+        val appScanSucceeded = !refreshedApps.isNullOrEmpty()
         val refreshedCategories = buildSet {
-            if (appsResult.isSuccess) add(FileCentreCategory.APPS)
+            if (appScanSucceeded) add(FileCentreCategory.APPS)
             addAll(refreshedMediaCategories)
         }
         items.removeAll { it.category in refreshedCategories }
-        appsResult.getOrNull()?.let(items::addAll)
+        if (appScanSucceeded) items.addAll(refreshedApps)
         items.addAll(report.items.filter { it.category in refreshedMediaCategories })
         if (refreshedMediaCategories.isNotEmpty()) {
             lastMediaScanCategory = category.takeIf { it in setOf(
@@ -1312,8 +1571,11 @@ internal fun FileCentreScreen(
         val snapshot = items.toList()
         withContext(Dispatchers.IO) { FileCentreIndexCache.write(context, snapshot) }
         loading = false
-        val appNotice = appsResult.getOrNull()?.let { "${it.size} installed app(s) available." }
-            ?: "Installed apps could not be refreshed; previous app results were kept."
+        val appNotice = when {
+            appScanSucceeded -> "${refreshedApps?.size ?: 0} installed app(s) available."
+            appsResult.isSuccess -> "No installed apps were returned; previous app results were kept."
+            else -> "Installed apps could not be refreshed; previous app results were kept."
+        }
         notice = report.userMessage() + " " + appNotice
     }
 
@@ -1339,7 +1601,27 @@ internal fun FileCentreScreen(
             }
         }
     }
-    val selectedItems by remember { derivedStateOf { items.filter { it.id in selected } } }
+    // A basket may contain hundreds or thousands of files. Use a set for
+    // membership checks so rendering the grid does not repeatedly scan the list.
+    val selectedIdSet by remember { derivedStateOf { selected.toHashSet() } }
+    val selectedItems by remember { derivedStateOf { items.filter { it.id in selectedIdSet } } }
+    val unavailableSelectionCount = (selected.size - selectedItems.size).coerceAtLeast(0)
+
+    LaunchedEffect(initialCatalogReady, savedItemsRestoreComplete, selected.toList()) {
+        if (!initialCatalogReady || !savedItemsRestoreComplete) return@LaunchedEffect
+        val knownIds = items.mapTo(HashSet()) { it.id }
+        val missingIds = selected.filterNot { it in knownIds }
+        if (missingIds.isEmpty()) return@LaunchedEffect
+        val restoredSelections = withContext(Dispatchers.IO) {
+            missingIds.mapNotNull { id -> AndroidFileCatalog.restoreSelectedItem(context, id) }
+        }
+        val latestIds = items.mapTo(HashSet()) { it.id }
+        items.addAll(restoredSelections.filter { latestIds.add(it.id) })
+        val unresolved = missingIds.size - restoredSelections.size
+        if (unresolved > 0) {
+            notice = "$unresolved saved selection(s) could not be reopened. They remain listed in your basket; choose those files again or clear them."
+        }
+    }
 
     LaunchedEffect(category, hasAccess, initialCatalogReady) {
         if (!initialCatalogReady) return@LaunchedEffect
@@ -1376,7 +1658,9 @@ internal fun FileCentreScreen(
     Column(
         modifier = Modifier.fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(bottom = 82.dp),
+            // The selection dock overlays the bottom edge of the scroll area.
+            // Reserve only its compact height, and only while it is visible.
+            .padding(bottom = if (selected.isNotEmpty()) 78.dp else 0.dp),
         verticalArrangement = Arrangement.spacedBy(7.dp)
     ) {
         Row(
@@ -1389,7 +1673,7 @@ internal fun FileCentreScreen(
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                 Text("NeaRer Share", color = White, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
-                Text("On this phone • ${items.size} items", color = Muted, fontSize = 10.sp)
+                Text("On this phone • ${visible.size} items", color = Muted, fontSize = 10.sp)
             }
             Surface(
                 color = if (loading) Gold.copy(alpha = 0.14f) else Mint.copy(alpha = 0.12f),
@@ -1624,13 +1908,13 @@ internal fun FileCentreScreen(
         }
 
         val selectableVisibleIds = visible.take(displayLimit).filter { it.uri != null || it.packageName != null || it.contactId != null }.map { it.id }
-        val allVisibleSelected = selectableVisibleIds.isNotEmpty() && selectableVisibleIds.all { it in selected }
+        val allVisibleSelected = selectableVisibleIds.isNotEmpty() && selectableVisibleIds.all { it in selectedIdSet }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("${selectableVisibleIds.size} shown", color = Muted, fontSize = 10.sp, modifier = Modifier.weight(1f))
             Button(
                 onClick = {
                     if (allVisibleSelected) selected.removeAll(selectableVisibleIds.toSet())
-                    else selectableVisibleIds.filter { it !in selected }.forEach { selected.add(it) }
+                    else selected.addAll(selectableVisibleIds.filter { it !in selectedIdSet })
                     notice = if (allVisibleSelected) "Your selection is clear." else "${selectableVisibleIds.size} visible file(s) selected."
                 },
                 enabled = selectableVisibleIds.isNotEmpty(),
@@ -1711,13 +1995,13 @@ internal fun FileCentreScreen(
                                 Box(modifier = Modifier.weight(1f)) {
                                     FileCentreTile(
                                         item = item,
-                                        selected = item.id in selected,
+                                        selected = item.id in selectedIdSet,
                                         favourite = item.id in favouriteIds,
                                         onToggleFavourite = { toggleFavourite(item.id) },
                                         context = context,
                                         onClick = {
                                             if (item.category == FileCentreCategory.APPS && item.packageName != null && item.uri == null) {
-                                                if (item.id in selected) {
+                                                if (item.id in selectedIdSet) {
                                                     selected.remove(item.id)
                                                     notice = "${item.name} removed from your basket."
                                                 } else {
@@ -1727,7 +2011,7 @@ internal fun FileCentreScreen(
                                                 }
                                             } else if (item.uri != null || item.contactId != null) {
                                                 markRecent(item.id)
-                                                if (item.id in selected) selected.remove(item.id) else selected.add(item.id)
+                                                if (item.id in selectedIdSet) selected.remove(item.id) else selected.add(item.id)
                                             }
                                         }
                                     )
@@ -1798,7 +2082,7 @@ internal fun FileCentreScreen(
     }
 
     // Persistent selection dock: remains visible while the file grid scrolls.
-    if (selectedItems.isNotEmpty()) {
+    if (selected.isNotEmpty()) {
         Surface(
             color = Midnight,
             shape = RoundedCornerShape(22.dp),
@@ -1820,10 +2104,16 @@ internal fun FileCentreScreen(
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                     Text(
-                        "${selectedItems.size} selected · ${AndroidFileCatalog.formatSize(selectedItems.sumOf { it.sizeBytes })}",
+                        "${selectedItems.size} ready · ${selected.size} selected · ${AndroidFileCatalog.formatSize(selectedItems.sumOf { it.sizeBytes })}",
                         color = White, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1
                     )
-                    if (selectedItems.any { it.uri == null && (it.packageName != null || it.contactId != null) }) {
+                    if (savedItemsRestoreComplete && unavailableSelectionCount > 0) {
+                        Text(
+                            "$unavailableSelectionCount unavailable saved item(s). Re-select or clear.",
+                            color = Color(0xFFFFC66D), fontSize = 9.sp, maxLines = 1
+                        )
+                    }
+                    if (unavailableSelectionCount == 0 && selectedItems.any { it.uri == null && (it.packageName != null || it.contactId != null) }) {
                         Text("Apps and contacts prepared when sending", color = Muted, fontSize = 9.sp, maxLines = 1)
                     }
                 }
@@ -1853,11 +2143,14 @@ internal fun FileCentreScreen(
                                                 val prepared = when {
                                                     item.contactId != null -> null
                                                     item.packageName != null && item.uri == null ->
-                                                        AndroidFileCatalog.exportAppBundle(context, item)
+                                                        AndroidFileCatalog.exportInstalledApp(context, item)
                                                     else -> {
                                                         val uri = requireNotNull(item.uri) { "No file reference" }
-                                                        context.contentResolver.openFileDescriptor(uri, "r")?.use { }
-                                                            ?: error("File is no longer accessible")
+                                                        val canRead =
+                                                            runCatching { context.contentResolver.openFileDescriptor(uri, "r")?.use { true } }.getOrNull()
+                                                                ?: runCatching { context.contentResolver.openInputStream(uri)?.use { true } }.getOrNull()
+                                                                ?: false
+                                                        check(canRead) { "File is no longer accessible" }
                                                         item
                                                     }
                                                 }
@@ -1884,10 +2177,11 @@ internal fun FileCentreScreen(
                                         val preview = first?.takeIf {
                                             it.category == FileCentreCategory.PICTURES || it.category == FileCentreCategory.VIDEOS
                                         }?.uri
+                                        awaitingSendStatus = transferStatus
                                         onSendFilesWithPreview(uris, preview)
                                         notice = buildString {
-                                            append("Transfer started for ${uris.size} file(s). Awaiting transfer result.")
-                                            if (outcome.second.isNotEmpty()) append(" ${outcome.second.size} item(s) skipped: ${outcome.second.take(3).joinToString("; ")}")
+                                            append("NeaRer is checking the connection and transfer queue for ${uris.size} file(s)…")
+                                            if (outcome.second.isNotEmpty()) append(" ${outcome.second.size} item(s) could not be prepared: ${outcome.second.take(3).joinToString("; ")}")
                                         }
                                     }
                                 } catch (failure: Exception) {
@@ -1930,11 +2224,14 @@ internal fun FileCentreScreen(
                                             val prepared = when {
                                                 item.contactId != null -> null
                                                 item.packageName != null && item.uri == null ->
-                                                    AndroidFileCatalog.exportAppBundle(context, item)
+                                                    AndroidFileCatalog.exportInstalledApp(context, item)
                                                 else -> {
                                                     val uri = requireNotNull(item.uri) { "No file reference" }
-                                                    context.contentResolver.openFileDescriptor(uri, "r")?.use { }
-                                                        ?: error("File is no longer accessible")
+                                                    val canRead =
+                                                        runCatching { context.contentResolver.openFileDescriptor(uri, "r")?.use { true } }.getOrNull()
+                                                            ?: runCatching { context.contentResolver.openInputStream(uri)?.use { true } }.getOrNull()
+                                                            ?: false
+                                                    check(canRead) { "File is no longer accessible" }
                                                     item
                                                 }
                                             }

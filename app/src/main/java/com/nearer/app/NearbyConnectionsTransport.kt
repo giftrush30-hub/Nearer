@@ -84,6 +84,9 @@ class NearbyConnectionsTransport(context: Context, ultraSpeedMode: Boolean = fal
             onFileSpeed(id, payloadId, name, snapshot, incoming)
         }
         fun onFileReceived(id: String, name: String, file: File)
+        /** Nearby confirms payload delivery, but not the receiver's final library save. */
+        fun onFileTransferDelivered(id: String, payloadId: Long, name: String) {}
+        /** HyperTransfer calls this only after the receiver's verified-save receipt. */
         fun onFileTransferSaved(id: String, payloadId: Long, name: String) {}
         fun onOutgoingTransferRestored(id: String, payloadId: Long, name: String, sizeBytes: Long, paused: Boolean) {}
         fun onFileTransferFailed(id: String, name: String, reason: String) {}
@@ -106,6 +109,8 @@ class NearbyConnectionsTransport(context: Context, ultraSpeedMode: Boolean = fal
         override fun onMessageStatus(messageId: String, status: String) {}
         override fun onFileProgress(id: String, payloadId: Long, name: String, transferred: Long, total: Long, incoming: Boolean) {}
         override fun onFileReceived(id: String, name: String, file: File) {}
+        override fun onFileTransferDelivered(id: String, payloadId: Long, name: String) {}
+        override fun onFileTransferSaved(id: String, payloadId: Long, name: String) {}
         override fun onOutgoingTransferRestored(id: String, payloadId: Long, name: String, sizeBytes: Long, paused: Boolean) {}
         override fun onFileStatus(message: String) {}
         override fun onIncomingHyperTransferOffer(id: String, peerId: String, offer: HyperTransferTcpOfferCodec.Offer) {}
@@ -746,6 +751,11 @@ internal object IncomingFilePayloadPolicy {
             when (payload.type) {
                 Payload.Type.BYTES -> handleBytes(id, payload.asBytes())
                 Payload.Type.STREAM -> {
+                    // Resume/checkpoint negotiation authenticates continuity, not
+                    // the user's consent to receive this file. Reject before staging.
+                    runCatching { payload.close() }
+                    listener.onFileStatus("An incoming Nearby stream was rejected because it has no recipient-approved transfer offer.")
+                    return
                     if (!authenticatedEndpoints.contains(id)) {
                         runCatching { payload.close() }
                         listener.onFileStatus("An unverified nearby phone tried to send a stream. It was rejected.")
@@ -765,6 +775,11 @@ internal object IncomingFilePayloadPolicy {
                     tryProcessHyperStream(payload.id)
                 }
                 Payload.Type.FILE -> {
+                    // Legacy FILE payloads have no pre-payload approval token.
+                    // Never let them reach completedPayloads or the received folder.
+                    runCatching { payload.close() }
+                    listener.onFileStatus("An incoming Nearby file was rejected because it has no recipient-approved transfer offer.")
+                    return
                     if (!authenticatedEndpoints.contains(id)) {
                         try { payload.close() } catch (_: Exception) { }
                         listener.onFileStatus("An unverified nearby phone tried to send a file. The payload was rejected.")
@@ -921,8 +936,10 @@ internal object IncomingFilePayloadPolicy {
                             file.temporarySourceFile?.delete()
                         }
                     }
-                    listener.onFileTransferSaved(id, payloadId, name)
-                    listener.onFileStatus("File sent to the nearby phone: " + name)
+                    listener.onFileTransferDelivered(id, payloadId, name)
+                    listener.onFileStatus(
+                        "File delivered to the nearby phone; receiver save is not confirmed: " + name
+                    )
                 }
             } else {
                 if (outgoing != null) {
@@ -1934,6 +1951,10 @@ internal object IncomingFilePayloadPolicy {
     private fun handleHyperTransferControl(endpointId: String, controlBytes: ByteArray) {
         if (!authenticatedEndpoints.contains(endpointId)) return
         val peerId = synchronized(names) { stableIds[endpointId].orEmpty() }
+        if (HyperTransferTcpOfferCodec.isLegacyMessage(controlBytes)) {
+            listener.onFileStatus("This device uses an older transfer approval protocol. Update both NeaRer apps before sharing files.")
+            return
+        }
         if (HyperTransferTcpOfferCodec.isOffer(controlBytes)) {
             val offer = runCatching { HyperTransferTcpOfferCodec.decodeOffer(controlBytes) }.getOrNull()
             if (offer == null || NeaRerIdentity.normalize(peerId) == null) {
@@ -1993,7 +2014,7 @@ internal object IncomingFilePayloadPolicy {
     /** Approval/decline is bound to the transfer ID and sent over the authenticated control channel. */
     fun respondToHyperTransferTcpOffer(
         endpointId: String,
-        transferId: String,
+        offer: HyperTransferTcpOfferCodec.Offer,
         accepted: Boolean
     ): Boolean {
         val peerId = synchronized(names) { stableIds[endpointId].orEmpty() }
@@ -2004,7 +2025,7 @@ internal object IncomingFilePayloadPolicy {
             sendHyperTransferControl(
                 endpointId,
                 HyperTransferTcpOfferCodec.encodeDecision(
-                    HyperTransferTcpOfferCodec.Decision(transferId, accepted)
+                    HyperTransferTcpOfferCodec.decisionFor(offer, accepted)
                 ),
                 onFailure = { listener.onFileStatus("Could not send the HyperTransfer approval response.") }
             )
@@ -2975,6 +2996,10 @@ internal object IncomingFilePayloadPolicy {
         deleteSourceAfterStaging: Boolean = false,
         allowLegacyFallback: Boolean = true
     ): Long? {
+        // HyperStream resume negotiation is not recipient consent. Do not open
+        // a Nearby STREAM until it is bound to the universal approval ledger.
+        listener.onFileStatus("Resumable Nearby transfer is not enabled without recipient approval. No file was sent.")
+        return null
         val peerId = synchronized(names) { stableIds[endpointId].orEmpty() }
         if (NeaRerIdentity.normalize(peerId) == null) return null
         val prepared = try { streamPayloadBridge.prepareOutgoingPayload() } catch (_: Exception) {
@@ -3360,21 +3385,18 @@ internal object IncomingFilePayloadPolicy {
     }
 
     fun sendFile(endpointId: String, uri: Uri, displayName: String): Long? {
-        val reservation = reserveOutgoingFileSlot() ?: return null
-        return try {
-            val knownPeer = synchronized(names) { stableIds[endpointId].orEmpty() }
-            if (streamCapablePeers.contains(knownPeer)) {
-                val streamId = sendHyperTransferStream(endpointId, uri, displayName)
-                if (streamId != null) return streamId
-            }
-            sendFileLegacy(endpointId, uri, displayName)
-        } finally {
-            reservation.release()
-        }
+        // Fail closed: this legacy Nearby payload API has no recipient-consent
+        // token. MainActivity must use the service-owned HyperTransfer TCP offer.
+        listener.onFileStatus("This transfer route is not enabled until recipient approval is supported. No file was sent.")
+        return null
     }
 
     /** Send a selected group of files/folders as one verified transfer. */
     fun sendBundle(endpointId: String, bundleName: String, sources: List<NearbyBundleSource>): Boolean {
+        // Bundle/folder delivery currently enters the legacy payload protocol,
+        // which cannot present and enforce an exact per-recipient approval.
+        listener.onFileStatus("Folder and group transfers are temporarily unavailable while secure recipient approval is being completed. No files were sent.")
+        return false
         val reservation = reserveOutgoingFileSlot() ?: return false
         val peerId = synchronized(names) { stableIds[endpointId].orEmpty() }
         if (!authenticatedEndpoints.contains(endpointId) ||

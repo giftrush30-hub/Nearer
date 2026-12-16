@@ -20,11 +20,35 @@ class HyperTransferTcpOfferCodecTest {
     @Test
     fun decisionRoundTripsBothApprovalOutcomes() {
         listOf(true, false).forEach { accepted ->
-            val decision = HyperTransferTcpOfferCodec.Decision("c".repeat(64), accepted)
+            val decision = HyperTransferTcpOfferCodec.decisionFor(HyperTransferTcpOfferCodec.Offer("c".repeat(64), "item.bin", 9, "d".repeat(64)), accepted)
             val encoded = HyperTransferTcpOfferCodec.encodeDecision(decision)
             assertTrue(HyperTransferTcpOfferCodec.isDecision(encoded))
             assertEquals(decision, HyperTransferTcpOfferCodec.decodeDecision(encoded))
         }
+    }
+
+    @Test
+    fun everyOfferGetsAFreshNonceAndRejectsUnsafeNames() {
+        val first = HyperTransferTcpOfferCodec.Offer("a".repeat(64), "photo.jpg", 3, "b".repeat(64))
+        val second = HyperTransferTcpOfferCodec.Offer("c".repeat(64), "photo.jpg", 3, "b".repeat(64))
+        assertTrue(first.nonce.matches(Regex("^[a-f0-9]{32}$")))
+        assertTrue(second.nonce.matches(Regex("^[a-f0-9]{32}$")))
+        assertFalse(first.nonce == second.nonce)
+        listOf("../escape.txt", "folder\\\\file.txt", ".").forEach { name ->
+            org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+                HyperTransferTcpOfferCodec.encodeOffer(first.copy(name = name))
+            }
+        }
+    }
+
+    @Test
+    fun identifiesOldApprovalMessagesAsUnsupportedRatherThanApprovingThem() {
+        val legacyOffer = byteArrayOf(0x4E, 0x52, 0x4F, 0x31)
+        val legacyDecision = byteArrayOf(0x4E, 0x52, 0x44, 0x31)
+        assertTrue(HyperTransferTcpOfferCodec.isLegacyMessage(legacyOffer))
+        assertTrue(HyperTransferTcpOfferCodec.isLegacyMessage(legacyDecision))
+        assertFalse(HyperTransferTcpOfferCodec.isOffer(legacyOffer))
+        assertFalse(HyperTransferTcpOfferCodec.isDecision(legacyDecision))
     }
 
     @Test
@@ -55,7 +79,7 @@ class HyperTransferTcpOfferCodecTest {
     @Test
     fun rejectsMalformedDecision() {
         val encoded = HyperTransferTcpOfferCodec.encodeDecision(
-            HyperTransferTcpOfferCodec.Decision("1".repeat(64), true)
+            HyperTransferTcpOfferCodec.decisionFor(HyperTransferTcpOfferCodec.Offer("1".repeat(64), "item.bin", 1, "2".repeat(64)), true)
         )
         val badMagic = encoded.copyOf().also { it[0] = 0 }
         org.junit.Assert.assertThrows(IOException::class.java) {

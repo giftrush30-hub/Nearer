@@ -23,7 +23,7 @@ internal class HyperTransferTcpSessionManager(
     private val coordinator: () -> WifiDirectConnectionCoordinator?,
     private val currentLink: () -> WifiDirectConnectionCoordinator.Link?,
     private val sendOffer: (String, HyperTransferTcpOfferCodec.Offer) -> Boolean,
-    private val respondToOffer: (String, String, Boolean) -> Boolean,
+    private val respondToOffer: (String, HyperTransferTcpOfferCodec.Offer, Boolean) -> Boolean,
     private val consumeApproval: (
         String, String, HyperTransferTcpOfferCodec.Offer, HyperTransferApprovalLedger.Direction
     ) -> Boolean,
@@ -131,7 +131,7 @@ internal class HyperTransferTcpSessionManager(
     fun decideIncoming(endpointId: String, peerId: String, transferId: String, accepted: Boolean): Boolean {
         val state = incoming[transferId] ?: return false
         if (state.endpointId != endpointId || state.peerId != peerId || !state.incoming) return false
-        if (!respondToOffer(endpointId, transferId, accepted)) return false
+        if (!respondToOffer(endpointId, state.offer, accepted)) return false
         if (!accepted) {
             incoming.remove(transferId, state)
             listener.onStatus("The incoming HyperTransfer was declined. No file bytes were received.")

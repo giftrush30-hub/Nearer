@@ -3,6 +3,7 @@ package com.nearer.app
 import android.content.Context
 import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
+import androidx.core.content.FileProvider
 import android.os.Build
 import org.json.JSONArray
 import org.json.JSONObject
@@ -43,42 +44,98 @@ class AppShareArchive(private val context: Context) {
     fun create(prepared: PreparedAppPackage): File {
         require(prepared.files.isNotEmpty()) { "No APK files were prepared." }
         require(prepared.files.size <= MAX_APK_COUNT) { "This app has too many APK components to share." }
-        val directory = File(context.cacheDir, "appshare/outgoing").apply { mkdirs() }
+        val directory = File(context.cacheDir, "appshare/outgoing").apply {
+            require(isDirectory || mkdirs()) { "Could not prepare app-share storage." }
+        }
+        cleanupExpiredOutgoingArchives(directory)
         val archive = File(directory, "${UUID.randomUUID()}.nearerapp")
         val entries = JSONArray()
-        prepared.files.forEachIndexed { index, file ->
-            require(file.isFile && file.canRead()) { "An APK component is unavailable." }
-            val entryName = if (index == 0) "base.apk" else "splits/split_$index.apk"
-            entries.put(JSONObject()
-                .put("name", entryName)
-                .put("size", file.length())
-                .put("sha256", sha256(file)))
-        }
-        val manifest = JSONObject()
-            .put("format", "nearer-appshare")
-            .put("formatVersion", 1)
-            .put("packageName", prepared.packageName)
-            .put("label", prepared.label)
-            .put("versionName", prepared.versionName ?: JSONObject.NULL)
-            .put("versionCode", prepared.versionCode)
-            .put("apkFiles", entries)
         try {
             ZipOutputStream(BufferedOutputStream(FileOutputStream(archive))).use { zip ->
+                // APKs are already ZIP-compressed. Store entries without a second
+                // expensive compression pass, especially on lower-end phones.
+                zip.setLevel(0)
+                prepared.files.forEachIndexed { index, file ->
+                    require(file.isFile && file.canRead() && file.length() > 0L) {
+                        "An APK component is unavailable or empty."
+                    }
+                    val entryName = if (index == 0) "base.apk" else "splits/split_$index.apk"
+                    val expectedLength = file.length()
+                    val digest = MessageDigest.getInstance("SHA-256")
+                    var copied = 0L
+                    zip.putNextEntry(ZipEntry(entryName))
+                    FileInputStream(file).use { input ->
+                        val buffer = ByteArray(64 * 1024)
+                        while (true) {
+                            val count = input.read(buffer)
+                            if (count < 0) break
+                            zip.write(buffer, 0, count)
+                            digest.update(buffer, 0, count)
+                            copied += count
+                        }
+                    }
+                    zip.closeEntry()
+                    require(copied == expectedLength && file.length() == expectedLength) {
+                        "An APK component changed while NeaRer was preparing it."
+                    }
+                    val hash = digest.digest().joinToString("") { "%02x".format(it) }
+                    entries.put(JSONObject()
+                        .put("name", entryName)
+                        .put("size", copied)
+                        .put("sha256", hash))
+                }
+                // The receiver accepts the manifest anywhere in the ZIP. Writing it
+                // last lets us hash the exact bytes streamed into each APK entry in
+                // one pass instead of reading every large APK twice.
+                val manifest = JSONObject()
+                    .put("format", "nearer-appshare")
+                    .put("formatVersion", 1)
+                    .put("packageName", prepared.packageName)
+                    .put("label", prepared.label)
+                    .put("versionName", prepared.versionName ?: JSONObject.NULL)
+                    .put("versionCode", prepared.versionCode)
+                    .put("apkFiles", entries)
                 zip.putNextEntry(ZipEntry(MANIFEST_ENTRY))
                 zip.write(manifest.toString().toByteArray(Charsets.UTF_8))
                 zip.closeEntry()
-                prepared.files.forEachIndexed { index, file ->
-                    val entryName = if (index == 0) "base.apk" else "splits/split_$index.apk"
-                    zip.putNextEntry(ZipEntry(entryName))
-                    FileInputStream(file).use { input -> input.copyTo(zip, 64 * 1024) }
-                    zip.closeEntry()
-                }
             }
             return archive
         } catch (error: Exception) {
             archive.delete()
             throw error
         }
+    }
+
+    private fun cleanupExpiredOutgoingArchives(directory: File) {
+        val pendingUris = runCatching {
+            val queue = context.getSharedPreferences("nearer_local", Context.MODE_PRIVATE)
+                .getString("nearby_file_queue", "[]")
+            val array = JSONArray(queue ?: "[]")
+            buildSet {
+                repeat(array.length()) { index ->
+                    val uri = array.optString(index)
+                    if (uri.isNotBlank()) add(uri)
+                }
+            }
+        }.getOrDefault(emptySet())
+        val now = System.currentTimeMillis()
+        directory.listFiles().orEmpty()
+            .filter { file ->
+                file.isFile &&
+                    file.extension.equals("nearerapp", ignoreCase = true) &&
+                    AppShareCacheCleanupPolicy.isExpired(
+                        file.lastModified(),
+                        now,
+                        AppShareCacheCleanupPolicy.DEFAULT_RETENTION_MILLIS
+                    )
+            }
+            .forEach { file ->
+                val uri = runCatching {
+                    FileProvider.getUriForFile(context, "${context.packageName}.files", file).toString()
+                }.getOrNull()
+                // A queued transfer owns its source until it is completed or cancelled.
+                if (uri != null && uri !in pendingUris) file.delete()
+            }
     }
 
     /**

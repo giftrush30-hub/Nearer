@@ -47,6 +47,8 @@ data class PreparedAppPackage(
 
 class AppShareCatalog(context: Context) {
     private val appContext = context.applicationContext
+    private fun isPreparedPackageDirectory(file: File): Boolean =
+        file.isDirectory && AppShareCacheCleanupPolicy.isPreparedDirectoryName(file.name)
     private val packageManager = appContext.packageManager
 
     /**
@@ -124,8 +126,14 @@ class AppShareCatalog(context: Context) {
     ): Int {
         val root = File(appContext.cacheDir, "appshare")
         if (!root.isDirectory || retentionMillis <= 0L) return 0
+        // Prepared package copies live in UUID-named child folders. Never treat
+        // the stable "outgoing" or "incoming" transfer directories as disposable
+        // prepared-package folders: they may contain a queued source or received app.
         return root.listFiles().orEmpty()
-            .filter { it.isDirectory && AppShareCacheCleanupPolicy.isExpired(it.lastModified(), nowMillis, retentionMillis) }
+            .filter {
+                isPreparedPackageDirectory(it) &&
+                    AppShareCacheCleanupPolicy.isExpired(it.lastModified(), nowMillis, retentionMillis)
+            }
             .count { it.deleteRecursively() }
     }
 
@@ -163,6 +171,8 @@ class AppShareCatalog(context: Context) {
     }
 
     fun clearPreparedPackages() {
-        File(appContext.cacheDir, "appshare").deleteRecursively()
+        File(appContext.cacheDir, "appshare").listFiles().orEmpty()
+            .filter(::isPreparedPackageDirectory)
+            .forEach { it.deleteRecursively() }
     }
 }

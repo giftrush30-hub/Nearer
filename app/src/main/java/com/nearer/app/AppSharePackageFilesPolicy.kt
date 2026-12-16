@@ -10,8 +10,8 @@ import java.io.File
  */
 internal object AppSharePackageFilesPolicy {
     fun readablePackageFiles(baseApk: File, splitApks: List<File>): List<File>? {
-        if (!baseApk.isFile || !baseApk.canRead()) return null
-        if (splitApks.any { !it.isFile || !it.canRead() }) return null
+        if (!baseApk.isFile || !baseApk.canRead() || baseApk.length() <= 0L) return null
+        if (splitApks.any { !it.isFile || !it.canRead() || it.length() <= 0L }) return null
         return (listOf(baseApk) + splitApks).distinctBy { it.absolutePath }
     }
 }
@@ -19,6 +19,9 @@ internal object AppSharePackageFilesPolicy {
 /** Age policy for temporary APK copies prepared solely for Android's share sheet. */
 internal object AppShareCacheCleanupPolicy {
     const val DEFAULT_RETENTION_MILLIS: Long = 7L * 24L * 60L * 60L * 1000L
+    private val preparedDirectoryName = Regex("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
+
+    fun isPreparedDirectoryName(name: String): Boolean = preparedDirectoryName.matches(name)
 
     fun isExpired(lastModifiedMillis: Long, nowMillis: Long, retentionMillis: Long): Boolean {
         if (lastModifiedMillis <= 0L || retentionMillis <= 0L || nowMillis < lastModifiedMillis) return false
