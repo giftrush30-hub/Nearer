@@ -11,6 +11,15 @@ internal object NearbyPeerDisconnectPolicy {
         return disconnected == candidate
     }
 
+    /** True when any supplied authenticated endpoint represents this stable person. */
+    fun hasConnectedEndpointForPeer(
+        peerId: String?,
+        endpointPeerIds: Map<String, String>
+    ): Boolean {
+        val target = NeaRerIdentity.normalize(peerId) ?: return false
+        return endpointPeerIds.values.any { NeaRerIdentity.normalize(it) == target }
+    }
+
     /**
      * True when another authenticated endpoint still represents the same stable person.
      * The supplied map must contain authenticated endpoints only.
