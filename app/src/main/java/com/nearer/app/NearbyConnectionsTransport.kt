@@ -129,6 +129,17 @@ class NearbyConnectionsTransport(context: Context, ultraSpeedMode: Boolean = fal
     private val authenticatedEndpoints = ConcurrentHashMap.newKeySet<String>()
     // Serializes handshake completion against endpoint disconnect/failure callbacks.
     private val authenticationLock = Any()
+    private val connectionRequestTracker = NearbyConnectionRequestTracker()
+    private val connectionRequestTimeouts = ConcurrentHashMap<String, Runnable>()
+    private val peerHandshakeTimeouts = ConcurrentHashMap<String, Runnable>()
+
+    private fun clearConnectionRequestTimeout(endpointId: String) {
+        connectionRequestTimeouts.remove(endpointId)?.let(deliveryHandler::removeCallbacks)
+    }
+
+    private fun clearPeerHandshakeTimeout(endpointId: String) {
+        peerHandshakeTimeouts.remove(endpointId)?.let(deliveryHandler::removeCallbacks)
+    }
 
     /** Authoritative transport check used by UI callbacks that may be queued behind lifecycle events. */
     fun hasAuthenticatedEndpointForPeer(peerId: String?): Boolean {
@@ -676,6 +687,9 @@ internal object IncomingFilePayloadPolicy {
         }
         override fun onEndpointLost(id: String) {
             if (!NearbyDiscoveryGenerationPolicy.isCurrent(started, generation, startGeneration)) return
+            clearConnectionRequestTimeout(id)
+            clearPeerHandshakeTimeout(id)
+            connectionRequestTracker.finish(id)
             // Losing a discovery advertisement is not the same as disconnecting an established direct connection.
             if (synchronized(activeEndpoints) { activeEndpoints.contains(id) }) return
             val stableId = synchronized(names) {
@@ -693,18 +707,22 @@ internal object IncomingFilePayloadPolicy {
             listener.onRequestProfile(id, name, info.authenticationToken, avatarId)
         }
         override fun onConnectionResult(id: String, result: ConnectionResolution) {
+            clearConnectionRequestTimeout(id)
             if (result.status.isSuccess) {
                 synchronized(activeEndpoints) { activeEndpoints.add(id) }
-                val details = synchronized(names) { (names[id] ?: "Nearby NeaRer user") to stableIds[id].orEmpty() }
                 beginPeerHandshake(id)
                 listener.onStatus("Nearby link established. Verifying this phone’s NeaRer identity…")
             } else {
+                connectionRequestTracker.finish(id)
                 connectionTimingMeter.cancel(id)
                 listener.onStatus("Nearby connection was not approved. Try again.")
             }
         }
         override fun onDisconnected(id: String) {
             connectionTimingMeter.cancel(id)
+            clearConnectionRequestTimeout(id)
+            clearPeerHandshakeTimeout(id)
+            connectionRequestTracker.finish(id)
             val wasAuthenticated = synchronized(authenticationLock) {
                 val authenticated = authenticatedEndpoints.remove(id)
                 peerHandshakes.remove(id)
@@ -1000,7 +1018,18 @@ internal object IncomingFilePayloadPolicy {
             )
             val handshakeStillConnected = synchronized(authenticationLock) {
                 val active = synchronized(activeEndpoints) { activeEndpoints.contains(endpointId) }
-                if (active) peerHandshakes[endpointId] = state
+                if (active) {
+                    peerHandshakes[endpointId] = state
+                    val timeout = Runnable {
+                        synchronized(authenticationLock) {
+                            if (peerHandshakes[endpointId] === state && !authenticatedEndpoints.contains(endpointId)) {
+                                failPeerHandshake(endpointId, "Secure peer verification timed out. Please try again.")
+                            }
+                        }
+                    }
+                    peerHandshakeTimeouts.put(endpointId, timeout)?.let(deliveryHandler::removeCallbacks)
+                    deliveryHandler.postDelayed(timeout, 20_000L)
+                }
                 active
             }
             if (!handshakeStillConnected) return
@@ -1198,6 +1227,8 @@ internal object IncomingFilePayloadPolicy {
                 }
                 pruneMeshDestinationKeys()
                 if (authenticatedEndpoints.add(endpointId)) {
+                    clearPeerHandshakeTimeout(endpointId)
+                    connectionRequestTracker.finish(endpointId)
                     peerHandshakes.remove(endpointId, state)
                     val details = synchronized(names) {
                         Triple(
@@ -1959,6 +1990,9 @@ internal object IncomingFilePayloadPolicy {
 
     private fun failPeerHandshake(endpointId: String, reason: String) {
         connectionTimingMeter.cancel(endpointId)
+        clearConnectionRequestTimeout(endpointId)
+        clearPeerHandshakeTimeout(endpointId)
+        connectionRequestTracker.finish(endpointId)
         synchronized(authenticationLock) {
             val alreadyAuthenticated = authenticatedEndpoints.contains(endpointId)
             peerHandshakes.remove(endpointId)
@@ -2767,19 +2801,40 @@ internal object IncomingFilePayloadPolicy {
         }
     }
 
-    fun request(id: String, onFailure: (() -> Unit)? = null) {
-        connectionTimingMeter.begin(id, SystemClock.elapsedRealtime())
+    fun request(id: String, onFailure: (() -> Unit)? = null): Boolean {
+        val advertisedPeerId = synchronized(names) { stableIds[id].orEmpty() }
+        if (!connectionRequestTracker.begin(id, advertisedPeerId)) {
+            listener.onStatus("A connection request to this person is already in progress.")
+            return false
+        }
+        val timeout = Runnable {
+            if (connectionRequestTracker.finish(id)) {
+                connectionRequestTimeouts.remove(id)
+                connectionTimingMeter.cancel(id)
+                onFailure?.invoke()
+                try { client.disconnectFromEndpoint(id) } catch (_: Exception) { }
+                listener.onStatus("Nearby connection request timed out. Please try again.")
+            }
+        }
+        connectionRequestTimeouts[id] = timeout
+        deliveryHandler.postDelayed(timeout, 45_000L)
         try {
             client.requestConnection(encodedName(), id, lifecycle)
                 .addOnFailureListener {
+                    clearConnectionRequestTimeout(id)
+                    connectionRequestTracker.finish(id)
                     connectionTimingMeter.cancel(id)
                     onFailure?.invoke()
                     listener.onStatus("Connection request failed: ${it.localizedMessage ?: "try again"}")
                 }
+            return true
         } catch (error: Exception) {
+            clearConnectionRequestTimeout(id)
+            connectionRequestTracker.finish(id)
             connectionTimingMeter.cancel(id)
             onFailure?.invoke()
             listener.onStatus("Connection request failed: ${error.localizedMessage ?: "try again"}")
+            return false
         }
     }
     fun accept(id: String) { client.acceptConnection(id, payloads).addOnFailureListener { listener.onStatus("Could not accept nearby connection: ${it.localizedMessage ?: "try again"}") } }
@@ -3894,6 +3949,9 @@ internal object IncomingFilePayloadPolicy {
 
     fun disconnect() {
         connectionTimingMeter.clearAll()
+        connectionRequestTimeouts.keys.toList().forEach(::clearConnectionRequestTimeout)
+        peerHandshakeTimeouts.keys.toList().forEach(::clearPeerHandshakeTimeout)
+        connectionRequestTracker.clearAll()
         try { client.stopAllEndpoints() } catch (_: Exception) { }
         synchronized(authenticationLock) {
             synchronized(activeEndpoints) { activeEndpoints.clear() }
