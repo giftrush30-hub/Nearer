@@ -5204,7 +5204,7 @@ class MainActivity : ComponentActivity() {
             }
         }
         // Accepted for asynchronous file-access preparation; this is not transfer delivery.
-        true
+        return true
     }
 
     private fun startNextNearbyQueuedFile() {
