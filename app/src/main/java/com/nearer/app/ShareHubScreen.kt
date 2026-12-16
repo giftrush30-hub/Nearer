@@ -793,7 +793,7 @@ internal fun NeaRerShareHub(
                                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF263F61), contentColor = ShareWhite)
                             ) {
                                 Text(
-                                    if (ownNeaRerSingleApk) "Share NeaRer APK"
+                                    if (ownNeaRerSingleApk) "Share NeaRer"
                                     else "Share NeaRer app bundle",
                                     fontWeight = FontWeight.Bold
                                 )
