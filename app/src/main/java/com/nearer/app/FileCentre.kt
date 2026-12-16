@@ -163,6 +163,11 @@ internal data class FileCentreItem(
     val contactId: String? = null
 )
 
+internal data class FileCentreFolderScanReport(
+    val items: List<FileCentreItem>,
+    val truncated: Boolean
+)
+
 /** Reject incomplete installed-app exports instead of silently omitting required split APKs. */
 internal object FileCentreAppBundlePolicy {
     fun validateSourceFiles(baseApk: java.io.File, splitApks: List<java.io.File>) {
@@ -487,37 +492,81 @@ internal object AndroidFileCatalog {
     }
 
     /** Traverse only a folder tree explicitly approved by the user. */
-    fun scanFolderTree(context: Context, treeUri: Uri, categoryOverride: FileCentreCategory? = null): List<FileCentreItem> {
+    fun scanFolderTree(
+        context: Context,
+        treeUri: Uri,
+        categoryOverride: FileCentreCategory? = null
+    ): FileCentreFolderScanReport {
         val resolver = context.contentResolver
         val results = ArrayList<FileCentreItem>()
         val pending = ArrayDeque<Pair<String, Int>>()
+        val scheduled = HashSet<String>()
         val visited = HashSet<String>()
-        val rootId = runCatching { DocumentsContract.getTreeDocumentId(treeUri) }.getOrNull() ?: return emptyList()
+        val maxFiles = 5000
+        val maxDirectories = 5000
+        var truncated = false
+        val rootId = runCatching { DocumentsContract.getTreeDocumentId(treeUri) }.getOrNull()
+            ?: return FileCentreFolderScanReport(emptyList(), truncated = true)
         pending.add(rootId to 0)
-        while (pending.isNotEmpty() && results.size < 5000) {
+        scheduled.add(rootId)
+
+        while (pending.isNotEmpty() && results.size < maxFiles && visited.size < maxDirectories) {
             val (parentId, depth) = pending.removeFirst()
-            if (depth > 12 || !visited.add(parentId)) continue
+            if (depth > 12) {
+                truncated = true
+                continue
+            }
+            if (!visited.add(parentId)) continue
             val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, parentId)
             try {
-                resolver.query(childrenUri, arrayOf(
-                    DocumentsContract.Document.COLUMN_DOCUMENT_ID,
-                    DocumentsContract.Document.COLUMN_DISPLAY_NAME,
-                    DocumentsContract.Document.COLUMN_MIME_TYPE,
-                    DocumentsContract.Document.COLUMN_SIZE,
-                    DocumentsContract.Document.COLUMN_LAST_MODIFIED
-                ), null, null, null)?.use { cursor ->
-                    val idCol = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_DOCUMENT_ID)
-                    val nameCol = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
-                    val mimeCol = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_MIME_TYPE)
-                    val sizeCol = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_SIZE)
-                    val dateCol = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_LAST_MODIFIED)
-                    while (cursor.moveToNext() && results.size < 5000) {
-                        if (idCol < 0 || nameCol < 0 || mimeCol < 0) continue
-                        val documentId = cursor.getString(idCol) ?: continue
-                        val name = cursor.getString(nameCol) ?: "Unnamed file"
-                        val mime = cursor.getString(mimeCol)
+                val cursor = resolver.query(
+                    childrenUri,
+                    arrayOf(
+                        DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                        DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                        DocumentsContract.Document.COLUMN_MIME_TYPE,
+                        DocumentsContract.Document.COLUMN_SIZE,
+                        DocumentsContract.Document.COLUMN_LAST_MODIFIED
+                    ),
+                    null,
+                    null,
+                    null
+                )
+                if (cursor == null) {
+                    truncated = true
+                    continue
+                }
+                cursor.use {
+                    val idCol = it.getColumnIndex(DocumentsContract.Document.COLUMN_DOCUMENT_ID)
+                    val nameCol = it.getColumnIndex(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
+                    val mimeCol = it.getColumnIndex(DocumentsContract.Document.COLUMN_MIME_TYPE)
+                    val sizeCol = it.getColumnIndex(DocumentsContract.Document.COLUMN_SIZE)
+                    val dateCol = it.getColumnIndex(DocumentsContract.Document.COLUMN_LAST_MODIFIED)
+                    if (idCol < 0 || nameCol < 0 || mimeCol < 0) {
+                        truncated = true
+                        return@use
+                    }
+                    while (it.moveToNext()) {
+                        if (results.size >= maxFiles) {
+                            truncated = true
+                            break
+                        }
+                        val documentId = it.getString(idCol) ?: continue
+                        val name = it.getString(nameCol) ?: "Unnamed file"
+                        val mime = it.getString(mimeCol)
                         if (mime == DocumentsContract.Document.MIME_TYPE_DIR) {
-                            pending.add(documentId to depth + 1)
+                            if (depth >= 12) {
+                                truncated = true
+                                continue
+                            }
+                            if (documentId !in scheduled) {
+                                if (scheduled.size >= maxDirectories) {
+                                    truncated = true
+                                } else {
+                                    scheduled.add(documentId)
+                                    pending.add(documentId to depth + 1)
+                                }
+                            }
                             continue
                         }
                         val uri = DocumentsContract.buildDocumentUriUsingTree(treeUri, documentId)
@@ -532,18 +581,25 @@ internal object AndroidFileCatalog {
                         }
                         val category = categoryOverride ?: detectedCategory
                         results += FileCentreItem(
-                            id = uri.toString(), name = name, category = category, uri = uri,
-                            sizeBytes = if (sizeCol >= 0 && !cursor.isNull(sizeCol)) cursor.getLong(sizeCol).coerceAtLeast(0L) else 0L,
-                            modifiedSeconds = if (dateCol >= 0 && !cursor.isNull(dateCol)) (cursor.getLong(dateCol) / 1000L).coerceAtLeast(0L) else 0L,
+                            id = uri.toString(),
+                            name = name,
+                            category = category,
+                            uri = uri,
+                            sizeBytes = if (sizeCol >= 0 && !it.isNull(sizeCol)) it.getLong(sizeCol).coerceAtLeast(0L) else 0L,
+                            modifiedSeconds = if (dateCol >= 0 && !it.isNull(dateCol)) (it.getLong(dateCol) / 1000L).coerceAtLeast(0L) else 0L,
                             mimeType = mime
                         )
                     }
                 }
             } catch (_: SecurityException) {
+                truncated = true
             } catch (_: RuntimeException) {
+                truncated = true
             }
         }
-        return results
+        if (pending.isNotEmpty()) truncated = true
+        if (results.size >= maxFiles && pending.isNotEmpty()) truncated = true
+        return FileCentreFolderScanReport(results, truncated)
     }
 
     fun isCachedItemAvailable(context: Context, item: FileCentreItem): Boolean {
@@ -948,10 +1004,11 @@ internal fun FileCentreScreen(
         if (rootsToKeep.isNotEmpty() || documentsToKeep.isNotEmpty()) {
             loading = true
             val restored = withContext(Dispatchers.IO) {
-                val folderItems = rootsToKeep.flatMap { root ->
-                    runCatching { AndroidFileCatalog.scanFolderTree(context, Uri.parse(root)) }
-                        .getOrDefault(emptyList())
+                val folderReports = rootsToKeep.map { root ->
+                    runCatching { AndroidFileCatalog.scanFolderTree(context, Uri.parse(root)) }.getOrNull()
                 }
+                val folderItems = folderReports.filterNotNull().flatMap { it.items }
+                val folderScanTruncated = folderReports.any { it == null || it.truncated }
                 val documentItems = documentsToKeep.mapNotNull { rawUri ->
                     runCatching {
                         val uri = Uri.parse(rawUri)
@@ -985,14 +1042,18 @@ internal fun FileCentreScreen(
                         )
                     }.getOrNull()
                 }
-                (folderItems + documentItems).distinctBy { it.id }
+                (folderItems + documentItems).distinctBy { it.id } to folderScanTruncated
             }
-            restored.forEach { found ->
+            restored.first.forEach { found ->
                 if (items.none { it.id == found.id }) items.add(found)
             }
             loading = false
-            if (restored.isNotEmpty()) {
-                notice = "${restored.size} file(s) from your saved folders and documents are available again."
+            if (restored.first.isNotEmpty()) {
+                notice = if (restored.second) {
+                    "${restored.first.size} saved file(s) restored. Some folder contents could not all be indexed; reopen the folder to refresh."
+                } else {
+                    "${restored.first.size} file(s) from your saved folders and documents are available again."
+                }
             }
         }
     }
@@ -1190,16 +1251,25 @@ internal fun FileCentreScreen(
             loading = true
             notice = "Reading the folder you approved…"
             scope.launch {
-                val folderItems = withContext(Dispatchers.IO) {
-                    AndroidFileCatalog.scanFolderTree(context, treeUri, category.takeIf { it == FileCentreCategory.DOWNLOADS })
+                val folderReport = withContext(Dispatchers.IO) {
+                    runCatching {
+                        AndroidFileCatalog.scanFolderTree(context, treeUri, category.takeIf { it == FileCentreCategory.DOWNLOADS })
+                    }.getOrElse { FileCentreFolderScanReport(emptyList(), truncated = true) }
                 }
+                val folderItems = folderReport.items
                 folderItems.forEach { found ->
                     if (items.none { it.id == found.id }) items.add(found)
                     markRecent(found.id)
                 }
                 loading = false
-                notice = if (folderItems.isEmpty()) "No shareable files were found in that folder."
-                    else "${folderItems.size} file(s) found in the selected folder. Select the files you want to send."
+                notice = when {
+                    folderItems.isEmpty() && folderReport.truncated ->
+                        "NeaRer could not finish reading that folder. Check its access and try again."
+                    folderItems.isEmpty() -> "No shareable files were found in that folder."
+                    folderReport.truncated ->
+                        "${folderItems.size} file(s) found so far. The folder is large or some items could not be read; choose a smaller folder to see everything."
+                    else -> "${folderItems.size} file(s) found in the selected folder. Select the files you want to send."
+                }
             }
         }
     }
