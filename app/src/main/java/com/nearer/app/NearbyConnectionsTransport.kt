@@ -279,6 +279,7 @@ internal object IncomingFilePayloadPolicy {
     private val pendingIncomingConsents = ConcurrentHashMap<String, IncomingConsentRecord>()
     private val approvedIncomingConsents = ConcurrentHashMap<String, IncomingConsentRecord>()
     private val declinedIncomingConsents = ConcurrentHashMap<String, IncomingConsentRecord>()
+    private val completedLegacyConsentIds = ConcurrentHashMap<String, Long>()
     private val incomingPeerIds = ConcurrentHashMap<Long, String>()
     private val incomingPayloadEndpoints = ConcurrentHashMap<Long, String>()
     private val incomingPayloads = ConcurrentHashMap<Long, Payload>()
@@ -1991,6 +1992,20 @@ internal object IncomingFilePayloadPolicy {
             if (offer == null || NeaRerIdentity.normalize(peerId) == null) {
                 listener.onFileStatus("An invalid HyperTransfer file offer was rejected.")
             } else {
+                val completedUntil = completedLegacyConsentIds[offer.transferId]
+                if (completedUntil != null) {
+                    if (completedUntil >= System.currentTimeMillis()) {
+                        sendHyperTransferControl(
+                            endpointId,
+                            HyperTransferTcpOfferCodec.encodeDecision(
+                                HyperTransferTcpOfferCodec.Decision(offer.transferId, false)
+                            )
+                        )
+                        listener.onFileStatus("This exact Nearby file was already received. Its repeated request was declined.")
+                        return
+                    }
+                    completedLegacyConsentIds.remove(offer.transferId, completedUntil)
+                }
                 val approved = approvedIncomingConsents[offer.transferId]
                 val declined = declinedIncomingConsents[offer.transferId]
                 val priorDecision = approved ?: declined
@@ -2529,7 +2544,8 @@ internal object IncomingFilePayloadPolicy {
                         verifiedTransferStore.record(
                             ready.authenticatedPeerId, metadata, completed.completedFile, completed.sha256
                         )
-                        approvedIncomingConsents.remove(metadata.transferId)
+                        // Keep this grant briefly so a retried offer after a lost
+                        // receipt can be answered without prompting or saving twice.
                         sendHyperTransferCompletionReceipt(endpointId, payloadId, metadata, saved = true)
                     } catch (error: Exception) {
                         sendHyperTransferCompletionReceipt(endpointId, payloadId, metadata, saved = false)
@@ -2803,6 +2819,7 @@ internal object IncomingFilePayloadPolicy {
                 }
                 listener.onFileReceived(meta.endpointId, meta.name, target)
                 approvedIncomingConsents.remove(meta.transferId)
+                completedLegacyConsentIds[meta.transferId] = System.currentTimeMillis() + 6 * 60 * 60 * 1000L
                 // Keep the provider's original payload until the staged copy has passed
                 // size/hash checks and the app has accepted the saved file.
                 copiedSourceUri?.let { appContext.contentResolver.delete(it, null, null) }
