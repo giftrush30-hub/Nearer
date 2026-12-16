@@ -607,50 +607,58 @@ internal object AndroidFileCatalog {
     fun exportContactsBundle(context: Context, contacts: List<FileCentreItem>): FileCentreItem {
         require(contacts.isNotEmpty()) { "Select at least one contact." }
         val resolver = context.contentResolver
-        val outputDir = java.io.File(context.cacheDir, "nearer-share").apply { mkdirs() }
-        val output = java.io.File.createTempFile("nearer-contacts-", ".vcf", outputDir)
-        output.bufferedWriter(Charsets.UTF_8).use { writer ->
-            contacts.forEach { item ->
-                val id = requireNotNull(item.contactId) { "A selected contact is unavailable." }
-                val phoneNumbers = ArrayList<String>()
-                resolver.query(
-                    android.provider.ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
-                    arrayOf(android.provider.ContactsContract.CommonDataKinds.Phone.NUMBER),
-                    android.provider.ContactsContract.CommonDataKinds.Phone.CONTACT_ID + "=?",
-                    arrayOf(id),
-                    null
-                )?.use { cursor ->
-                    val column = cursor.getColumnIndexOrThrow(android.provider.ContactsContract.CommonDataKinds.Phone.NUMBER)
-                    while (cursor.moveToNext()) {
-                        cursor.getString(column)?.takeIf { it.isNotBlank() }?.let { phoneNumbers.add(it) }
-                    }
-                }
-                val emailAddresses = ArrayList<String>()
-                resolver.query(
-                    android.provider.ContactsContract.CommonDataKinds.Email.CONTENT_URI,
-                    arrayOf(android.provider.ContactsContract.CommonDataKinds.Email.ADDRESS),
-                    android.provider.ContactsContract.CommonDataKinds.Email.CONTACT_ID + "=?",
-                    arrayOf(id),
-                    null
-                )?.use { cursor ->
-                    val column = cursor.getColumnIndexOrThrow(android.provider.ContactsContract.CommonDataKinds.Email.ADDRESS)
-                    while (cursor.moveToNext()) {
-                        cursor.getString(column)?.takeIf { it.isNotBlank() }?.let { emailAddresses.add(it) }
-                    }
-                }
-                writer.append(VCardFormatPolicy.create(item.name, phoneNumbers, emailAddresses))
-            }
+        val outputDir = java.io.File(context.cacheDir, "nearer-share").apply {
+            require(isDirectory || mkdirs()) { "NeaRer could not prepare temporary contact storage." }
         }
-        val uri = FileProvider.getUriForFile(context, context.packageName + ".files", output)
-        return FileCentreItem(
-            id = uri.toString(),
-            name = if (contacts.size == 1) contacts.first().name + ".vcf" else contacts.size.toString() + " contacts.vcf",
-            category = FileCentreCategory.CONTACTS,
-            uri = uri,
-            sizeBytes = output.length(),
-            modifiedSeconds = System.currentTimeMillis() / 1000L,
-            mimeType = "text/vcard"
-        )
+        val output = java.io.File.createTempFile("nearer-contacts-", ".vcf", outputDir)
+        var keepOutput = false
+        try {
+            output.bufferedWriter(Charsets.UTF_8).use { writer ->
+                contacts.forEach { item ->
+                    val id = requireNotNull(item.contactId) { "A selected contact is unavailable." }
+                    val phoneNumbers = ArrayList<String>()
+                    resolver.query(
+                        android.provider.ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+                        arrayOf(android.provider.ContactsContract.CommonDataKinds.Phone.NUMBER),
+                        android.provider.ContactsContract.CommonDataKinds.Phone.CONTACT_ID + "=?",
+                        arrayOf(id),
+                        null
+                    )?.use { cursor ->
+                        val column = cursor.getColumnIndexOrThrow(android.provider.ContactsContract.CommonDataKinds.Phone.NUMBER)
+                        while (cursor.moveToNext()) {
+                            cursor.getString(column)?.takeIf { it.isNotBlank() }?.let { phoneNumbers.add(it) }
+                        }
+                    }
+                    val emailAddresses = ArrayList<String>()
+                    resolver.query(
+                        android.provider.ContactsContract.CommonDataKinds.Email.CONTENT_URI,
+                        arrayOf(android.provider.ContactsContract.CommonDataKinds.Email.ADDRESS),
+                        android.provider.ContactsContract.CommonDataKinds.Email.CONTACT_ID + "=?",
+                        arrayOf(id),
+                        null
+                    )?.use { cursor ->
+                        val column = cursor.getColumnIndexOrThrow(android.provider.ContactsContract.CommonDataKinds.Email.ADDRESS)
+                        while (cursor.moveToNext()) {
+                            cursor.getString(column)?.takeIf { it.isNotBlank() }?.let { emailAddresses.add(it) }
+                        }
+                    }
+                    writer.append(VCardFormatPolicy.create(item.name, phoneNumbers, emailAddresses))
+                }
+            }
+            val uri = FileProvider.getUriForFile(context, context.packageName + ".files", output)
+            keepOutput = true
+            return FileCentreItem(
+                id = uri.toString(),
+                name = if (contacts.size == 1) contacts.first().name + ".vcf" else contacts.size.toString() + " contacts.vcf",
+                category = FileCentreCategory.CONTACTS,
+                uri = uri,
+                sizeBytes = output.length(),
+                modifiedSeconds = System.currentTimeMillis() / 1000L,
+                mimeType = "text/vcard"
+            )
+        } finally {
+            if (!keepOutput) output.delete()
+        }
     }
 
     fun appIcon(context: Context, packageName: String): Drawable? =
@@ -1430,7 +1438,7 @@ internal fun FileCentreScreen(
     Column(
         modifier = Modifier.fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(bottom = if (selectedItems.isNotEmpty()) 78.dp else 0.dp),
+            .padding(bottom = if (selectedItems.isNotEmpty()) 92.dp else 0.dp),
         verticalArrangement = Arrangement.spacedBy(7.dp)
     ) {
         Row(
