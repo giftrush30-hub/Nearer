@@ -5303,18 +5303,9 @@ class MainActivity : ComponentActivity() {
                         outgoingTransferPaused = false
                         chatNotice = "Waiting for the recipient to approve " + fileName + "…"
                     } else {
-                        // Retain legacy Nearby as a compatibility fallback for peers or
-                        // devices where Wi-Fi Direct is unavailable; the protocol-wide
-                        // consent gate remains a separate release requirement.
-                        val payloadId = transferGateway?.sendFile(currentEndpoint, uri, fileName)
-                        if (payloadId != null) {
-                            outgoingTransferId = "nearby:" + payloadId
-                            outgoingProgress = 0f
-                            outgoingTransferPaused = false
-                            chatNotice = "Sending file " + (nearbyQueueCompleted + 1) + " of " + nearbyQueueTotal + ": " + fileName + "…"
-                        } else {
-                            chatNotice = "Could not start " + fileName + ". Reconnect to retry, or cancel the saved transfer."
-                        }
+                        // Fail closed: do not silently fall back to legacy Nearby FILE,
+                        // whose receiver-side consent gate is not yet universal.
+                        chatNotice = "A secure high-speed connection is unavailable. No file was sent. Reconnect and try again."
                     }
                 }
             }
@@ -5603,12 +5594,10 @@ class MainActivity : ComponentActivity() {
                 chatNotice = "Getting $fileName ready to send securely…"
                 return
             }
-            val payloadId = transferGateway?.sendFile(endpoint, uri, fileName)
-            if (payloadId != null) {
-                outgoingTransferId = "nearby:$payloadId"
-                outgoingProgress = 0f
-                chatNotice = "Getting $fileName ready to send…"
-            }
+            // Never fall back to legacy Nearby FILE when the recipient-approved
+            // HyperTransfer route is unavailable; that path still lacks universal
+            // pre-payload consent enforcement.
+            chatNotice = "A secure high-speed connection is unavailable. No file was sent. Reconnect and try again."
             return
         }
         if (NeaRerIdentity.normalize(selectedMeshRecipientId) != null) {
