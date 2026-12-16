@@ -310,7 +310,7 @@ class MainActivity : ComponentActivity() {
                 runOnUiThread {
                     hybridPeerAvatarIds[id] = avatarId
                     if (stableId.isNotBlank()) hybridPeerStableIds[id] = stableId
-                    // onFound performs the single directory/presence update for this advertisement.
+                    // Persistent person data is updated only after the authenticated callback.
                     onFound(id, name, stableId)
                 }
             }
@@ -346,12 +346,8 @@ class MainActivity : ComponentActivity() {
             } }
             override fun onLost(id: String, stableId: String) { runOnUiThread {
                 trustedPeerReconnectTracker.clear(id)
-                // onLost represents discovery-only or unverified endpoint loss.
-                // Authenticated disconnects use onDisconnected so peer-wide cleanup
-                // can account for the other live endpoints of the same stable identity.
-                // This callback is for discovery-only/unverified endpoints. It
-                // must not change a saved person's authenticated presence, contact
-                // disclosure state or recently-seen identity record.
+                // Discovery-only loss must not change a saved person's authenticated
+                // presence, contact disclosure state or recently-seen identity record.
                 connectedNearbyPeers.remove(id)
                 hybridPeers.remove(id)
                 hybridPeerAvatarIds.remove(id)
