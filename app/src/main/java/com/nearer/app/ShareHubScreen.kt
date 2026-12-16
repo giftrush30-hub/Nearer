@@ -466,7 +466,10 @@ internal fun NeaRerShareHub(
                         }
                     }
                     Button(
-                        onClick = { onChooseGroupFiles(selectedGroupPeers.toList()) },
+                        onClick = {
+                            onChooseGroupFiles(selectedGroupPeers.toList())
+                            onOpenFiles(FileCentreCategory.ALL_FILES)
+                        },
                         enabled = selectedGroupPeers.isNotEmpty(),
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(13.dp),
