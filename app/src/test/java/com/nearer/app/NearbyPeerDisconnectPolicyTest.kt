@@ -15,6 +15,13 @@ class NearbyPeerDisconnectPolicyTest {
         assertFalse(NearbyPeerDisconnectPolicy.isSamePeer(peerA, null))
     }
 
+    @Test fun onlyAuthenticatedFinalEndpointLossWithdrawsPeerWideState() {
+        assertTrue(NearbyPeerDisconnectPolicy.shouldWithdrawPeerState(true, false))
+        assertFalse(NearbyPeerDisconnectPolicy.shouldWithdrawPeerState(true, true))
+        assertFalse(NearbyPeerDisconnectPolicy.shouldWithdrawPeerState(false, false))
+        assertFalse(NearbyPeerDisconnectPolicy.shouldWithdrawPeerState(false, true))
+    }
+
     @Test fun trustedReconnectChecksTheSpecificPeerNotAnyConnectedPeer() {
         val endpoints = mapOf("endpoint-a" to peerA)
         assertTrue(NearbyPeerDisconnectPolicy.hasConnectedEndpointForPeer(peerA, endpoints))
