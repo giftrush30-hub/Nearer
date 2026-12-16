@@ -21,17 +21,20 @@ internal data class ChatAttachmentRequest(
 
 /** Small boundary between the Chats composer and the app's one shared transfer pipeline. */
 internal fun interface ChatAttachmentGateway {
-    fun submit(request: ChatAttachmentRequest)
+    fun submit(request: ChatAttachmentRequest): Boolean
 }
 
 /** Adapter only: no transfer state, protocol, storage, retry or transport is owned here. */
 internal class CallbackChatAttachmentGateway(
     private val submitUris: (List<Uri>) -> Unit
 ) : ChatAttachmentGateway {
-    override fun submit(request: ChatAttachmentRequest) {
+    override fun submit(request: ChatAttachmentRequest): Boolean {
         val uris = request.normalizedUriStrings().mapNotNull { raw ->
             runCatching { Uri.parse(raw) }.getOrNull()
         }
-        if (uris.isNotEmpty()) submitUris(uris)
+        if (uris.isEmpty()) return false
+        submitUris(uris)
+        // Confirms hand-off to the shared transfer coordinator, not remote delivery.
+        return true
     }
 }
