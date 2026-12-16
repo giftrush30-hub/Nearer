@@ -704,14 +704,18 @@ internal object IncomingFilePayloadPolicy {
             peerHandshakes.remove(id)
             messageSessions.remove(id)
             val lostPeerId = synchronized(names) { stableIds[id].orEmpty() }
+            val authenticatedPeerEndpoints = authenticatedEndpoints.associateWith { endpointId ->
+                synchronized(names) { stableIds[endpointId].orEmpty() }
+            }
             val hasOtherAuthenticatedEndpointForPeer = wasAuthenticated &&
                 NearbyPeerDisconnectPolicy.hasOtherConnectedEndpoint(
-                    id,
-                    lostPeerId,
-                    authenticatedEndpoints.associateWith { endpointId ->
-                        synchronized(names) { stableIds[endpointId].orEmpty() }
-                    }
+                    id, lostPeerId, authenticatedPeerEndpoints
                 )
+            val remainingAuthenticatedEndpointForPeer = if (hasOtherAuthenticatedEndpointForPeer) {
+                authenticatedPeerEndpoints.entries
+                    .firstOrNull { NeaRerIdentity.normalize(it.value) == NeaRerIdentity.normalize(lostPeerId) }
+                    ?.key
+            } else null
             releaseOutgoingMessagesForEndpoint(id, lostPeerId)
             // A temporary or unauthenticated endpoint must never withdraw routes
             // belonging to an identity it merely advertised. Withdraw peer-wide
@@ -750,6 +754,15 @@ internal object IncomingFilePayloadPolicy {
             notifyMeshRoutesChanged()
             pauseOutgoingFilesForEndpoint(id)
             pauseHyperStreamsForEndpoint(id)
+            // If another authenticated endpoint for the same identity survived,
+            // move endpoint-bound queues to that exact verified route instead of
+            // leaving messages and resumable transfers waiting for a future reconnect.
+            remainingAuthenticatedEndpointForPeer?.let { remainingEndpointId ->
+                retryQueuedMessagesForPeer(lostPeerId, remainingEndpointId)
+                resumeLegacyMetadataTransfersForPeer(lostPeerId, remainingEndpointId)
+                resumeHyperStreamsForPeer(lostPeerId, remainingEndpointId)
+                requestPendingIncomingFilesForPeer(lostPeerId, remainingEndpointId)
+            }
             val details = synchronized(names) { (stableIds.remove(id).orEmpty()) to (names.remove(id) ?: "Nearby NeaRer user") }
             if (shouldWithdrawPeerRoutes) streamCapablePeers.remove(details.first)
             // Every authenticated endpoint loss must reach the activity's full
