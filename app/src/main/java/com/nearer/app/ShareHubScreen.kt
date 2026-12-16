@@ -181,6 +181,7 @@ internal fun NeaRerShareHub(
     onOpenFastShare: () -> Unit,
     onShareNeaRerLink: () -> Unit,
     appsLoading: Boolean,
+    appsPreparingShare: Boolean,
     appNotice: String,
     onLoadApps: () -> Unit,
     onShareApps: (List<String>) -> Unit,
@@ -302,9 +303,10 @@ internal fun NeaRerShareHub(
                             }
                         },
                         modifier = Modifier.weight(1f),
+                        enabled = !appsPreparingShare,
                         shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = ShareGold, contentColor = ShareMidnight)
-                    ) { Text("Share APK", fontWeight = FontWeight.Bold, fontSize = 12.sp) }
+                    ) { Text(if (appsPreparingShare) "Preparing…" else "Share APK", fontWeight = FontWeight.Bold, fontSize = 12.sp) }
                     Button(
                         onClick = onShareNeaRerLink,
                         enabled = NeaRerInvitationPolicy.OFFICIAL_RELEASES_URL.isNotBlank(),
@@ -789,11 +791,12 @@ internal fun NeaRerShareHub(
                             Button(
                                 onClick = { onShareAppsToAnyPhone(listOf(ownNeaRerApp.packageName)) },
                                 modifier = Modifier.fillMaxWidth(),
+                                enabled = !appsPreparingShare,
                                 shape = RoundedCornerShape(12.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF263F61), contentColor = ShareWhite)
                             ) {
                                 Text(
-                                    if (ownNeaRerSingleApk) "Share NeaRer APK"
+                                    if (appsPreparingShare) "Preparing NeaRer…" else if (ownNeaRerSingleApk) "Share NeaRer APK"
                                     else "Share NeaRer app bundle",
                                     fontWeight = FontWeight.Bold
                                 )
@@ -811,7 +814,7 @@ internal fun NeaRerShareHub(
                 Button(
                     onClick = onLoadApps,
                     modifier = Modifier.fillMaxWidth(),
-                    enabled = !appsLoading,
+                    enabled = !appsLoading && !appsPreparingShare,
                     shape = RoundedCornerShape(13.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF263F61), contentColor = ShareWhite)
                 ) { Text(if (appsLoading) "Loading installed apps…" else if (apps.isEmpty()) "Show my installed apps" else "Refresh installed apps") }
@@ -860,11 +863,11 @@ internal fun NeaRerShareHub(
                     if (filteredApps.size > 60) Text("Showing the first 60 matches. Search to narrow the list.", color = ShareMuted, fontSize = 10.sp)
                     Button(
                         onClick = { onShareApps(selected.toList()) },
-                        enabled = selected.isNotEmpty(),
+                        enabled = selected.isNotEmpty() && !appsPreparingShare,
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(13.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = ShareGold, contentColor = ShareMidnight)
-                    ) { Text("Send selected apps", fontWeight = FontWeight.Bold) }
+                    ) { Text(if (appsPreparingShare) "Preparing app files…" else "Send selected apps", fontWeight = FontWeight.Bold) }
                     if (selectedSplitAppCount > 0) {
                         Text(
                             "The ${selectedSplitAppCount} split app(s) will be sent as ZIP bundles. WhatsApp can deliver those files, but Android cannot install them directly as ordinary APKs. The recipient needs a split-APK installer; NeaRer can install its own verified .nearerapp transfer.",
@@ -877,7 +880,7 @@ internal fun NeaRerShareHub(
                     }
                     Button(
                         onClick = { onShareAppsToAnyPhone(selected.toList()) },
-                        enabled = selectedApps.isNotEmpty(),
+                        enabled = selectedApps.isNotEmpty() && !appsPreparingShare,
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(13.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF263F61), contentColor = ShareWhite)
@@ -890,6 +893,7 @@ internal fun NeaRerShareHub(
                     }
                 }
                 Text("NeaRer reads app names on this phone to make the list. The list stays here unless you choose an app to share. App accounts, chats, passwords and private data are never copied.", color = ShareMuted, fontSize = 10.sp, lineHeight = 15.sp)
+                if (appsPreparingShare) Text("Preparing app files. Please wait…", color = ShareGold, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                 if (appNotice.isNotBlank()) Text(appNotice, color = ShareMuted, fontSize = 11.sp)
                 Text("Android will show the sharing apps available on this phone that can receive these files — for example WhatsApp, Telegram, email, Bluetooth or Quick Share. Each app sets its own file and size limits. Standalone APKs install without NeaRer; split-app ZIPs need a compatible split-APK installer. Android always asks before installing.", color = ShareMuted, fontSize = 10.sp, lineHeight = 15.sp)
             }
