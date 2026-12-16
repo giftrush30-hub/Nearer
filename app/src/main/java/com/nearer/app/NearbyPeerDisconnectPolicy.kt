@@ -11,6 +11,12 @@ internal object NearbyPeerDisconnectPolicy {
         return disconnected == candidate
     }
 
+    /** Peer-wide state may be withdrawn only after an authenticated final endpoint loss. */
+    fun shouldWithdrawPeerState(
+        wasAuthenticated: Boolean,
+        hasOtherAuthenticatedEndpoint: Boolean
+    ): Boolean = wasAuthenticated && !hasOtherAuthenticatedEndpoint
+
     /** True when any supplied authenticated endpoint represents this stable person. */
     fun hasConnectedEndpointForPeer(
         peerId: String?,
