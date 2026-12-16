@@ -741,7 +741,7 @@ internal object AndroidFileCatalog {
             require(isDirectory || mkdirs()) { "NeaRer could not prepare temporary app storage." }
         }
         val safeLabel = item.name.replace(Regex("[^A-Za-z0-9._-]"), "_")
-            .trim('_').take(48).ifBlank { "app" }
+            .trim('_').take(48).ifBlank { "app" }.padEnd(3, '_')
 
         if (splitApks.isEmpty()) {
             val sourceLength = baseApk.length()
