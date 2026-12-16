@@ -26,15 +26,15 @@ internal fun interface ChatAttachmentGateway {
 
 /** Adapter only: no transfer state, protocol, storage, retry or transport is owned here. */
 internal class CallbackChatAttachmentGateway(
-    private val submitUris: (List<Uri>) -> Unit
+    private val submitUris: (List<Uri>) -> Boolean
 ) : ChatAttachmentGateway {
     override fun submit(request: ChatAttachmentRequest): Boolean {
         val uris = request.normalizedUriStrings().mapNotNull { raw ->
             runCatching { Uri.parse(raw) }.getOrNull()
         }
         if (uris.isEmpty()) return false
-        submitUris(uris)
-        // Confirms hand-off to the shared transfer coordinator, not remote delivery.
-        return true
+        // The callback reports only whether the app accepted the request for preparation.
+        // Remote delivery and final recipient save remain separate transfer states.
+        return submitUris(uris)
     }
 }
