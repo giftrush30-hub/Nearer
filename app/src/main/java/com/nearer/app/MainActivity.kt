@@ -2177,41 +2177,26 @@ class MainActivity : ComponentActivity() {
         val bluetoothManager = getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager
         val bluetoothOn = try { bluetoothManager?.adapter?.isEnabled == true } catch (_: SecurityException) { false }
         val wifiOn = isWifiEnabled()
-        if (!bluetoothOn || !wifiOn) {
+        if (!NearbyRadioReadinessPolicy.canStartNearby(bluetoothOn, wifiOn)) {
             finishDiscovery()
-            statusMessage = if (!bluetoothOn && !wifiOn) {
-                "Turn on Bluetooth and Wi-Fi to find nearby phones. Android will open the relevant system control; mobile data is not required."
-            } else if (!bluetoothOn) {
-                "Please switch Bluetooth on in the Android prompt, then tap Find nearby again."
-            } else {
-                "Please switch Wi-Fi on in Android settings, return to NeaRer, then tap Find nearby again."
-            }
+            statusMessage = "Turn on Bluetooth or Wi-Fi to find nearby phones. Mobile data is not required."
             // Android does not allow apps to silently enable radios. Ask the
-            // operating system to show its user-controlled enable/settings UI.
+            // operating system to show its user-controlled Bluetooth control.
             try {
-                if (!bluetoothOn) {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
-                        ContextCompat.checkSelfPermission(
-                            this,
-                            Manifest.permission.BLUETOOTH_CONNECT
-                        ) != PackageManager.PERMISSION_GRANTED
-                    ) {
-                        ActivityCompat.requestPermissions(
-                            this,
-                            arrayOf(Manifest.permission.BLUETOOTH_CONNECT),
-                            REQUEST_DISCOVERY_PERMISSION
-                        )
-                        return
-                    }
-                    startActivity(Intent(android.bluetooth.BluetoothAdapter.ACTION_REQUEST_ENABLE))
-                } else {
-                    val wifiSettingsIntent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                        Intent(Settings.Panel.ACTION_WIFI)
-                    } else {
-                        Intent(Settings.ACTION_WIFI_SETTINGS)
-                    }
-                    startActivity(wifiSettingsIntent)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                    ContextCompat.checkSelfPermission(
+                        this,
+                        Manifest.permission.BLUETOOTH_CONNECT
+                    ) != PackageManager.PERMISSION_GRANTED
+                ) {
+                    ActivityCompat.requestPermissions(
+                        this,
+                        arrayOf(Manifest.permission.BLUETOOTH_CONNECT),
+                        REQUEST_DISCOVERY_PERMISSION
+                    )
+                    return
                 }
+                startActivity(Intent(android.bluetooth.BluetoothAdapter.ACTION_REQUEST_ENABLE))
             } catch (_: Exception) {
                 runCatching { startActivity(Intent(Settings.ACTION_WIRELESS_SETTINGS)) }
             }
@@ -2226,12 +2211,14 @@ class MainActivity : ComponentActivity() {
         hybridSearching = true
         if (!wifiOn) {
             finishDiscovery()
-            statusMessage = "Bluetooth discovery is active. Turn Wi-Fi ON too for faster nearby play and file sharing. Hotspot and mobile data are not required."
+            statusMessage = "Bluetooth nearby discovery is active. Turn Wi-Fi on too to add Wi-Fi Direct discovery and faster local sharing. Hotspot and mobile data are not required."
             return
         }
-        if (!bluetoothOn) statusMessage = "Wi-Fi is active. Turn Bluetooth ON as well for the widest range of nearby connection options."
+        if (!bluetoothOn) {
+            statusMessage = "Wi-Fi nearby discovery is active. Turn Bluetooth on too for the widest range of nearby connection options."
+        }
         if (!hasDiscoveryPermission()) {
-            statusMessage = "Bluetooth discovery is running. Allow Nearby devices permission to add Wi-Fi Direct discovery."
+            statusMessage = "Nearby discovery is running. Allow Nearby devices permission to add Wi-Fi Direct discovery."
             return
         }
         val binder = nearbyServiceBinder
