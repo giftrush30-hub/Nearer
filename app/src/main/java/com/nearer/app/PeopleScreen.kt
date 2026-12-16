@@ -427,7 +427,13 @@ internal fun PeopleScreen(
                                                 if (changed) {
                                                     refreshSavedPeople()
                                                 } else {
-                                                    directoryNotice = if (saved) "Could not remove this person. Please try again." else "Could not save this person. Your saved list was not changed."
+                                                    directoryNotice = if (!NeaRerPeopleDirectory.storageHealthy(context)) {
+                                                        "Saved people could not be read. Your existing list has been kept safe."
+                                                    } else if (saved) {
+                                                        "Could not remove this person. Please try again."
+                                                    } else {
+                                                        "Could not save this person. Your saved list was not changed."
+                                                    }
                                                 }
                                             }.padding(horizontal = 5.dp, vertical = 3.dp)
                                         )
@@ -542,7 +548,11 @@ internal fun PeopleScreen(
                                         if (NeaRerPeopleDirectory.forget(context, person.peerId)) {
                                             refreshSavedPeople()
                                         } else {
-                                            directoryNotice = "Could not remove this person. Please try again."
+                                            directoryNotice = if (!NeaRerPeopleDirectory.storageHealthy(context)) {
+                                                "Saved people could not be read. Your existing list has been kept safe."
+                                            } else {
+                                                "Could not remove this person. Please try again."
+                                            }
                                         }
                                     }.padding(horizontal = 6.dp, vertical = 5.dp))
                             }
