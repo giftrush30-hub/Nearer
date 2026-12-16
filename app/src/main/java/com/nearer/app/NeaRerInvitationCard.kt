@@ -25,7 +25,7 @@ import androidx.compose.ui.unit.sp
 
 internal object NeaRerInvitationPolicy {
     val OFFICIAL_RELEASES_URL: String
-        get() = BuildConfig.NEARER_RELEASES_URL.trim()
+        get() = "https://github.com/giftrush30-hub/Nearer/releases"
 
     fun invitationText(): String {
         val invitation = "Come closer. Join NeaRer! Chat, share files and discover more together."
@@ -81,7 +81,7 @@ internal fun NeaRerInvitationCard(compact: Boolean, onSendApk: (() -> Unit)? = n
                     modifier = Modifier.weight(1f),
                     shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight)
-                ) { Text(if (NeaRerInvitationPolicy.OFFICIAL_RELEASES_URL.isBlank()) "Share invite" else "Share download link", fontWeight = FontWeight.Bold, fontSize = 12.sp) }
+                ) { Text(if (NeaRerInvitationPolicy.OFFICIAL_RELEASES_URL.isBlank()) "Share invite" else "Share GitHub download link", fontWeight = FontWeight.Bold, fontSize = 12.sp) }
 
             }
             if (onSendApk != null) {
