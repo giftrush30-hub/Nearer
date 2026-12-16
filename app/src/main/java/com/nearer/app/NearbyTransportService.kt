@@ -538,7 +538,7 @@ override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         // Only an explicit service start is promoted. Promote before inbox recovery.
         createNotificationChannel()
         val startupNotification = NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.stat_sys_upload)
+            .setSmallIcon(android.R.drawable.ic_menu_search)
             .setContentTitle("NeaRer nearby")
             .setContentText("Preparing secure nearby messaging…")
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
@@ -588,7 +588,7 @@ override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         )
         val notificationText = if (readyForDiscovery) "Nearby discovery and message recovery can continue while you use other apps." else "Nearby discovery is paused. Open NeaRer to review permissions, Bluetooth and Wi-Fi."
         val notification = NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.stat_sys_upload)
+            .setSmallIcon(android.R.drawable.ic_menu_search)
             .setContentTitle(if (readyForDiscovery) "NeaRer nearby is ready" else "NeaRer nearby is paused")
             .setContentText(notificationText)
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
