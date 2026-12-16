@@ -369,28 +369,26 @@ internal fun PeopleScreen(
             } else nearby.forEach { (endpointId, peerName) ->
                 val stableId = hybridPeerStableIds[endpointId].orEmpty()
                 val normalizedId = NeaRerIdentity.normalize(stableId)
-                val route = normalizedId?.let { peerId ->
-                    meshRecipients.firstOrNull { NeaRerIdentity.normalize(it.peerId) == peerId }
-                }
-                // A transport endpoint alone is not a verified NeaRer person. Require a stable identity before showing Active or exposing person actions.
+                // Only authenticated endpoint IDs can unlock person-level actions.
+                // An unverified advertisement must not borrow a saved or mesh identity.
                 val directlyConnected = endpointId in connectedEndpointIds && normalizedId != null
-                val canChat = directlyConnected || route != null
+                val canChat = directlyConnected
                 Surface(color = NeaRerPalette.Panel, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(11.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            PeopleAvatarWithPresence(hybridPeerAvatarIds[endpointId], 44, directlyConnected)
+                            PeopleAvatarWithPresence(if (directlyConnected) hybridPeerAvatarIds[endpointId] else null, 44, directlyConnected)
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text(peerName, color = NeaRerPalette.TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text(if (normalizedId != null) "NR-$normalizedId" else "NeaRer profile", color = NeaRerPalette.TextMuted, fontSize = 9.sp)
+                                Text(if (directlyConnected) "NR-$normalizedId" else "Nearby profile · not verified", color = NeaRerPalette.TextMuted, fontSize = 9.sp)
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                                     if (directlyConnected) {
                                         Surface(color = NeaRerPalette.Mint, shape = CircleShape, modifier = Modifier.size(7.dp)) {}
                                     }
                                     Text(
-                                        if (directlyConnected) "Active now · connected" else if (canChat) "Reachable through NeaRer" else "Nearby · not connected",
+                                        if (directlyConnected) "Active now · connected" else "Nearby · not verified",
                                         color = if (directlyConnected || canChat) NeaRerPalette.Mint else NeaRerPalette.Gold,
                                         fontSize = 9.sp,
                                         fontWeight = if (directlyConnected) FontWeight.Bold else FontWeight.Normal
@@ -496,8 +494,8 @@ internal fun PeopleScreen(
                                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                                         if (endpoint != null) Surface(color = NeaRerPalette.Mint, shape = CircleShape, modifier = Modifier.size(7.dp)) {}
                                         Text(
-                                            when { endpoint != null -> "Active now"; nearbyEndpoint != null -> "Nearby · not connected"; else -> "Disconnected" },
-                                            color = when { endpoint != null -> NeaRerPalette.Mint; nearbyEndpoint != null -> NeaRerPalette.Gold; else -> NeaRerPalette.TextMuted },
+                                            if (endpoint != null) "Active now" else "Disconnected",
+                                            color = if (endpoint != null) NeaRerPalette.Mint else NeaRerPalette.TextMuted,
                                             fontSize = 9.sp, fontWeight = if (endpoint != null) FontWeight.Bold else FontWeight.Normal
                                         )
                                     }
