@@ -2276,7 +2276,8 @@ internal object IncomingFilePayloadPolicy {
                     HyperTransferTcpOfferCodec.Decision(transferId, accepted)
                 ),
                 onFailure = {
-                    if (accepted) approvedIncomingConsents.remove(transferId, pending)
+                    if (accepted) approvedIncomingConsents.remove(transferId)
+                    else declinedIncomingConsents.remove(transferId)
                     listener.onFileStatus("Could not send the HyperTransfer approval response.")
                 }
             )
