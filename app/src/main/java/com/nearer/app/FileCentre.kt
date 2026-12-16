@@ -2112,8 +2112,15 @@ internal fun FileCentreScreen(
                                                         AndroidFileCatalog.exportInstalledApp(context, item)
                                                     else -> {
                                                         val uri = requireNotNull(item.uri) { "No file reference" }
-                                                        context.contentResolver.openFileDescriptor(uri, "r")?.use { }
-                                                            ?: error("File is no longer accessible")
+                                                        val canRead =
+
+                                                            runCatching { context.contentResolver.openFileDescriptor(uri, "r")?.use { true } }.getOrNull()
+
+                                                                ?: runCatching { context.contentResolver.openInputStream(uri)?.use { true } }.getOrNull()
+
+                                                                ?: false
+
+                                                        check(canRead) { "File is no longer accessible" }
                                                         item
                                                     }
                                                 }
@@ -2190,8 +2197,15 @@ internal fun FileCentreScreen(
                                                     AndroidFileCatalog.exportInstalledApp(context, item)
                                                 else -> {
                                                     val uri = requireNotNull(item.uri) { "No file reference" }
-                                                    context.contentResolver.openFileDescriptor(uri, "r")?.use { }
-                                                        ?: error("File is no longer accessible")
+                                                    val canRead =
+
+                                                        runCatching { context.contentResolver.openFileDescriptor(uri, "r")?.use { true } }.getOrNull()
+
+                                                            ?: runCatching { context.contentResolver.openInputStream(uri)?.use { true } }.getOrNull()
+
+                                                            ?: false
+
+                                                    check(canRead) { "File is no longer accessible" }
                                                     item
                                                 }
                                             }
