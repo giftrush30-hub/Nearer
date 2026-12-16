@@ -88,6 +88,7 @@ internal object NeaRerPeopleDirectoryPolicy {
 internal object NeaRerPeopleDirectory {
     private const val PREFS = "nearer_people"
     private const val KEY = "directory_v1"
+    private const val LEGACY_KEY = "saved_nearer_ids"
 
     @Synchronized
     fun saved(context: Context): List<NeaRerPerson> = read(context)
@@ -216,7 +217,7 @@ internal object NeaRerPeopleDirectory {
             }
         }.getOrDefault(emptyList())
         // Legacy IDs must still migrate when directory_v1 has never been written.
-        val legacyIds = preferences.getStringSet("saved_nearer_ids", emptySet()).orEmpty()
+        val legacyIds = preferences.getStringSet(LEGACY_KEY, emptySet()).orEmpty()
         return NeaRerPeopleDirectoryPolicy.mergeLegacyIds(stored, legacyIds)
     }
 
@@ -239,6 +240,6 @@ internal object NeaRerPeopleDirectory {
             array.put(item)
         }
         return context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .edit().putString(KEY, array.toString()).apply().let { true }
+            .edit().putString(KEY, array.toString()).remove(LEGACY_KEY).apply().let { true }
     }
 }
