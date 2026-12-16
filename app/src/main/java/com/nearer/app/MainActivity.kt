@@ -524,6 +524,9 @@ class MainActivity : ComponentActivity() {
 
                     chatNotice = when {
                         lostLudoPeer -> "Connection paused. Your Ludo match is saved here; reconnect to $lastName to continue."
+                        lostActiveTransfer && outgoingTransferId?.startsWith("nearby:") == true &&
+                            hasOtherAuthenticatedEndpointForPeer ->
+                            "Switching to another secure link for $lastName. Your transfer is being resumed."
                         lostActiveTransfer && outgoingTransferId?.startsWith("nearby:") == true ->
                             "Connection ended. Your saved transfer can continue when the same phone reconnects."
                         else -> chatNotice
