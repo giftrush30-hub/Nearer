@@ -339,7 +339,7 @@ class MainActivity : ComponentActivity() {
                         if (transport != null) {
                             transport.request(id) { trustedPeerReconnectTracker.clear(id) }
                         } else {
-                            trustedPeerReconnectTracker.clear(id)
+                            trustedPeerReconnectTracker.clear(id, stableId)
                         }
                     }
                 }
@@ -387,7 +387,7 @@ class MainActivity : ComponentActivity() {
             }
             override fun onConnected(id: String, name: String, stableId: String) {
                 runOnUiThread {
-                    trustedPeerReconnectTracker.clear(id)
+                    trustedPeerReconnectTracker.clear(id, stableId)
                     hybridSearching = false
                     val savedName = NeaRerPeopleDirectory.find(this@MainActivity, stableId)?.displayName
                     val canonicalName = savedName ?: name
