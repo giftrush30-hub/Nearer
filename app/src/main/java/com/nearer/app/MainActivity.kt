@@ -1316,7 +1316,10 @@ class MainActivity : ComponentActivity() {
                     },
                     pendingGameInvitePeerId = pendingGameInvitePeerId,
                     pendingNearbyChatPeerId = pendingNearbyChatPeerId,
-                    onConsumePendingNearbyChatNotification = { pendingNearbyChatPeerId = null },
+                    onConsumePendingNearbyChatNotification = {
+                        pendingNearbyChatPeerId = null
+                        intent?.removeExtra(PrivateMessageNotification.EXTRA_PEER_ID)
+                    },
                     onChatBackupRestored = { restoreLocalData() },
                     // Keep automatic SmartConnect discovery separate from the manual Wi-Fi Direct refresh spinner.
                     // Otherwise the screen would look permanently busy and disable its refresh action.
