@@ -751,6 +751,11 @@ internal object IncomingFilePayloadPolicy {
             when (payload.type) {
                 Payload.Type.BYTES -> handleBytes(id, payload.asBytes())
                 Payload.Type.STREAM -> {
+                    // Resume/checkpoint negotiation authenticates continuity, not
+                    // the user's consent to receive this file. Reject before staging.
+                    runCatching { payload.close() }
+                    listener.onFileStatus("An incoming Nearby stream was rejected because it has no recipient-approved transfer offer.")
+                    return
                     if (!authenticatedEndpoints.contains(id)) {
                         runCatching { payload.close() }
                         listener.onFileStatus("An unverified nearby phone tried to send a stream. It was rejected.")
@@ -770,6 +775,11 @@ internal object IncomingFilePayloadPolicy {
                     tryProcessHyperStream(payload.id)
                 }
                 Payload.Type.FILE -> {
+                    // Legacy FILE payloads have no pre-payload approval token.
+                    // Never let them reach completedPayloads or the received folder.
+                    runCatching { payload.close() }
+                    listener.onFileStatus("An incoming Nearby file was rejected because it has no recipient-approved transfer offer.")
+                    return
                     if (!authenticatedEndpoints.contains(id)) {
                         try { payload.close() } catch (_: Exception) { }
                         listener.onFileStatus("An unverified nearby phone tried to send a file. The payload was rejected.")
@@ -2982,6 +2992,10 @@ internal object IncomingFilePayloadPolicy {
         deleteSourceAfterStaging: Boolean = false,
         allowLegacyFallback: Boolean = true
     ): Long? {
+        // HyperStream resume negotiation is not recipient consent. Do not open
+        // a Nearby STREAM until it is bound to the universal approval ledger.
+        listener.onFileStatus("Resumable Nearby transfer is not enabled without recipient approval. No file was sent.")
+        return null
         val peerId = synchronized(names) { stableIds[endpointId].orEmpty() }
         if (NeaRerIdentity.normalize(peerId) == null) return null
         val prepared = try { streamPayloadBridge.prepareOutgoingPayload() } catch (_: Exception) {
@@ -3367,21 +3381,18 @@ internal object IncomingFilePayloadPolicy {
     }
 
     fun sendFile(endpointId: String, uri: Uri, displayName: String): Long? {
-        val reservation = reserveOutgoingFileSlot() ?: return null
-        return try {
-            val knownPeer = synchronized(names) { stableIds[endpointId].orEmpty() }
-            if (streamCapablePeers.contains(knownPeer)) {
-                val streamId = sendHyperTransferStream(endpointId, uri, displayName)
-                if (streamId != null) return streamId
-            }
-            sendFileLegacy(endpointId, uri, displayName)
-        } finally {
-            reservation.release()
-        }
+        // Fail closed: this legacy Nearby payload API has no recipient-consent
+        // token. MainActivity must use the service-owned HyperTransfer TCP offer.
+        listener.onFileStatus("This transfer route is not enabled until recipient approval is supported. No file was sent.")
+        return null
     }
 
     /** Send a selected group of files/folders as one verified transfer. */
     fun sendBundle(endpointId: String, bundleName: String, sources: List<NearbyBundleSource>): Boolean {
+        // Bundle/folder delivery currently enters the legacy payload protocol,
+        // which cannot present and enforce an exact per-recipient approval.
+        listener.onFileStatus("Folder and group transfers are temporarily unavailable while secure recipient approval is being completed. No files were sent.")
+        return false
         val reservation = reserveOutgoingFileSlot() ?: return false
         val peerId = synchronized(names) { stableIds[endpointId].orEmpty() }
         if (!authenticatedEndpoints.contains(endpointId) ||
