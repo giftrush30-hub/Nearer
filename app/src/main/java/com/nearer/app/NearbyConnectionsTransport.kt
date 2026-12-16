@@ -695,12 +695,22 @@ internal object IncomingFilePayloadPolicy {
             peerHandshakes.remove(id)
             messageSessions.remove(id)
             val lostPeerId = synchronized(names) { stableIds[id].orEmpty() }
+            val hasOtherAuthenticatedEndpointForPeer = wasAuthenticated &&
+                NearbyPeerDisconnectPolicy.hasOtherConnectedEndpoint(
+                    id,
+                    lostPeerId,
+                    authenticatedEndpoints.associateWith { endpointId ->
+                        synchronized(names) { stableIds[endpointId].orEmpty() }
+                    }
+                )
             releaseOutgoingMessagesForEndpoint(id, lostPeerId)
-            // Persist every learned route withdrawal before evicting it in memory.
-            // This closes the crash window where a stale encrypted route-cache entry
-            // could otherwise be restored after the next launch.
+            // A temporary or unauthenticated endpoint must never withdraw routes
+            // belonging to an identity it merely advertised. Withdraw peer-wide
+            // state only after the last authenticated endpoint for that identity is gone.
+            val shouldWithdrawPeerRoutes = wasAuthenticated &&
+                lostPeerId.isNotBlank() && !hasOtherAuthenticatedEndpointForPeer
             val now = System.currentTimeMillis()
-            val disconnectTombstones = if (lostPeerId.isBlank()) emptyList() else {
+            val disconnectTombstones = if (!shouldWithdrawPeerRoutes) emptyList() else {
                 meshRouteTable.snapshot(now)
                     .filter { it.nextHopPeerId == lostPeerId && it.sequence != Long.MAX_VALUE }
                     .map { MeshRouteTable.WithdrawalTombstone(it.destinationId, lostPeerId, it.sequence) }
@@ -711,8 +721,10 @@ internal object IncomingFilePayloadPolicy {
                 meshRouteWithdrawalStoreHealthy = false
                 listener.onStatus("Mesh route history could not be saved. Multi-hop routing is paused on this phone.")
             }
-            val withdrawnDestinations = meshRouteTable.removeNextHop(lostPeerId)
-            if (lostPeerId.isNotBlank()) {
+            val withdrawnDestinations = if (shouldWithdrawPeerRoutes) {
+                meshRouteTable.removeNextHop(lostPeerId)
+            } else emptyList()
+            if (shouldWithdrawPeerRoutes) {
                 val advertiserCacheRemoved = meshRoutePersistence.removeAdvertiser(lostPeerId)
                 // If replay protection could not be committed, remove cached routes
                 // from the lost advertiser as a second fail-closed safeguard.
@@ -730,7 +742,7 @@ internal object IncomingFilePayloadPolicy {
             pauseOutgoingFilesForEndpoint(id)
             pauseHyperStreamsForEndpoint(id)
             val details = synchronized(names) { (stableIds.remove(id).orEmpty()) to (names.remove(id) ?: "Nearby NeaRer user") }
-            streamCapablePeers.remove(details.first)
+            if (shouldWithdrawPeerRoutes) streamCapablePeers.remove(details.first)
             // Every authenticated endpoint loss must reach the activity's full
             // per-peer disconnect handler, even while other authenticated peers
             // remain connected. onLost is reserved for discovery-only/unverified
