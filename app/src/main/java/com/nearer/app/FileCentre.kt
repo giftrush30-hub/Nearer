@@ -1543,7 +1543,7 @@ internal fun FileCentreScreen(
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                 Text("NeaRer Share", color = White, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
-                Text("On this phone • ${items.size} items", color = Muted, fontSize = 10.sp)
+                Text("On this phone • ${visible.size} items", color = Muted, fontSize = 10.sp)
             }
             Surface(
                 color = if (loading) Gold.copy(alpha = 0.14f) else Mint.copy(alpha = 0.12f),
