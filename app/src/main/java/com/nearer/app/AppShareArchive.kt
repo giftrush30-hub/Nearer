@@ -3,6 +3,7 @@ package com.nearer.app
 import android.content.Context
 import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
+import androidx.core.content.FileProvider
 import android.os.Build
 import org.json.JSONArray
 import org.json.JSONObject
@@ -46,9 +47,7 @@ class AppShareArchive(private val context: Context) {
         val directory = File(context.cacheDir, "appshare/outgoing").apply {
             require(isDirectory || mkdirs()) { "Could not prepare app-share storage." }
         }
-        // Do not age-delete outgoing archives here: a persisted Nearby queue may
-        // still reference one after a long pause or app restart. Queue-aware cleanup
-        // belongs at confirmed completion/cancellation, never at export time.
+        cleanupExpiredOutgoingArchives(directory)
         val archive = File(directory, "${UUID.randomUUID()}.nearerapp")
         val entries = JSONArray()
         try {
@@ -105,6 +104,37 @@ class AppShareArchive(private val context: Context) {
             archive.delete()
             throw error
         }
+    }
+
+    private fun cleanupExpiredOutgoingArchives(directory: File) {
+        val pendingUris = runCatching {
+            val queue = context.getSharedPreferences("nearer_local", Context.MODE_PRIVATE)
+                .getString("nearby_file_queue", "[]")
+            val array = JSONArray(queue ?: "[]")
+            buildSet {
+                repeat(array.length()) { index ->
+                    array.optString(index).takeIf { it.isNotBlank() }?.let(::add)
+                }
+            }
+        }.getOrDefault(emptySet())
+        val now = System.currentTimeMillis()
+        directory.listFiles().orEmpty()
+            .filter { file ->
+                file.isFile &&
+                    file.extension.equals("nearerapp", ignoreCase = true) &&
+                    AppShareCacheCleanupPolicy.isExpired(
+                        file.lastModified(),
+                        now,
+                        AppShareCacheCleanupPolicy.DEFAULT_RETENTION_MILLIS
+                    )
+            }
+            .forEach { file ->
+                val uri = runCatching {
+                    FileProvider.getUriForFile(context, "${context.packageName}.files", file).toString()
+                }.getOrNull()
+                // A queued transfer owns its source until it is completed or cancelled.
+                if (uri == null || uri !in pendingUris) file.delete()
+            }
     }
 
     /**
