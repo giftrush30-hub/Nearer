@@ -199,6 +199,13 @@ internal fun PeopleScreen(
     var previousConnectedPeers by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var showSavedPeople by remember { mutableStateOf(false) }
 
+    fun refreshSavedPeople() {
+        val healthy = NeaRerPeopleDirectory.storageHealthy(context)
+        directoryNotice = if (healthy) "" else
+            "Saved people could not be read. Your existing list has been kept safe."
+        refreshSavedPeople()
+    }
+
     BackHandler(enabled = search.isNotBlank() || showSavedPeople) {
         if (search.isNotBlank()) search = "" else showSavedPeople = false
     }
@@ -206,8 +213,7 @@ internal fun PeopleScreen(
     // Entering People starts discovery automatically. The activity owns radio,
     // permission and lifecycle handling; this screen only presents the result.
     LaunchedEffect(Unit) {
-        savedPeople.clear()
-        savedPeople.addAll(NeaRerPeopleDirectory.saved(context))
+        refreshSavedPeople()
         onFindNearby()
     }
 
@@ -407,9 +413,7 @@ internal fun PeopleScreen(
                                                     NeaRerPeopleDirectory.savePerson(context, normalizedId, peerName, avatarId = hybridPeerAvatarIds[endpointId])
                                                 }
                                                 if (changed) {
-                                                    directoryNotice = ""
-                                                    savedPeople.clear()
-                                                    savedPeople.addAll(NeaRerPeopleDirectory.saved(context))
+                                                    refreshSavedPeople()
                                                 } else {
                                                     directoryNotice = if (saved) "Could not remove this person. Please try again." else "Could not save this person. Your saved list was not changed."
                                                 }
@@ -524,9 +528,7 @@ internal fun PeopleScreen(
                                 Text("Remove", color = NeaRerPalette.TextMuted, fontSize = 10.sp, fontWeight = FontWeight.Medium,
                                     modifier = Modifier.sizeIn(minWidth = 64.dp, minHeight = 48.dp).clickable {
                                         if (NeaRerPeopleDirectory.forget(context, person.peerId)) {
-                                            directoryNotice = ""
-                                            savedPeople.clear()
-                                            savedPeople.addAll(NeaRerPeopleDirectory.saved(context))
+                                            refreshSavedPeople()
                                         } else {
                                             directoryNotice = "Could not remove this person. Please try again."
                                         }
