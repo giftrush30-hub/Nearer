@@ -13,10 +13,10 @@ class SmartConnectPolicyTest {
     }
 
     @Test fun discoveryStartsOnlyAfterOnboardingPermissionAndRadioReadiness() {
-        assertTrue(SmartConnectPolicy.shouldStartDiscovery(true, true, true, false, false))
-        assertFalse(SmartConnectPolicy.shouldStartDiscovery(false, true, true, false, false))
-        assertFalse(SmartConnectPolicy.shouldStartDiscovery(true, false, true, false, false))
-        assertFalse(SmartConnectPolicy.shouldStartDiscovery(true, true, false, false, false))
+        assertTrue(SmartConnectPolicy.shouldStartDiscovery(true, true, true, false))
+        assertFalse(SmartConnectPolicy.shouldStartDiscovery(false, true, true, false))
+        assertFalse(SmartConnectPolicy.shouldStartDiscovery(true, false, true, false))
+        assertFalse(SmartConnectPolicy.shouldStartDiscovery(true, true, false, false))
     }
 
     @Test fun discoveryDoesNotRestartWhenAlreadySearching() {
