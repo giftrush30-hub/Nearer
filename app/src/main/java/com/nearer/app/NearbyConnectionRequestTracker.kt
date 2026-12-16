@@ -28,6 +28,9 @@ internal class NearbyConnectionRequestTracker {
         if (endpointId in pendingByEndpoint) acceptedEndpoints.add(endpointId)
     }
 
+    @Synchronized
+    fun isAccepted(endpointId: String): Boolean = endpointId in acceptedEndpoints
+
     /** Expires only a request that has not yet reached the connection-result callback. */
     @Synchronized
     fun expire(endpointId: String): Boolean {
