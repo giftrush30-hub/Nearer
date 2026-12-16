@@ -743,12 +743,14 @@ internal object IncomingFilePayloadPolicy {
                 beginPeerHandshake(id)
                 listener.onStatus("Nearby link established. Verifying this phone’s NeaRer identity…")
             } else {
-                synchronized(authenticationLock) {
+                val shouldReportFailure = synchronized(authenticationLock) {
+                    val firstFailure = id !in endedEndpoints
                     endedEndpoints.add(id)
                     connectionRequestTracker.finish(id)
+                    firstFailure
                 }
                 connectionTimingMeter.cancel(id)
-                listener.onStatus("Nearby connection was not approved. Try again.")
+                if (shouldReportFailure) listener.onStatus("Nearby connection was not approved. Try again.")
             }
         }
         override fun onDisconnected(id: String) {
@@ -2887,9 +2889,9 @@ internal object IncomingFilePayloadPolicy {
                     val failed = synchronized(authenticationLock) {
                         if (connectionRequestTracker.isAccepted(id)) false
                         else {
-                            endedEndpoints.add(id)
-                            connectionRequestTracker.finish(id)
-                            true
+                            val finished = connectionRequestTracker.finish(id)
+                            if (finished) endedEndpoints.add(id)
+                            finished
                         }
                     }
                     connectionTimingMeter.cancel(id)
@@ -2901,13 +2903,16 @@ internal object IncomingFilePayloadPolicy {
             return true
         } catch (error: Exception) {
             clearConnectionRequestTimeout(id)
-            synchronized(authenticationLock) {
-                endedEndpoints.add(id)
-                connectionRequestTracker.finish(id)
+            val failed = synchronized(authenticationLock) {
+                val finished = connectionRequestTracker.finish(id)
+                if (finished) endedEndpoints.add(id)
+                finished
             }
             connectionTimingMeter.cancel(id)
-            onFailure?.invoke()
-            listener.onStatus("Connection request failed: ${error.localizedMessage ?: "try again"}")
+            if (failed) {
+                onFailure?.invoke()
+                listener.onStatus("Connection request failed: ${error.localizedMessage ?: "try again"}")
+            }
             return false
         }
     }
