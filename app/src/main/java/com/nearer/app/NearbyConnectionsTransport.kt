@@ -707,8 +707,8 @@ internal object IncomingFilePayloadPolicy {
             // A temporary or unauthenticated endpoint must never withdraw routes
             // belonging to an identity it merely advertised. Withdraw peer-wide
             // state only after the last authenticated endpoint for that identity is gone.
-            val shouldWithdrawPeerRoutes = wasAuthenticated &&
-                lostPeerId.isNotBlank() && !hasOtherAuthenticatedEndpointForPeer
+            val shouldWithdrawPeerRoutes = lostPeerId.isNotBlank() &&
+                NearbyPeerDisconnectPolicy.shouldWithdrawPeerState(wasAuthenticated, hasOtherAuthenticatedEndpointForPeer)
             val now = System.currentTimeMillis()
             val disconnectTombstones = if (!shouldWithdrawPeerRoutes) emptyList() else {
                 meshRouteTable.snapshot(now)
