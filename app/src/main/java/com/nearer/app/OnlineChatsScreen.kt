@@ -387,11 +387,10 @@ internal fun OnlineChatsScreen(
         val savedSubmission = pendingDraftSubmission?.let { raw ->
             runCatching { JSONObject(raw) }.getOrNull()
         }
-        val clientMessageId = if (
-            savedSubmission?.optString("fingerprint") == fingerprint &&
-            savedSubmission.optString("id").isNotBlank()
-        ) {
-            savedSubmission.optString("id")
+        val savedFingerprint = savedSubmission?.optString("fingerprint")
+        val savedClientId = savedSubmission?.optString("id").orEmpty()
+        val clientMessageId = if (savedFingerprint == fingerprint && savedClientId.isNotBlank()) {
+            savedClientId
         } else {
             UUID.randomUUID().toString().also {
                 onPendingDraftSubmissionChange(
