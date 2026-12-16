@@ -242,8 +242,7 @@ internal fun NeaRerShareHub(
             onLoadApps()
         }
     }
-    val ownNeaRerSingleApk = ownNeaRerApp?.packageFiles?.size == 1
-
+    
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         NeaRerDepartmentHero(
             destinationId = "share",
@@ -306,7 +305,7 @@ internal fun NeaRerShareHub(
                         enabled = !appsPreparingShare,
                         shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = ShareGold, contentColor = ShareMidnight)
-                    ) { Text(if (appsPreparingShare) "Preparing…" else "Share APK", fontWeight = FontWeight.Bold, fontSize = 12.sp) }
+                    ) { Text(if (appsPreparingShare) "Preparing…" else "Send NeaRer", fontWeight = FontWeight.Bold, fontSize = 12.sp) }
                     Button(
                         onClick = onShareNeaRerLink,
                         enabled = NeaRerInvitationPolicy.OFFICIAL_RELEASES_URL.isNotBlank(),
@@ -768,52 +767,9 @@ internal fun NeaRerShareHub(
         Surface(shape = RoundedCornerShape(22.dp), color = SharePanel, modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("APPS & NEARER", color = ShareGold, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                Text("Share NeaRer or another app.", color = ShareWhite, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                Text("Share installed apps.", color = ShareWhite, fontSize = 19.sp, fontWeight = FontWeight.Bold)
                 Text("Choose an app to share its install files. Some apps have more than one part; NeaRer keeps those parts together.", color = ShareMuted, fontSize = 12.sp, lineHeight = 18.sp)
-                if (ownNeaRerApp != null) {
-                    Surface(shape = RoundedCornerShape(17.dp), color = ShareMidnight, modifier = Modifier.fillMaxWidth()) {
-                        Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("YOUR APP", color = ShareGold, fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
-                            Text("NeaRer is ready to share.", color = ShareWhite, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                            Text(
-                                if (ownNeaRerSingleApk) "Send the installable APK by Bluetooth or Quick Share, or attach it in WhatsApp and other social apps."
-                                else "This installed copy has multiple APK parts. NeaRer keeps every part together in one ZIP bundle for Bluetooth, Quick Share, WhatsApp and other sharing apps.",
-                                color = ShareMuted, fontSize = 11.sp, lineHeight = 16.sp
-                            )
-                            Text(
-                                if (ownNeaRerSingleApk) {
-                                    "WhatsApp receives the actual .apk file. The other person downloads it, opens it and allows installation if Android asks."
-                                } else {
-                                    "Important: WhatsApp will send this as a ZIP, not an installable APK. Someone without NeaRer cannot install that ZIP directly."
-                                },
-                                color = if (ownNeaRerSingleApk) ShareMint else ShareGold,
-                                fontSize = 11.sp,
-                                lineHeight = 16.sp,
-                                fontWeight = FontWeight.Medium
-                            )
-                            Button(
-                                onClick = { onShareAppsToAnyPhone(listOf(ownNeaRerApp.packageName)) },
-                                modifier = Modifier.fillMaxWidth(),
-                                enabled = !appsPreparingShare,
-                                shape = RoundedCornerShape(12.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF263F61), contentColor = ShareWhite)
-                            ) {
-                                Text(
-                                    if (appsPreparingShare) "Preparing NeaRer…" else if (ownNeaRerSingleApk) "Share NeaRer APK"
-                                    else "Share NeaRer app bundle",
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
-                        }
-                    }
-                }
-                Button(
-                    onClick = onShareNeaRerLink,
-                    enabled = NeaRerInvitationPolicy.OFFICIAL_RELEASES_URL.isNotBlank(),
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = ShareGold, contentColor = ShareMidnight)
-                ) { Text(if (NeaRerInvitationPolicy.OFFICIAL_RELEASES_URL.isBlank()) "Official download link coming soon" else "Share official NeaRer download link", fontWeight = FontWeight.Bold) }
+                Text("Choose another installed app to share its install files. NeaRer itself is available from the main Share NeaRer card above.", color = ShareMuted, fontSize = 12.sp, lineHeight = 17.sp)
                 Button(
                     onClick = onLoadApps,
                     modifier = Modifier.fillMaxWidth(),
