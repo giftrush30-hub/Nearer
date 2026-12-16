@@ -7035,6 +7035,7 @@ private fun NeaRerHome(
                     onOpenTransferHistory = { shareSection = "History" },
                     onOpenFiles = { category -> requestedShareCategory = category; selectedTab = "Share"; shareSection = "Files" },
                     onOpenFastShare = { selectedTab = "Fast Share" },
+                    onOpenNearbyShare = { requestedShareCategory = FileCentreCategory.ALL_FILES; selectedTab = "Share"; shareSection = "Files" },
                     onShareNeaRerLink = {
                         val inviteIntent = Intent(Intent.ACTION_SEND).apply {
                             type = "text/plain"

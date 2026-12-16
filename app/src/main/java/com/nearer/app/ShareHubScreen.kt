@@ -179,6 +179,7 @@ internal fun NeaRerShareHub(
     onOpenTransferHistory: () -> Unit,
     onOpenFiles: (FileCentreCategory) -> Unit,
     onOpenFastShare: () -> Unit,
+    onOpenNearbyShare: () -> Unit,
     onShareNeaRerLink: () -> Unit,
     appsLoading: Boolean,
     appsPreparingShare: Boolean,
@@ -277,6 +278,42 @@ internal fun NeaRerShareHub(
                 connected = connectedPeers.isNotEmpty(),
                 modifier = Modifier.size(42.dp)
             )
+        }
+
+        Surface(
+            shape = RoundedCornerShape(20.dp),
+            color = SharePanel,
+            border = BorderStroke(1.dp, ShareGold.copy(alpha = 0.18f)),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                Text("Choose how to share", color = ShareWhite, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                    Button(
+                        onClick = onOpenFastShare,
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(13.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = ShareGold, contentColor = ShareMidnight)
+                    ) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text("Fast Share", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            Text("Direct Wi-Fi transfer", fontSize = 9.sp)
+                        }
+                    }
+                    Button(
+                        onClick = onOpenNearbyShare,
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(13.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF263F61), contentColor = ShareWhite)
+                    ) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text("Nearby Share", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            Text("Use a nearby connection", fontSize = 9.sp)
+                        }
+                    }
+                }
+                Text("Nearby connections choose an available radio; Bluetooth is not used as the main high-speed file route.", color = ShareMuted, fontSize = 10.sp, lineHeight = 14.sp)
+            }
         }
 
         Surface(
@@ -683,7 +720,7 @@ internal fun NeaRerShareHub(
                         }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        ShareAdvancedToolTile("Large files", "Send to other phones over Wi-Fi", Modifier.weight(1f)) {
+                        ShareAdvancedToolTile("Large files", "Send through your browser", Modifier.weight(1f)) {
                             onOpenFastShare()
                         }
                         Spacer(Modifier.weight(1f))
