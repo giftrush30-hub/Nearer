@@ -2529,6 +2529,7 @@ internal object IncomingFilePayloadPolicy {
                         verifiedTransferStore.record(
                             ready.authenticatedPeerId, metadata, completed.completedFile, completed.sha256
                         )
+                        approvedIncomingConsents.remove(metadata.transferId)
                         sendHyperTransferCompletionReceipt(endpointId, payloadId, metadata, saved = true)
                     } catch (error: Exception) {
                         sendHyperTransferCompletionReceipt(endpointId, payloadId, metadata, saved = false)
@@ -2801,6 +2802,7 @@ internal object IncomingFilePayloadPolicy {
                     throw IllegalStateException("File integrity check failed. The received file was not kept.")
                 }
                 listener.onFileReceived(meta.endpointId, meta.name, target)
+                approvedIncomingConsents.remove(meta.transferId)
                 // Keep the provider's original payload until the staged copy has passed
                 // size/hash checks and the app has accepted the saved file.
                 copiedSourceUri?.let { appContext.contentResolver.delete(it, null, null) }
