@@ -715,6 +715,7 @@ internal object IncomingFilePayloadPolicy {
             connectionTimingMeter.begin(id, SystemClock.elapsedRealtime())
             synchronized(authenticationLock) {
                 endedEndpoints.remove(id)
+                clearPeerHandshakeTimeout(id)
                 peerHandshakes.remove(id)
                 messageSessions.remove(id)
                 synchronized(activeEndpoints) { activeEndpoints.remove(id) }
@@ -3988,6 +3989,7 @@ internal object IncomingFilePayloadPolicy {
         connectionRequestTracker.clearAll()
         try { client.stopAllEndpoints() } catch (_: Exception) { }
         synchronized(authenticationLock) {
+            endedEndpoints.addAll(synchronized(names) { names.keys.toList() })
             endedEndpoints.addAll(synchronized(activeEndpoints) { activeEndpoints.toList() })
             synchronized(activeEndpoints) { activeEndpoints.clear() }
             authenticatedEndpoints.clear()
