@@ -230,10 +230,16 @@ internal fun NeaRerShareHub(
     BackHandler(enabled = openSendSession == null && (advancedTool != null || showMoreShareTools)) {
         if (advancedTool != null) advancedTool = null else showMoreShareTools = false
     }
-    val filteredApps = remember(apps, search) {
-        apps.filter { it.label.contains(search, true) || it.packageName.contains(search, true) }
+    val filteredApps = remember(apps, search, ownPackageName) {
+        apps.filter {
+            it.packageName != ownPackageName &&
+                (it.label.contains(search, true) || it.packageName.contains(search, true))
+        }
     }
-    val selectedApps = apps.filter { it.packageName in selected }
+    val selectedApps = apps.filter { it.packageName != ownPackageName && it.packageName in selected }
+    LaunchedEffect(ownPackageName) {
+        if (ownPackageName in selected) selected = selected - ownPackageName
+    }
     val selectedStandaloneApkCount = selectedApps.count { it.packageFiles.size == 1 }
     val selectedSplitAppCount = selectedApps.size - selectedStandaloneApkCount
     val ownNeaRerApp = apps.firstOrNull { it.packageName == ownPackageName }
@@ -766,10 +772,9 @@ internal fun NeaRerShareHub(
                 if (selectedAdvancedTool == ShareAdvancedTool.APPS) {
         Surface(shape = RoundedCornerShape(22.dp), color = SharePanel, modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("APPS & NEARER", color = ShareGold, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                Text("APPS", color = ShareGold, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                 Text("Share installed apps.", color = ShareWhite, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-                Text("Choose an app to share its install files. Some apps have more than one part; NeaRer keeps those parts together.", color = ShareMuted, fontSize = 12.sp, lineHeight = 18.sp)
-                Text("Choose another installed app to share its install files. NeaRer itself is available from the main Share NeaRer card above.", color = ShareMuted, fontSize = 12.sp, lineHeight = 17.sp)
+                Text("Select installed apps to send. NeaRer itself is shared from the main card above; apps with multiple parts stay together.", color = ShareMuted, fontSize = 12.sp, lineHeight = 18.sp)
                 Button(
                     onClick = onLoadApps,
                     modifier = Modifier.fillMaxWidth(),
@@ -786,7 +791,7 @@ internal fun NeaRerShareHub(
                         label = { Text("Search apps") },
                         placeholder = { Text("App name") }
                     )
-                    Text("${filteredApps.size} app(s) • ${selected.size} selected", color = ShareMint, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Text("${filteredApps.size} app(s) • ${selectedApps.size} selected", color = ShareMint, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     if (selectedApps.isNotEmpty()) {
                         Text(
                             "${selectedStandaloneApkCount} direct-install APK(s) • ${selectedSplitAppCount} split app bundle(s)",
@@ -821,8 +826,8 @@ internal fun NeaRerShareHub(
                     }
                     if (filteredApps.size > 60) Text("Showing the first 60 matches. Search to narrow the list.", color = ShareMuted, fontSize = 10.sp)
                     Button(
-                        onClick = { onShareApps(selected.toList()) },
-                        enabled = selected.isNotEmpty() && !appsPreparingShare,
+                        onClick = { onShareApps(selectedApps.map { it.packageName }) },
+                        enabled = selectedApps.isNotEmpty() && !appsPreparingShare,
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(13.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = ShareGold, contentColor = ShareMidnight)
