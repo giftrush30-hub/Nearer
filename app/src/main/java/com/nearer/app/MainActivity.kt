@@ -426,14 +426,24 @@ class MainActivity : ComponentActivity() {
                     sendPendingReadReceipts(stableId)
                     sendPendingChatMessages(stableId)
                     resumeLudoAfterReconnect(canonicalName, stableId)
-                    connectionMessage = "Connected securely nearby."
-                    approvalMessage = "You are connected."
+                    val selectedPeerIsConnected = chatReady && hybridConnectedStableId == stableId
+                    approvalMessage = if (selectedPeerIsConnected) {
+                        "You are connected."
+                    } else {
+                        "Secure connection established with $canonicalName."
+                    }
                     chatNotice = when {
+                        !selectedPeerIsConnected ->
+                            "Connected to $canonicalName, but your selected person is different. Select $canonicalName in People before chatting."
                         requestedIncomingResume -> "Connection restored. Requesting the saved receive position…"
                         hasQueuedOutgoingFile -> "Connection restored. Checking for a saved transfer position…"
                         else -> "Connected to $canonicalName. Offline chat is ready."
                     }
-                    statusMessage = "Connected to $canonicalName using Bluetooth / nearby Wi-Fi."
+                    statusMessage = if (selectedPeerIsConnected) {
+                        "Connected to $canonicalName using Bluetooth / nearby Wi-Fi."
+                    } else {
+                        "Secure link established with $canonicalName. Select this person in People to chat."
+                    }
                     syncCommunityRostersForPeer(stableId)
                 }
             }
