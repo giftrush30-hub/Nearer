@@ -7355,8 +7355,10 @@ private fun NeaRerHome(
 
                 }
             }
-            Spacer(modifier = Modifier.weight(1f, fill = false))
-            Text("NEARER  •  ${selectedTab.uppercase()}", color = Muted, fontSize = 10.sp, letterSpacing = 1.sp)
+            if (!(selectedTab == "Share" && shareSection == "Files")) {
+                Spacer(modifier = Modifier.weight(1f, fill = false))
+                Text("NEARER  •  ${selectedTab.uppercase()}", color = Muted, fontSize = 10.sp, letterSpacing = 1.sp)
+            }
             }
             Surface(
                 modifier = Modifier.fillMaxWidth(),
