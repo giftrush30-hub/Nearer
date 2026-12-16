@@ -771,7 +771,10 @@ internal object IncomingFilePayloadPolicy {
                 resumeHyperStreamsForPeer(lostPeerId, remainingEndpointId)
                 requestPendingIncomingFilesForPeer(lostPeerId, remainingEndpointId)
             }
-            val details = synchronized(names) { (stableIds.remove(id).orEmpty()) to (names.remove(id) ?: "Nearby NeaRer user") }
+            val details = synchronized(names) {
+                avatarIds.remove(id)
+                (stableIds.remove(id).orEmpty()) to (names.remove(id) ?: "Nearby NeaRer user")
+            }
             if (shouldWithdrawPeerRoutes) streamCapablePeers.remove(details.first)
             // Every authenticated endpoint loss must reach the activity's full
             // per-peer disconnect handler, even while other authenticated peers
