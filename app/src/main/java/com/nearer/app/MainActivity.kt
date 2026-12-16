@@ -5314,7 +5314,7 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun completeNearbyQueuedFileAfterDelivery() {
+    private fun completeNearbyQueuedFileAfterDelivery(verifiedSave: Boolean) {
         val deliveredUri = currentNearbyQueuedFile ?: return
         val deliveredName = activeOutgoingFileName
         val deliveredBytes = activeOutgoingFileBytes
@@ -5323,7 +5323,8 @@ class MainActivity : ComponentActivity() {
         nearbyQueueCompleted = previousCompleted + 1
         persistNearbyFileQueue { saved ->
             if (NearbyQueuePersistencePolicy.mayDeleteRecoveryArchive(saved)) {
-                recordNearbyTransfer("Sent", deliveredName, deliveredBytes, "Complete")
+                val result = if (verifiedSave) "Saved and verified" else "Delivered · receiver save unconfirmed"
+                recordNearbyTransfer("Sent", deliveredName, deliveredBytes, result)
                 deleteGeneratedFolderArchive(deliveredUri)
                 activeOutgoingFileName = "shared-file"
                 activeOutgoingFileBytes = 0L
@@ -5333,7 +5334,11 @@ class MainActivity : ComponentActivity() {
                 // restore the in-memory queue to match that durable recovery record.
                 currentNearbyQueuedFile = deliveredUri
                 nearbyQueueCompleted = previousCompleted
-                chatNotice = "The recipient confirmed delivery, but NeaRer could not save queue progress. The source file was retained; do not resend until you review the transfer."
+                chatNotice = if (verifiedSave) {
+                    "The recipient confirmed the save, but NeaRer could not save queue progress. The source file was retained; do not resend until you review the transfer."
+                } else {
+                    "Nearby delivered the file payload, but NeaRer could not save queue progress. The source was retained; receiver save remains unconfirmed."
+                }
             }
         }
     }
