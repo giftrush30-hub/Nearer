@@ -110,7 +110,7 @@ internal object NeaRerPeopleDirectory {
         val merged = NeaRerPeopleDirectoryPolicy.merge(entries[index], id, displayName, nowMillis, nearby = true, avatarId = avatarId)
             ?: return false
         entries[index] = merged
-        return write(context, entries)
+        return write(context, entries, persistImmediately = false)
     }
 
     /** Explicitly saves a stable identity without pretending it is currently online. */
@@ -130,7 +130,7 @@ internal object NeaRerPeopleDirectory {
             old, id, displayName, nowMillis, saveConnection = true, avatarId = avatarId
         ) ?: return false
         if (index >= 0) entries[index] = merged else entries.add(merged)
-        return write(context, entries)
+        return write(context, entries, persistImmediately = false)
     }
 
     /** A successful authenticated connection creates or refreshes the saved person. */
@@ -150,7 +150,7 @@ internal object NeaRerPeopleDirectory {
             old, id, displayName, nowMillis, nearby = true, connected = true, saveConnection = true, avatarId = avatarId
         ) ?: return false
         if (index >= 0) entries[index] = merged else entries.add(merged)
-        return write(context, entries)
+        return write(context, entries, persistImmediately = false)
     }
 
     @Synchronized
@@ -160,7 +160,7 @@ internal object NeaRerPeopleDirectory {
         val index = entries.indexOfFirst { it.peerId == id }
         if (index < 0) return true
         entries[index] = entries[index].copy(isNearby = false)
-        return write(context, entries)
+        return write(context, entries, persistImmediately = false)
     }
 
     @Synchronized
@@ -170,7 +170,7 @@ internal object NeaRerPeopleDirectory {
         val index = entries.indexOfFirst { it.peerId == id }
         if (index < 0) return true
         entries[index] = NeaRerPeopleDirectoryPolicy.markUnavailable(entries[index])
-        return write(context, entries)
+        return write(context, entries, persistImmediately = false)
     }
 
     @Synchronized
@@ -180,7 +180,7 @@ internal object NeaRerPeopleDirectory {
         val index = entries.indexOfFirst { it.peerId == id }
         if (index < 0) return true
         entries[index] = NeaRerPeopleDirectoryPolicy.markEndpointLost(entries[index], wasConnected)
-        return write(context, entries)
+        return write(context, entries, persistImmediately = false)
     }
 
     @Synchronized
@@ -220,7 +220,11 @@ internal object NeaRerPeopleDirectory {
         return NeaRerPeopleDirectoryPolicy.mergeLegacyIds(stored, legacyIds)
     }
 
-    private fun write(context: Context, people: List<NeaRerPerson>): Boolean {
+    private fun write(
+        context: Context,
+        people: List<NeaRerPerson>,
+        persistImmediately: Boolean = true
+    ): Boolean {
         val array = JSONArray()
         people.distinctBy { NeaRerIdentity.normalize(it.peerId) }.forEach { person ->
             val id = NeaRerIdentity.normalize(person.peerId) ?: return@forEach
@@ -239,10 +243,13 @@ internal object NeaRerPeopleDirectory {
             array.put(item)
         }
         return runCatching {
-            context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            val editor = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
                 .edit()
                 .putString(KEY, array.toString())
-                .commit()
+            if (persistImmediately) editor.commit() else {
+                editor.apply()
+                true
+            }
         }.getOrDefault(false)
     }
 }
