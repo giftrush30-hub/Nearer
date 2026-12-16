@@ -77,6 +77,24 @@ class NeaRerChatBackupTest {
         assertEquals(original, preferences.getString("messages", null))
     }
 
+    @Test fun validBackupCanRecoverWhenLocalHistoryCannotBeUnlocked() {
+        val preferences = context.getSharedPreferences("nearer_local", Context.MODE_PRIVATE)
+        val unreadable = "v1:corrupted-ciphertext"
+        preferences.edit().putString("messages", unreadable).commit()
+        val imported = EncryptedBackupArchive.encrypt(
+            JSONObject().put("format", "nearer-chat-backup").put("version", 1)
+                .put("messages", JSONArray().put(message("recovered", "Restored safely")))
+                .toString().toByteArray(), password
+        )
+
+        val result = NeaRerChatBackup.restore(context, imported, password)
+
+        assertEquals(1, result.restoredCount)
+        assertEquals(unreadable, preferences.getString("messages_recovery_backup", null))
+        assertEquals("recovered", JSONArray(ChatHistoryStorage.read(context) ?: "[]")
+            .getJSONObject(0).getString("id"))
+    }
+
     @Test fun backupExcludesOtherLocalPreferences() {
         val preferences = context.getSharedPreferences("nearer_local", Context.MODE_PRIVATE)
         preferences.edit().putString("access_token", "must-not-export")
