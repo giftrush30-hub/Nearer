@@ -24,13 +24,17 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 internal object NeaRerInvitationPolicy {
+    const val GITHUB_REPOSITORY_URL = "https://github.com/giftrush30-hub/Nearer"
+
     val OFFICIAL_RELEASES_URL: String
         get() = BuildConfig.NEARER_RELEASES_URL.trim()
 
     fun invitationText(): String {
         val invitation = "Come closer. Join NeaRer! Chat, share files and discover more together."
-        return if (OFFICIAL_RELEASES_URL.isBlank()) invitation
-        else "$invitation See NeaRer releases and available APK downloads here: $OFFICIAL_RELEASES_URL"
+        val download = OFFICIAL_RELEASES_URL.takeIf { it.isNotBlank() }
+            ?.let { "Download the signed NeaRer app from GitHub Releases: $it" }
+        return listOfNotNull(invitation, download, "NeaRer project on GitHub: $GITHUB_REPOSITORY_URL")
+            .joinToString("\n")
     }
 }
 
@@ -60,12 +64,12 @@ internal fun NeaRerInvitationCard(compact: Boolean, onSendApk: (() -> Unit)? = n
                     }
                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text("SCAN TO JOIN", color = NeaRerPalette.Gold, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.8.sp)
-                        Text("Open NeaRer’s official download page with your camera.", color = NeaRerPalette.TextMuted, fontSize = 10.sp, lineHeight = 14.sp)
-                        Text("Latest public APK appears when a release is published.", color = NeaRerPalette.TextMuted, fontSize = 9.sp, lineHeight = 13.sp)
+                        Text("Open NeaRer’s official GitHub download page with your camera.", color = NeaRerPalette.TextMuted, fontSize = 10.sp, lineHeight = 14.sp)
+                        Text("The signed APK will appear after it is published as a GitHub Release.", color = NeaRerPalette.TextMuted, fontSize = 9.sp, lineHeight = 13.sp)
                     }
                 }
             } else {
-                Text("The official NeaRer download link will appear here when it is ready.", color = NeaRerPalette.TextMuted, fontSize = 10.sp, lineHeight = 14.sp)
+                Text("The official NeaRer download page is on GitHub. The signed APK will appear there after a release is published.", color = NeaRerPalette.TextMuted, fontSize = 10.sp, lineHeight = 14.sp)
             }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(
@@ -81,8 +85,7 @@ internal fun NeaRerInvitationCard(compact: Boolean, onSendApk: (() -> Unit)? = n
                     modifier = Modifier.weight(1f),
                     shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = NeaRerPalette.Gold, contentColor = NeaRerPalette.Midnight)
-                ) { Text(if (NeaRerInvitationPolicy.OFFICIAL_RELEASES_URL.isBlank()) "Share invite" else "Share download link", fontWeight = FontWeight.Bold, fontSize = 12.sp) }
-
+                ) { Text(if (NeaRerInvitationPolicy.OFFICIAL_RELEASES_URL.isBlank()) "Share GitHub link" else "Share download link", fontWeight = FontWeight.Bold, fontSize = 12.sp) }
             }
             if (onSendApk != null) {
                 Button(
