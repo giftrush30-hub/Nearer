@@ -1632,8 +1632,7 @@ internal fun FileCentreScreen(
     Box(modifier = modifier.fillMaxSize()) {
     Column(
         modifier = Modifier.fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(bottom = if (selected.isNotEmpty()) 92.dp else 0.dp),
+            .verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(7.dp)
     ) {
         Row(
