@@ -874,10 +874,23 @@ class MainActivity : ComponentActivity() {
                     ReceivedFileNotification.show(this@MainActivity, name, file.length())
                 }
             }
+            override fun onFileTransferDelivered(id: String, payloadId: Long, name: String) {
+                runOnUiThread {
+                    val previous = groupShareProgress[id] ?: return@runOnUiThread
+                    groupShareProgress[id] = previous.copy(
+                        progress = 1f,
+                        status = "Delivered · receiver save unconfirmed"
+                    )
+                    if (groupBundleInFlightEndpoint == id) {
+                        groupBundleInFlightEndpoint = null
+                        startNextGroupBundleRecipient()
+                    }
+                }
+            }
             override fun onFileTransferSaved(id: String, payloadId: Long, name: String) {
                 runOnUiThread {
                     val previous = groupShareProgress[id] ?: return@runOnUiThread
-                    groupShareProgress[id] = previous.copy(progress = 1f, status = "Saved")
+                    groupShareProgress[id] = previous.copy(progress = 1f, status = "Saved and verified")
                     if (groupBundleInFlightEndpoint == id) {
                         groupBundleInFlightEndpoint = null
                         startNextGroupBundleRecipient()
@@ -909,13 +922,19 @@ class MainActivity : ComponentActivity() {
                         message.startsWith("Connection ended. Your saved transfer")) {
                         outgoingTransferPaused = true
                     }
+                    val legacyPayloadDelivered = message.startsWith(
+                        "File delivered to the nearby phone; receiver save is not confirmed:"
+                    )
+                    val verifiedRecipientSave = message.startsWith(
+                        "File sent to the nearby phone and verified:"
+                    )
                     if (message.startsWith("Continuing your transfer") ||
                         message.startsWith("Resuming") ||
-                        message.startsWith("File sent to the nearby phone") ||
+                        legacyPayloadDelivered || verifiedRecipientSave ||
                         message.startsWith("Verified and saved on the recipient's phone:")) {
                         outgoingTransferPaused = false
                     }
-                    if ((message.startsWith("File sent to the nearby phone") && groupShareProgress.isEmpty()) ||
+                    if (((legacyPayloadDelivered || verifiedRecipientSave) && groupShareProgress.isEmpty()) ||
                         message.startsWith("Nearby file transfer failed") ||
                         message.startsWith("Nearby file transfer paused") ||
                         message.startsWith("Could not start file transfer") ||
@@ -923,8 +942,8 @@ class MainActivity : ComponentActivity() {
                         message.startsWith("File could not be prepared")) {
                         outgoingTransferId = null
                         outgoingProgress = 0f
-                        if (message.startsWith("File sent to the nearby phone")) {
-                            completeNearbyQueuedFileAfterDelivery()
+                        if (legacyPayloadDelivered || verifiedRecipientSave) {
+                            completeNearbyQueuedFileAfterDelivery(verifiedSave = verifiedRecipientSave)
                         } else if (nearbyQueueTotal > 0) {
                             // Keep the active file and remaining queue for retry after reconnect.
                             persistNearbyFileQueue()
@@ -4981,12 +5000,14 @@ class MainActivity : ComponentActivity() {
         outgoingTransferId = null
         outgoingProgress = 0f
         outgoingTransferPaused = false
-        val saved = groupShareProgress.values.count { it.status == "Saved" }
+        val saved = groupShareProgress.values.count { it.status == "Saved and verified" }
+        val delivered = groupShareProgress.values.count { it.status.startsWith("Delivered ·") }
         val failed = groupShareProgress.values.count { it.status.startsWith("Not sent:") }
         chatNotice = when {
-            failed == 0 -> "Files sent and saved on all selected phones."
-            saved == 0 -> "No files were saved. Check the phones marked Not sent and try again."
-            else -> "Group share finished: $saved saved, $failed not sent. Check each phone's result."
+            failed == 0 && delivered == 0 -> "Files saved and verified on all selected phones."
+            failed == 0 -> "Group share finished: $saved saved and verified; $delivered delivered, but receiver save was not confirmed."
+            saved == 0 && delivered == 0 -> "No files were saved or delivered. Check the phones marked Not sent and try again."
+            else -> "Group share finished: $saved saved and verified, $delivered delivered (save unconfirmed), $failed not sent."
         }
     }
 
