@@ -4989,26 +4989,26 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun sendFiles(uris: List<Uri>) {
+    private fun sendFiles(uris: List<Uri>): Boolean {
         val selected = uris.distinct()
-        if (selected.isEmpty()) return
+        if (selected.isEmpty()) return false
         if (fileSelectionCheckPending) {
             chatNotice = "NeaRer is still checking the previous file selection."
-            return
+            return false
         }
         val expectedGroupEndpoints = pendingGroupShareEndpoints.distinct()
         val groupShareRequested = expectedGroupEndpoints.isNotEmpty()
         val connectedGroupEndpoints = expectedGroupEndpoints.filter { it in connectedNearbyPeers }
         if (groupShareRequested && connectedGroupEndpoints.isEmpty()) {
             chatNotice = "The selected nearby person is no longer connected. Reconnect to them before sending."
-            return
+            return false
         }
         val selectedNearbyDirect = NearbyPeerDisconnectPolicy.isSelectedPeerDirectlyConnected(
             selectedMeshRecipientId, hybridConnectedStableId, hybridConnectedEndpoint, connectedNearbyPeers.keys
         )
         if (!groupShareRequested && NeaRerIdentity.normalize(selectedMeshRecipientId) != null && !selectedNearbyDirect) {
             chatNotice = "The selected person is not directly connected. Reconnect to them before sending."
-            return
+            return false
         }
         // A general Nearby connection is not enough: non-group Share sends only
         // through the exact selected direct Chat route. Group Share uses only its
@@ -5028,26 +5028,26 @@ class MainActivity : ComponentActivity() {
         if (selectedForNearby) {
             if (nearbyQueueRestorePending) {
                 chatNotice = "NeaRer is checking your saved transfer. Please try sending again in a moment."
-                return
+                return false
             }
             if (outgoingTransferId != null || pendingNearbyFileQueue.isNotEmpty() ||
                 currentNearbyQueuedFile != null || nearbyQueueMetadataLookupPending
             ) {
                 chatNotice = "Finish or cancel the current transfer job first."
-                return
+                return false
             }
             if (expectedPeerId.isNullOrBlank()) {
                 chatNotice = "This phone's nearby identity is unavailable. Reconnect and try again before sending files."
-                return
+                return false
             }
         } else {
             if (!chatReady) {
                 chatNotice = "Connect to the other phone before sending files."
-                return
+                return false
             }
             if (outgoingTransferId != null || directFileQueue.hasPending) {
                 chatNotice = "Finish or cancel the current transfer job first."
-                return
+                return false
             }
         }
 
@@ -5203,6 +5203,7 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+        // Accepted for asynchronous file-access preparation; this is not transfer delivery.
     }
 
     private fun startNextNearbyQueuedFile() {
@@ -5974,7 +5975,7 @@ private fun NeaRerHome(
     onGameChat: (String) -> Unit,
     onGameRematch: () -> Unit,
     onEndGame: () -> Unit,
-    onSendFiles: (List<Uri>) -> Unit,
+    onSendFiles: (List<Uri>) -> Boolean,
     onSetGroupShareEndpoints: (List<String>) -> Unit,
     onSendFolder: (Uri) -> Unit,
     connectedNearbyPeers: Map<String, String>,
@@ -6770,7 +6771,7 @@ private fun NeaRerHome(
                     FileCentreScreen(
                         connected = chatReady || usingNearbyConnections,
                         initialCategory = requestedShareCategory,
-                        onSendFiles = onSendFiles,
+                        onSendFiles = { selectedUris -> onSendFiles(selectedUris); Unit },
                         onSendFilesWithPreview = { uris, previewUri ->
                             onSetOutgoingPreviewUri(previewUri)
                             onSendFiles(uris)
