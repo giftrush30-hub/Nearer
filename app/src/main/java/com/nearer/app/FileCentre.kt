@@ -784,9 +784,10 @@ internal object AndroidFileCatalog {
                     }
                 }
                 addApk(baseApk, "base.apk")
-                splitApks.forEachIndexed { index, file ->
+                splitApks.forEach { file ->
+                    // Preserve Android's original split APK name for PackageInstaller.
                     val safeName = file.name.replace(Regex("[^A-Za-z0-9._-]"), "_")
-                    addApk(file, "splits/${index + 1}-$safeName")
+                    addApk(file, "splits/$safeName")
                 }
                 zip.putNextEntry(ZipEntry("INSTALLATION.txt"))
                 zip.write(("NeaRer app bundle for $packageName\n" +
