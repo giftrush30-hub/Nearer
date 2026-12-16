@@ -682,6 +682,7 @@ internal object IncomingFilePayloadPolicy {
     private fun discoveryCallback(generation: Int) = object : EndpointDiscoveryCallback() {
         override fun onEndpointFound(id: String, info: DiscoveredEndpointInfo) {
             if (!NearbyDiscoveryGenerationPolicy.isCurrent(started, generation, startGeneration)) return
+            synchronized(authenticationLock) { endedEndpoints.remove(id) }
             val (name, avatarId, stableId) = decodeName(info.endpointName)
             synchronized(names) { names[id] = name; stableIds[id] = stableId; avatarIds[id] = avatarId }
             listener.onFoundProfile(id, name, stableId, avatarId)
@@ -2840,18 +2841,26 @@ internal object IncomingFilePayloadPolicy {
     }
 
     fun request(id: String, onFailure: (() -> Unit)? = null): Boolean {
-        if (id.isBlank() || synchronized(activeEndpoints) { activeEndpoints.contains(id) }) {
-            listener.onStatus("A connection to this nearby device is already in progress.")
-            return false
+        var blockedReason = "A connection request to this person is already in progress."
+        val reserved = synchronized(authenticationLock) {
+            val alreadyActive = id.isBlank() || id in endedEndpoints ||
+                synchronized(activeEndpoints) { activeEndpoints.contains(id) }
+            if (alreadyActive) {
+                blockedReason = "A connection to this nearby device is already in progress."
+                false
+            } else {
+                val advertisedPeerId = synchronized(names) { stableIds[id].orEmpty() }
+                val normalizedPeerId = NeaRerIdentity.normalize(advertisedPeerId)
+                if (normalizedPeerId != null && hasAuthenticatedEndpointForPeer(normalizedPeerId)) {
+                    blockedReason = "You are already connected to this person."
+                    false
+                } else {
+                    connectionRequestTracker.begin(id, advertisedPeerId)
+                }
+            }
         }
-        val advertisedPeerId = synchronized(names) { stableIds[id].orEmpty() }
-        val normalizedPeerId = NeaRerIdentity.normalize(advertisedPeerId)
-        if (normalizedPeerId != null && hasAuthenticatedEndpointForPeer(normalizedPeerId)) {
-            listener.onStatus("You are already connected to this person.")
-            return false
-        }
-        if (!connectionRequestTracker.begin(id, advertisedPeerId)) {
-            listener.onStatus("A connection request to this person is already in progress.")
+        if (!reserved) {
+            listener.onStatus(blockedReason)
             return false
         }
         val timeout = Runnable {
@@ -2875,15 +2884,27 @@ internal object IncomingFilePayloadPolicy {
             client.requestConnection(encodedName(), id, lifecycle)
                 .addOnFailureListener {
                     clearConnectionRequestTimeout(id)
-                    connectionRequestTracker.finish(id)
+                    val failed = synchronized(authenticationLock) {
+                        if (connectionRequestTracker.isAccepted(id)) false
+                        else {
+                            endedEndpoints.add(id)
+                            connectionRequestTracker.finish(id)
+                            true
+                        }
+                    }
                     connectionTimingMeter.cancel(id)
-                    onFailure?.invoke()
-                    listener.onStatus("Connection request failed: ${it.localizedMessage ?: "try again"}")
+                    if (failed) {
+                        onFailure?.invoke()
+                        listener.onStatus("Connection request failed: ${it.localizedMessage ?: "try again"}")
+                    }
                 }
             return true
         } catch (error: Exception) {
             clearConnectionRequestTimeout(id)
-            connectionRequestTracker.finish(id)
+            synchronized(authenticationLock) {
+                endedEndpoints.add(id)
+                connectionRequestTracker.finish(id)
+            }
             connectionTimingMeter.cancel(id)
             onFailure?.invoke()
             listener.onStatus("Connection request failed: ${error.localizedMessage ?: "try again"}")
