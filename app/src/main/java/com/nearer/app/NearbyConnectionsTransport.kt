@@ -131,9 +131,16 @@ class NearbyConnectionsTransport(context: Context, ultraSpeedMode: Boolean = fal
     private val authenticationLock = Any()
     private val endedEndpoints = ConcurrentHashMap.newKeySet<String>()
     private val connectionInitiatedEndpoints = ConcurrentHashMap.newKeySet<String>()
+    private val lostDiscoveryEndpoints = ConcurrentHashMap.newKeySet<String>()
     private val connectionRequestTracker = NearbyConnectionRequestTracker()
     private val connectionRequestTimeouts = ConcurrentHashMap<String, Runnable>()
     private val peerHandshakeTimeouts = ConcurrentHashMap<String, Runnable>()
+
+    private fun removeEndpointProfile(endpointId: String): String =
+        synchronized(names) {
+            avatarIds.remove(endpointId)
+            stableIds.remove(endpointId).orEmpty().also { names.remove(endpointId) }
+        }
 
     private fun clearConnectionRequestTimeout(endpointId: String) {
         connectionRequestTimeouts.remove(endpointId)?.let(deliveryHandler::removeCallbacks)
@@ -683,7 +690,10 @@ internal object IncomingFilePayloadPolicy {
     private fun discoveryCallback(generation: Int) = object : EndpointDiscoveryCallback() {
         override fun onEndpointFound(id: String, info: DiscoveredEndpointInfo) {
             if (!NearbyDiscoveryGenerationPolicy.isCurrent(started, generation, startGeneration)) return
-            synchronized(authenticationLock) { endedEndpoints.remove(id) }
+            synchronized(authenticationLock) {
+                endedEndpoints.remove(id)
+                lostDiscoveryEndpoints.remove(id)
+            }
             val (name, avatarId, stableId) = decodeName(info.endpointName)
             synchronized(names) { names[id] = name; stableIds[id] = stableId; avatarIds[id] = avatarId }
             listener.onFoundProfile(id, name, stableId, avatarId)
@@ -691,24 +701,31 @@ internal object IncomingFilePayloadPolicy {
         override fun onEndpointLost(id: String) {
             if (!NearbyDiscoveryGenerationPolicy.isCurrent(started, generation, startGeneration)) return
             // Losing a discovery advertisement is not the same as disconnecting an established direct connection.
-            val endpointAlreadyActive = synchronized(authenticationLock) {
-                val connecting = id in connectionInitiatedEndpoints || connectionRequestTracker.isPending(id)
-                if (connecting || synchronized(activeEndpoints) { activeEndpoints.contains(id) }) {
-                    true
-                } else {
-                    endedEndpoints.add(id)
-                    clearConnectionRequestTimeout(id)
-                    connectionRequestTracker.finish(id)
-                    clearPeerHandshakeTimeout(id)
-                    false
+            val endpointState = synchronized(authenticationLock) {
+                when {
+                    synchronized(activeEndpoints) { activeEndpoints.contains(id) } -> 0
+                    id in connectionInitiatedEndpoints || connectionRequestTracker.isPending(id) -> {
+                        lostDiscoveryEndpoints.add(id)
+                        1
+                    }
+                    else -> {
+                        endedEndpoints.add(id)
+                        clearConnectionRequestTimeout(id)
+                        connectionRequestTracker.finish(id)
+                        clearPeerHandshakeTimeout(id)
+                        2
+                    }
                 }
             }
-            if (endpointAlreadyActive) return
-            val stableId = synchronized(names) {
-                avatarIds.remove(id)
-                stableIds.remove(id).orEmpty().also { names.remove(id) }
+            if (endpointState == 0) return
+            if (endpointState == 1) {
+                // Keep the advertised identity cached until the in-flight handshake
+                // resolves, but remove the nearby card while the device is out of range.
+                val stableId = synchronized(names) { stableIds[id].orEmpty() }
+                listener.onLost(id, stableId)
+                return
             }
-            listener.onLost(id, stableId)
+            listener.onLost(id, removeEndpointProfile(id))
         }
     }
     private val lifecycle = object : ConnectionLifecycleCallback() {
@@ -734,6 +751,7 @@ internal object IncomingFilePayloadPolicy {
                     if (id in endedEndpoints) false
                     else {
                         connectionRequestTracker.markAccepted(id)
+                        lostDiscoveryEndpoints.remove(id)
                         synchronized(activeEndpoints) { activeEndpoints.add(id) }
                         true
                     }
@@ -750,15 +768,17 @@ internal object IncomingFilePayloadPolicy {
                 beginPeerHandshake(id)
                 listener.onStatus("Nearby link established. Verifying this phone’s NeaRer identity…")
             } else {
-                val shouldReportFailure = synchronized(authenticationLock) {
+                val failureState = synchronized(authenticationLock) {
                     connectionInitiatedEndpoints.remove(id)
                     val firstFailure = id !in endedEndpoints
                     endedEndpoints.add(id)
                     val finished = connectionRequestTracker.finish(id)
-                    firstFailure || finished
+                    val wasLost = lostDiscoveryEndpoints.remove(id)
+                    (firstFailure || finished) to wasLost
                 }
                 connectionTimingMeter.cancel(id)
-                if (shouldReportFailure) listener.onStatus("Nearby connection was not approved. Try again.")
+                if (failureState.second) removeEndpointProfile(id)
+                if (failureState.first) listener.onStatus("Nearby connection was not approved. Try again.")
             }
         }
         override fun onDisconnected(id: String) {
@@ -768,6 +788,7 @@ internal object IncomingFilePayloadPolicy {
             val wasAuthenticated = synchronized(authenticationLock) {
                 endedEndpoints.add(id)
                 connectionInitiatedEndpoints.remove(id)
+                lostDiscoveryEndpoints.remove(id)
                 connectionRequestTracker.finish(id)
                 val authenticated = authenticatedEndpoints.remove(id)
                 peerHandshakes.remove(id)
@@ -2044,6 +2065,7 @@ internal object IncomingFilePayloadPolicy {
         synchronized(authenticationLock) {
             connectionRequestTracker.finish(endpointId)
             connectionInitiatedEndpoints.remove(endpointId)
+            lostDiscoveryEndpoints.remove(endpointId)
             val alreadyAuthenticated = authenticatedEndpoints.contains(endpointId)
             peerHandshakes.remove(endpointId)
             messageSessions.remove(endpointId)
@@ -2876,13 +2898,13 @@ internal object IncomingFilePayloadPolicy {
             return false
         }
         val timeout = Runnable {
-            val expired = synchronized(authenticationLock) {
+            val timeoutState = synchronized(authenticationLock) {
                 if (connectionRequestTracker.expire(id)) {
                     endedEndpoints.add(id)
-                    true
-                } else false
+                    lostDiscoveryEndpoints.remove(id)
+                } else null
             }
-            if (expired) {
+            if (timeoutState != null) {
                 connectionRequestTimeouts.remove(id)
                 connectionTimingMeter.cancel(id)
                 onFailure?.invoke()
@@ -4044,6 +4066,7 @@ internal object IncomingFilePayloadPolicy {
         synchronized(authenticationLock) {
             connectionRequestTracker.clearAll()
             connectionInitiatedEndpoints.clear()
+            lostDiscoveryEndpoints.clear()
             endedEndpoints.addAll(synchronized(names) { names.keys.toList() })
             endedEndpoints.addAll(synchronized(activeEndpoints) { activeEndpoints.toList() })
             synchronized(activeEndpoints) { activeEndpoints.clear() }
