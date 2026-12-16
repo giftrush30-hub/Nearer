@@ -87,6 +87,10 @@ internal fun OnlineChatsScreen(
     initialConversationId: String? = null,
     initialConversationTitle: String? = null,
     newChatOnly: Boolean = false,
+    draft: String,
+    onDraftChange: (String) -> Unit,
+    pendingDraftSubmission: String?,
+    onPendingDraftSubmissionChange: (String?) -> Unit,
     onBackToInbox: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
@@ -101,9 +105,6 @@ internal fun OnlineChatsScreen(
     var selectedConversationId by remember(initialConversationId) { mutableStateOf(initialConversationId) }
     var selectedConversationTitle by remember(initialConversationTitle) { mutableStateOf(initialConversationTitle?.takeIf { it.isNotBlank() } ?: "Online chat") }
     var searchText by remember { mutableStateOf("") }
-    var draft by remember { mutableStateOf("") }
-    var pendingDraftClientId by remember { mutableStateOf<String?>(null) }
-    var pendingDraftFingerprint by remember { mutableStateOf<String?>(null) }
     var messageSearchQuery by remember(selectedConversationId) { mutableStateOf("") }
     var showMessageSearch by remember(selectedConversationId) { mutableStateOf(false) }
     var expandedMessageActions by remember { mutableStateOf<String?>(null) }
@@ -383,24 +384,20 @@ internal fun OnlineChatsScreen(
         val body = draft.trim()
         if (body.isEmpty() || busy) return
         val fingerprint = "$id:$body"
-        val clientMessageId = if (pendingDraftFingerprint == fingerprint) {
-            pendingDraftClientId ?: UUID.randomUUID().toString().also {
-                pendingDraftFingerprint = fingerprint
-                pendingDraftClientId = it
-            }
+        val savedSubmission = pendingDraftSubmission?.split('\n', limit = 2)
+        val clientMessageId = if (savedSubmission?.size == 2 && savedSubmission[0] == fingerprint) {
+            savedSubmission[1]
         } else {
             UUID.randomUUID().toString().also {
-                pendingDraftFingerprint = fingerprint
-                pendingDraftClientId = it
+                onPendingDraftSubmissionChange("$fingerprint\n$it")
             }
         }
         scope.launch {
             busy = true
             try {
                 NeaRerOnlineApi.sendMessage(accessToken, id, message = body, clientMessageId = clientMessageId)
-                draft = ""
-                pendingDraftFingerprint = null
-                pendingDraftClientId = null
+                onDraftChange("")
+                onPendingDraftSubmissionChange(null)
                 loadMessages(id)
             } catch (cancelled: CancellationException) {
                 throw cancelled
