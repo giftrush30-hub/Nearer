@@ -617,6 +617,75 @@ internal object AndroidFileCatalog {
         }.getOrDefault(false)
     }
 
+    /**
+     * Rebuild a persisted basket item when the library's first-page cache does not
+     * contain it. This prevents older media or saved SAF documents from silently
+     * disappearing from the selection after an app restart.
+     */
+    fun restoreSelectedItem(context: Context, id: String): FileCentreItem? = runCatching {
+        if (id.startsWith("app:")) {
+            val packageName = id.removePrefix("app:")
+            val info = context.packageManager.getApplicationInfo(packageName, 0)
+            val label = context.packageManager.getApplicationLabel(info).toString().ifBlank { packageName }
+            return@runCatching FileCentreItem(
+                id = id, name = label, category = FileCentreCategory.APPS, packageName = packageName
+            )
+        }
+        if (id.startsWith("contact:")) {
+            if (context.checkSelfPermission(Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
+                return@runCatching null
+            }
+            val contactId = id.removePrefix("contact:")
+            val uri = android.provider.ContactsContract.Contacts.CONTENT_URI
+            return@runCatching context.contentResolver.query(
+                uri,
+                arrayOf(android.provider.ContactsContract.Contacts._ID, android.provider.ContactsContract.Contacts.DISPLAY_NAME),
+                android.provider.ContactsContract.Contacts._ID + "=?",
+                arrayOf(contactId),
+                null
+            )?.use { cursor ->
+                if (!cursor.moveToFirst()) return@use null
+                val nameIndex = cursor.getColumnIndex(android.provider.ContactsContract.Contacts.DISPLAY_NAME)
+                val name = if (nameIndex >= 0) cursor.getString(nameIndex) else null
+                FileCentreItem(
+                    id = id,
+                    name = name?.takeIf { it.isNotBlank() } ?: "Unnamed contact",
+                    category = FileCentreCategory.CONTACTS,
+                    mimeType = "text/vcard",
+                    contactId = contactId
+                )
+            }
+        }
+        val uri = Uri.parse(id)
+        if (uri.scheme != "content") return@runCatching null
+        context.contentResolver.openFileDescriptor(uri, "r")?.use { } ?: return@runCatching null
+        var name = uri.lastPathSegment?.substringAfterLast('/') ?: "Selected file"
+        var size = 0L
+        context.contentResolver.query(
+            uri,
+            arrayOf(android.provider.OpenableColumns.DISPLAY_NAME, android.provider.OpenableColumns.SIZE),
+            null, null, null
+        )?.use { cursor ->
+            if (cursor.moveToFirst()) {
+                val nameIndex = cursor.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
+                val sizeIndex = cursor.getColumnIndex(android.provider.OpenableColumns.SIZE)
+                if (nameIndex >= 0) name = cursor.getString(nameIndex)?.takeIf { it.isNotBlank() } ?: name
+                if (sizeIndex >= 0 && !cursor.isNull(sizeIndex)) size = cursor.getLong(sizeIndex).coerceAtLeast(0L)
+            }
+        }
+        val mime = context.contentResolver.getType(uri)
+        val category = when {
+            mime?.startsWith("image/") == true -> FileCentreCategory.PICTURES
+            mime?.startsWith("video/") == true -> FileCentreCategory.VIDEOS
+            mime?.startsWith("audio/") == true -> FileCentreCategory.MUSIC
+            mime == "application/vnd.android.package-archive" -> FileCentreCategory.APPS
+            mime?.contains("pdf") == true || mime?.contains("word") == true ||
+                mime?.contains("sheet") == true || mime?.startsWith("text/") == true -> FileCentreCategory.DOCUMENTS
+            else -> FileCentreCategory.OTHER
+        }
+        FileCentreItem(id = id, name = name, category = category, uri = uri, sizeBytes = size, mimeType = mime)
+    }.getOrNull()
+
     fun installedApps(context: Context): List<FileCentreItem> {
         val launcher = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
         return try {
@@ -959,6 +1028,7 @@ internal fun FileCentreScreen(
     // The initial catalogue load already indexes all permitted media. Track it
     // so the category effect does not launch a second overlapping MediaStore scan.
     var initialCatalogReady by remember { mutableStateOf(false) }
+    var savedItemsRestoreComplete by remember { mutableStateOf(false) }
     var lastMediaScanCategory by remember { mutableStateOf<FileCentreCategory?>(null) }
     var mediaPageOffsets by remember { mutableStateOf(emptyMap<FileCentreCategory, Int>()) }
     var mediaHasMore by remember { mutableStateOf(emptySet<FileCentreCategory>()) }
@@ -1074,6 +1144,7 @@ internal fun FileCentreScreen(
                 notice = "${restored.first.size} file(s) from your saved folders and documents are available again."
             }
         }
+        savedItemsRestoreComplete = true
     }
     val markRecent: (String) -> Unit = { id ->
         recentIds.remove(id)
@@ -1494,6 +1565,23 @@ internal fun FileCentreScreen(
         }
     }
     val selectedItems by remember { derivedStateOf { items.filter { it.id in selected } } }
+    val unavailableSelectionCount = (selected.size - selectedItems.size).coerceAtLeast(0)
+
+    LaunchedEffect(initialCatalogReady, savedItemsRestoreComplete, selected.toList()) {
+        if (!initialCatalogReady || !savedItemsRestoreComplete) return@LaunchedEffect
+        val knownIds = items.mapTo(HashSet()) { it.id }
+        val missingIds = selected.filterNot { it in knownIds }
+        if (missingIds.isEmpty()) return@LaunchedEffect
+        val restoredSelections = withContext(Dispatchers.IO) {
+            missingIds.mapNotNull { id -> AndroidFileCatalog.restoreSelectedItem(context, id) }
+        }
+        val latestIds = items.mapTo(HashSet()) { it.id }
+        items.addAll(restoredSelections.filter { latestIds.add(it.id) })
+        val unresolved = missingIds.size - restoredSelections.size
+        if (unresolved > 0) {
+            notice = "$unresolved saved selection(s) could not be reopened. They remain listed in your basket; choose those files again or clear them."
+        }
+    }
 
     LaunchedEffect(category, hasAccess, initialCatalogReady) {
         if (!initialCatalogReady) return@LaunchedEffect
@@ -1530,7 +1618,7 @@ internal fun FileCentreScreen(
     Column(
         modifier = Modifier.fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(bottom = if (selectedItems.isNotEmpty()) 92.dp else 0.dp),
+            .padding(bottom = if (selected.isNotEmpty()) 92.dp else 0.dp),
         verticalArrangement = Arrangement.spacedBy(7.dp)
     ) {
         Row(
@@ -1952,7 +2040,7 @@ internal fun FileCentreScreen(
     }
 
     // Persistent selection dock: remains visible while the file grid scrolls.
-    if (selectedItems.isNotEmpty()) {
+    if (selected.isNotEmpty()) {
         Surface(
             color = Midnight,
             shape = RoundedCornerShape(22.dp),
@@ -1974,9 +2062,15 @@ internal fun FileCentreScreen(
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                     Text(
-                        "${selectedItems.size} selected · ${AndroidFileCatalog.formatSize(selectedItems.sumOf { it.sizeBytes })}",
+                        "${selectedItems.size} ready · ${selected.size} selected · ${AndroidFileCatalog.formatSize(selectedItems.sumOf { it.sizeBytes })}",
                         color = White, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1
                     )
+                    if (savedItemsRestoreComplete && unavailableSelectionCount > 0) {
+                        Text(
+                            "$unavailableSelectionCount saved item(s) could not be reopened. Choose them again or clear the basket.",
+                            color = Color(0xFFFFC66D), fontSize = 9.sp, maxLines = 2
+                        )
+                    }
                     if (selectedItems.any { it.uri == null && (it.packageName != null || it.contactId != null) }) {
                         Text("Apps and contacts prepared when sending", color = Muted, fontSize = 9.sp, maxLines = 1)
                     }
