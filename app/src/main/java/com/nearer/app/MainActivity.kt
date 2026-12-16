@@ -6969,12 +6969,14 @@ private fun NeaRerHome(
                             onlineMode = onlineMode,
                             onlineInboxRefreshKey = onlineInboxRefreshKey,
                             onSelectOnlineConversation = { conversationId, title ->
+                                forceNearbyChatFromNotification = false
                                 onSelectMeshRecipient(null)
                                 showOnlineNewChat = false
                                 selectedOnlineConversationId = conversationId
                                 selectedOnlineConversationTitle = title
                             },
                             onStartOnlineChat = {
+                                forceNearbyChatFromNotification = false
                                 onSelectMeshRecipient(null)
                                 selectedOnlineConversationId = null
                                 showOnlineNewChat = true
