@@ -127,6 +127,15 @@ class NearbyConnectionsTransport(context: Context, ultraSpeedMode: Boolean = fal
     private val avatarIds = mutableMapOf<String, String>()
     private val activeEndpoints = mutableSetOf<String>()
     private val authenticatedEndpoints = ConcurrentHashMap.newKeySet<String>()
+
+    /** Authoritative transport check used by UI callbacks that may be queued behind lifecycle events. */
+    fun hasAuthenticatedEndpointForPeer(peerId: String?): Boolean {
+        val target = NeaRerIdentity.normalize(peerId) ?: return false
+        val endpoints = authenticatedEndpoints.toList()
+        return endpoints.any { endpointId ->
+            synchronized(names) { NeaRerIdentity.normalize(stableIds[endpointId]) == target }
+        }
+    }
     private data class PeerHandshakeState(
         val localNonce: ByteArray,
         val localPublicKey: ByteArray,
