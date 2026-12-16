@@ -6342,7 +6342,7 @@ private fun NeaRerHome(
                         // Play-delivered apps may be installed as base + split APKs.
                         // Keep every part together in a standard ZIP so it can travel
                         // through WhatsApp, email, Bluetooth or another document share target.
-                        val exported = AndroidFileCatalog.exportAppBundle(
+                        val exported = AndroidFileCatalog.exportInstalledApp(
                             context,
                             FileCentreItem(
                                 id = "installed-app:${app.packageName}",
