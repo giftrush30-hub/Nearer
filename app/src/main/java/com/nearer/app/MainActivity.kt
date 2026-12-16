@@ -1752,7 +1752,7 @@ class MainActivity : ComponentActivity() {
         val bluetoothManager = getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager
         val bluetoothOn = try { bluetoothManager?.adapter?.isEnabled == true } catch (_: SecurityException) { false }
         val wifiOn = isWifiEnabled()
-        val permissionsGranted = hasNearbyPermissions()
+        val permissionsGranted = hasNearbyPermissions(bluetoothOn, wifiOn)
         val radioAvailable = SmartConnectPolicy.hasUsableRadio(bluetoothOn, wifiOn)
         val locationServicesEnabled = Build.VERSION.SDK_INT > Build.VERSION_CODES.R || isLocationEnabled()
         val platformReady = NearbyServiceStartPolicy.shouldStartDiscovery(
@@ -2036,11 +2036,13 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun nearbyPermissionList(): Array<String> =
-        NearbyPermissionPolicy.runtimePermissions(Build.VERSION.SDK_INT).toTypedArray()
+    private fun nearbyPermissionList(bluetoothOn: Boolean, wifiOn: Boolean): Array<String> =
+        NearbyPermissionPolicy.requiredPermissions(Build.VERSION.SDK_INT, bluetoothOn, wifiOn).toTypedArray()
 
-    private fun hasNearbyPermissions(): Boolean =
-        nearbyPermissionList().all { ContextCompat.checkSelfPermission(this, it) == PackageManager.PERMISSION_GRANTED }
+    private fun hasNearbyPermissions(bluetoothOn: Boolean, wifiOn: Boolean): Boolean =
+        nearbyPermissionList(bluetoothOn, wifiOn).all {
+            ContextCompat.checkSelfPermission(this, it) == PackageManager.PERMISSION_GRANTED
+        }
 
     private fun updateOnlineMode(enabled: Boolean) {
         if (enabled == onlineMode) return
@@ -2179,11 +2181,6 @@ class MainActivity : ComponentActivity() {
             statusMessage = "Restart NeaRer on both phones to apply the selected transfer mode, then search again."
             return
         }
-        if (!hasNearbyPermissions()) {
-            ActivityCompat.requestPermissions(this, nearbyPermissionList(), REQUEST_DISCOVERY_PERMISSION)
-            statusMessage = "Allow Nearby devices and Bluetooth permissions so NeaRer can find phones without internet."
-            return
-        }
         val bluetoothManager = getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager
         val bluetoothOn = try { bluetoothManager?.adapter?.isEnabled == true } catch (_: SecurityException) { false }
         val wifiOn = isWifiEnabled()
@@ -2210,6 +2207,14 @@ class MainActivity : ComponentActivity() {
             } catch (_: Exception) {
                 runCatching { startActivity(Intent(Settings.ACTION_WIRELESS_SETTINGS)) }
             }
+            return
+        }
+        if (!hasNearbyPermissions(bluetoothOn, wifiOn)) {
+            val required = nearbyPermissionList(bluetoothOn, wifiOn)
+            if (required.isNotEmpty()) {
+                ActivityCompat.requestPermissions(this, required, REQUEST_DISCOVERY_PERMISSION)
+            }
+            statusMessage = "Allow the nearby permissions needed for your enabled radios so NeaRer can find phones without internet."
             return
         }
         if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.R && !isLocationEnabled()) {
