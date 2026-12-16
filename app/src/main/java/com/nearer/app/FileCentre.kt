@@ -1376,7 +1376,7 @@ internal fun FileCentreScreen(
     Column(
         modifier = Modifier.fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(bottom = 82.dp),
+            .padding(bottom = if (selectedItems.isNotEmpty()) 78.dp else 0.dp),
         verticalArrangement = Arrangement.spacedBy(7.dp)
     ) {
         Row(
