@@ -110,6 +110,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -6110,9 +6111,13 @@ private fun NeaRerHome(
             onClose = { showPhoneFolderBrowser = false }
         )
     }
-    var draft by remember { mutableStateOf("") }
+    var nearbyDrafts by rememberSaveable { mutableStateOf<Map<String, String>>(emptyMap()) }
+    var onlineDrafts by rememberSaveable { mutableStateOf<Map<String, String>>(emptyMap()) }
+    var onlineDraftSubmissions by rememberSaveable { mutableStateOf<Map<String, String>>(emptyMap()) }
     var selectedTab by remember { mutableStateOf(NeaRerNavigation.defaultDestinationId.replaceFirstChar { it.uppercase() }) }
     var selectedOnlineConversationId by remember { mutableStateOf<String?>(null) }
+    val nearbyDraftKey = selectedMeshRecipientId?.let { "$nearbyIdentityId:$it" }
+    val onlineDraftKey = selectedOnlineConversationId
     var selectedOnlineConversationTitle by remember { mutableStateOf("Online conversation") }
     var showOnlineNewChat by remember { mutableStateOf(false) }
     var onlineInboxRefreshKey by remember { mutableStateOf(0) }
@@ -6856,6 +6861,20 @@ private fun NeaRerHome(
                             initialConversationId = selectedOnlineConversationId,
                             initialConversationTitle = selectedOnlineConversationTitle,
                             newChatOnly = showOnlineNewChat,
+                            draft = onlineDraftKey?.let { onlineDrafts[it] }.orEmpty(),
+                            onDraftChange = { value ->
+                                onlineDraftKey?.let { key ->
+                                    onlineDrafts = if (value.isEmpty()) onlineDrafts - key
+                                    else onlineDrafts + (key to value.take(ChatEditPolicy.MAX_BODY_LENGTH))
+                                }
+                            },
+                            pendingDraftSubmission = onlineDraftKey?.let { onlineDraftSubmissions[it] },
+                            onPendingDraftSubmissionChange = { value ->
+                                onlineDraftKey?.let { key ->
+                                    onlineDraftSubmissions = if (value == null) onlineDraftSubmissions - key
+                                    else onlineDraftSubmissions + (key to value)
+                                }
+                            },
                             onBackToInbox = {
                                 selectedOnlineConversationId = null
                                 showOnlineNewChat = false
@@ -6884,11 +6903,16 @@ private fun NeaRerHome(
                             onSaveContactPhoneNumber = onSaveContactPhoneNumber,
                             verifiedPeerPhoneNumbers = verifiedPeerPhoneNumbers.toMap(),
                             onContactIdentitySharingEnabledChange = onContactIdentitySharingEnabledChange,
-                            draft = draft,
-                            onDraftChange = { draft = it.take(ChatEditPolicy.MAX_BODY_LENGTH) },
+                            draft = nearbyDraftKey?.let { nearbyDrafts[it] }.orEmpty(),
+                            onDraftChange = { value ->
+                                nearbyDraftKey?.let { key ->
+                                    nearbyDrafts = if (value.isEmpty()) nearbyDrafts - key
+                                    else nearbyDrafts + (key to value.take(ChatEditPolicy.MAX_BODY_LENGTH))
+                                }
+                            },
                             onSendMessage = { text, reply ->
                                 val accepted = onSendMessage(text, reply)
-                                if (accepted) draft = ""
+                                if (accepted) nearbyDraftKey?.let { key -> nearbyDrafts = nearbyDrafts - key }
                                 accepted
                             },
                             isChatVisible = activityResumed && selectedTab == "Chats",
