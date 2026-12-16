@@ -64,6 +64,9 @@ class AppShareArchive(private val context: Context) {
             .put("apkFiles", entries)
         try {
             ZipOutputStream(BufferedOutputStream(FileOutputStream(archive))).use { zip ->
+                // APKs are already ZIP-compressed. Store entries without a second
+                // expensive compression pass, especially on lower-end phones.
+                zip.setLevel(0)
                 zip.putNextEntry(ZipEntry(MANIFEST_ENTRY))
                 zip.write(manifest.toString().toByteArray(Charsets.UTF_8))
                 zip.closeEntry()
