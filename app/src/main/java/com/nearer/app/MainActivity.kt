@@ -2046,6 +2046,12 @@ class MainActivity : ComponentActivity() {
             ContextCompat.checkSelfPermission(this, it) == PackageManager.PERMISSION_GRANTED
         }
 
+    private fun hasDiscoveryPermission(): Boolean =
+        ContextCompat.checkSelfPermission(
+            this,
+            NearbyPermissionPolicy.discoveryPermission(Build.VERSION.SDK_INT)
+        ) == PackageManager.PERMISSION_GRANTED
+
     private fun updateOnlineMode(enabled: Boolean) {
         if (enabled == onlineMode) return
         getSharedPreferences("nearer_local", Context.MODE_PRIVATE).edit()
