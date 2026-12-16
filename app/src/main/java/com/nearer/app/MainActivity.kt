@@ -417,8 +417,10 @@ class MainActivity : ComponentActivity() {
                     }
                     pendingHybridEndpoint = null
                     incomingRequesterName = null
-                    connectedDeviceName = canonicalName
-                    chatReady = true
+                    // reconcileSelectedNearbyConnection() above is the single source
+                    // of truth for the selected stable identity and its direct endpoint.
+                    // Do not force chatReady=true here: that would enable Chats for a
+                    // different connected person when the user has another person selected.
                     if (stableId.isNotBlank()) sendContactIdentityDisclosure(stableId, includePhone = false)
                     nearbyConnectionEpoch += 1
                     sendPendingReadReceipts(stableId)
