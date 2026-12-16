@@ -496,12 +496,12 @@ class NearbyTransportService : Service() {
                     sent
                 }
             },
-            respondToOffer = { endpointId, transferId, accepted ->
+            respondToOffer = { endpointId, offer, accepted ->
                 val peerId = nearbyTransport.stableIdentityForEndpoint(endpointId)
-                if (!hyperTransferApprovals.decideIncoming(endpointId, peerId, transferId, accepted)) false
+                if (!hyperTransferApprovals.decideIncoming(endpointId, peerId, offer.transferId, accepted)) false
                 else {
-                    val sent = nearbyTransport.respondToHyperTransferTcpOffer(endpointId, transferId, accepted)
-                    if (!sent) hyperTransferApprovals.rollbackIncomingDecision(endpointId, peerId, transferId, accepted)
+                    val sent = nearbyTransport.respondToHyperTransferTcpOffer(endpointId, offer, accepted)
+                    if (!sent) hyperTransferApprovals.rollbackIncomingDecision(endpointId, peerId, offer.transferId, accepted)
                     sent
                 }
             },

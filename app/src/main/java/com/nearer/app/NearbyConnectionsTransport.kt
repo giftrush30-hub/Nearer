@@ -2010,7 +2010,7 @@ internal object IncomingFilePayloadPolicy {
     /** Approval/decline is bound to the transfer ID and sent over the authenticated control channel. */
     fun respondToHyperTransferTcpOffer(
         endpointId: String,
-        transferId: String,
+        offer: HyperTransferTcpOfferCodec.Offer,
         accepted: Boolean
     ): Boolean {
         val peerId = synchronized(names) { stableIds[endpointId].orEmpty() }
@@ -2021,7 +2021,7 @@ internal object IncomingFilePayloadPolicy {
             sendHyperTransferControl(
                 endpointId,
                 HyperTransferTcpOfferCodec.encodeDecision(
-                    HyperTransferTcpOfferCodec.Decision(transferId, accepted)
+                    HyperTransferTcpOfferCodec.decisionFor(offer, accepted)
                 ),
                 onFailure = { listener.onFileStatus("Could not send the HyperTransfer approval response.") }
             )

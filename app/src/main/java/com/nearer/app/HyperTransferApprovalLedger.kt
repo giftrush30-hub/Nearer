@@ -80,7 +80,7 @@ internal class HyperTransferApprovalLedger(
     @Synchronized
     fun recordRemoteDecision(endpointId: String, peerId: String, decision: HyperTransferTcpOfferCodec.Decision): Boolean {
         val entry = matching(endpointId, peerId, decision.transferId, Direction.OUTGOING) ?: return false
-        if (entry.state != State.WAITING_FOR_USER) return false
+        if (entry.state != State.WAITING_FOR_USER || decision.nonce != entry.offer.nonce || decision.offerDigest != HyperTransferTcpOfferCodec.fingerprint(entry.offer)) return false
         entry.state = if (decision.accepted) State.APPROVED else State.DECLINED
         return true
     }

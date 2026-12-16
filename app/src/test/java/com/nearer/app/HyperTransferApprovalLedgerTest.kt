@@ -31,8 +31,8 @@ class HyperTransferApprovalLedgerTest {
         val item = offer()
         ledger.recordOutgoingOffer("ep1", "23456789ABCD", item)
         assertFalse(ledger.consumeApproval("ep1", "23456789ABCD", item, HyperTransferApprovalLedger.Direction.OUTGOING))
-        assertFalse(ledger.recordRemoteDecision("ep1", "23456789ABCD", HyperTransferTcpOfferCodec.Decision("c".repeat(64), true)))
-        assertTrue(ledger.recordRemoteDecision("ep1", "23456789ABCD", HyperTransferTcpOfferCodec.Decision(item.transferId, true)))
+        assertFalse(ledger.recordRemoteDecision("ep1", "23456789ABCD", HyperTransferTcpOfferCodec.decisionFor(offer("c".repeat(64)), true)))
+        assertTrue(ledger.recordRemoteDecision("ep1", "23456789ABCD", HyperTransferTcpOfferCodec.decisionFor(item, true)))
         assertTrue(ledger.consumeApproval("ep1", "23456789ABCD", item, HyperTransferApprovalLedger.Direction.OUTGOING))
     }
 
@@ -67,8 +67,8 @@ class HyperTransferApprovalLedgerTest {
         ledger.recordOutgoingOffer("ep|one", "23456789ABCD", first)
         ledger.recordOutgoingOffer("ep|one", "23456789ABCD", second)
         assertTrue(ledger.removeOffer("ep|one", "23456789ABCD", first.transferId, HyperTransferApprovalLedger.Direction.OUTGOING))
-        assertFalse(ledger.recordRemoteDecision("ep|one", "23456789ABCD", HyperTransferTcpOfferCodec.Decision(first.transferId, true)))
-        assertTrue(ledger.recordRemoteDecision("ep|one", "23456789ABCD", HyperTransferTcpOfferCodec.Decision(second.transferId, true)))
+        assertFalse(ledger.recordRemoteDecision("ep|one", "23456789ABCD", HyperTransferTcpOfferCodec.decisionFor(first, true)))
+        assertTrue(ledger.recordRemoteDecision("ep|one", "23456789ABCD", HyperTransferTcpOfferCodec.decisionFor(second, true)))
     }
 
     @Test fun failedDecisionDeliveryRollsBackOnlyThePendingDecision() {

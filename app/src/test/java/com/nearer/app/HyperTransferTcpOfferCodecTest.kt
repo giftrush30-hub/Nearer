@@ -20,7 +20,7 @@ class HyperTransferTcpOfferCodecTest {
     @Test
     fun decisionRoundTripsBothApprovalOutcomes() {
         listOf(true, false).forEach { accepted ->
-            val decision = HyperTransferTcpOfferCodec.Decision("c".repeat(64), accepted)
+            val decision = HyperTransferTcpOfferCodec.decisionFor(HyperTransferTcpOfferCodec.Offer("c".repeat(64), "item.bin", 9, "d".repeat(64)), accepted)
             val encoded = HyperTransferTcpOfferCodec.encodeDecision(decision)
             assertTrue(HyperTransferTcpOfferCodec.isDecision(encoded))
             assertEquals(decision, HyperTransferTcpOfferCodec.decodeDecision(encoded))

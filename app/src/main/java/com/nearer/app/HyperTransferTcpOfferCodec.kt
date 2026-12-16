@@ -5,18 +5,40 @@ import java.io.ByteArrayOutputStream
 import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.io.IOException
+import java.security.MessageDigest
+import java.security.SecureRandom
 
 /** Transfer offer and approval messages carried inside the authenticated Nearby control channel. */
 object HyperTransferTcpOfferCodec {
-    private const val OFFER_MAGIC = 0x4E524F31 // NRO1
-    private const val DECISION_MAGIC = 0x4E524431 // NRD1
-    private const val VERSION = 1
+    private const val OFFER_MAGIC = 0x4E524F32 // NRO2
+    private const val DECISION_MAGIC = 0x4E524432 // NRD2
+    private const val VERSION = 2
     private const val MAX_NAME_BYTES = 512
     private const val MAX_TRANSFER_ID_BYTES = 64
     private const val SHA256_BYTES = 64
+    private const val NONCE_BYTES = 32
 
-    data class Offer(val transferId: String, val name: String, val sizeBytes: Long, val sha256: String)
-    data class Decision(val transferId: String, val accepted: Boolean)
+    data class Offer(
+        val transferId: String, val name: String, val sizeBytes: Long, val sha256: String,
+        val nonce: String = newNonce()
+    )
+    data class Decision(val transferId: String, val nonce: String, val offerDigest: String, val accepted: Boolean)
+
+    fun decisionFor(offer: Offer, accepted: Boolean) =
+        Decision(offer.transferId.lowercase(), offer.nonce.lowercase(), fingerprint(offer), accepted)
+
+    fun fingerprint(offer: Offer): String {
+        val canonical = listOf(offer.transferId.lowercase(), offer.nonce.lowercase(), offer.name,
+            offer.sizeBytes.toString(), offer.sha256.lowercase()).joinToString("|")
+        return MessageDigest.getInstance("SHA-256").digest(canonical.toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }
+    }
+
+    private fun newNonce(): String {
+        val bytes = ByteArray(16)
+        SecureRandom().nextBytes(bytes)
+        return bytes.joinToString("") { "%02x".format(it) }
+    }
 
     fun encodeOffer(offer: Offer): ByteArray {
         validate(offer)
@@ -25,6 +47,7 @@ object HyperTransferTcpOfferCodec {
             output.writeInt(OFFER_MAGIC)
             output.writeByte(VERSION)
             writeString(output, offer.transferId.lowercase(), MAX_TRANSFER_ID_BYTES)
+            writeString(output, offer.nonce.lowercase(), NONCE_BYTES)
             writeString(output, offer.name, MAX_NAME_BYTES)
             output.writeLong(offer.sizeBytes)
             writeString(output, offer.sha256.lowercase(), SHA256_BYTES)
@@ -40,7 +63,8 @@ object HyperTransferTcpOfferCodec {
             readString(input, MAX_TRANSFER_ID_BYTES),
             readString(input, MAX_NAME_BYTES),
             input.readLong(),
-            readString(input, SHA256_BYTES)
+            readString(input, SHA256_BYTES),
+            readString(input, NONCE_BYTES)
         )
         if (input.available() != 0) throw IOException("Unexpected bytes after HyperTransfer offer")
         try { validate(offer) } catch (error: IllegalArgumentException) {
@@ -51,11 +75,15 @@ object HyperTransferTcpOfferCodec {
 
     fun encodeDecision(decision: Decision): ByteArray {
         require(decision.transferId.matches(Regex("^[a-fA-F0-9]{64}$")))
+        require(decision.nonce.matches(Regex("^[a-fA-F0-9]{32}$")))
+        require(decision.offerDigest.matches(Regex("^[a-fA-F0-9]{64}$")))
         val bytes = ByteArrayOutputStream()
         DataOutputStream(bytes).use { output ->
             output.writeInt(DECISION_MAGIC)
             output.writeByte(VERSION)
             writeString(output, decision.transferId.lowercase(), MAX_TRANSFER_ID_BYTES)
+            writeString(output, decision.nonce.lowercase(), NONCE_BYTES)
+            writeString(output, decision.offerDigest.lowercase(), SHA256_BYTES)
             output.writeBoolean(decision.accepted)
         }
         return bytes.toByteArray()
@@ -65,8 +93,8 @@ object HyperTransferTcpOfferCodec {
         val input = DataInputStream(ByteArrayInputStream(bytes))
         if (input.readInt() != DECISION_MAGIC) throw IOException("Invalid HyperTransfer decision")
         if (input.readUnsignedByte() != VERSION) throw IOException("Unsupported HyperTransfer decision version")
-        val decision = Decision(readString(input, MAX_TRANSFER_ID_BYTES), input.readBoolean())
-        if (input.available() != 0 || !decision.transferId.matches(Regex("^[a-fA-F0-9]{64}$"))) {
+        val decision = Decision(readString(input, MAX_TRANSFER_ID_BYTES), readString(input, NONCE_BYTES), readString(input, SHA256_BYTES), input.readBoolean())
+        if (input.available() != 0 || !decision.transferId.matches(Regex("^[a-fA-F0-9]{64}$")) || !decision.nonce.matches(Regex("^[a-fA-F0-9]{32}$")) || !decision.offerDigest.matches(Regex("^[a-fA-F0-9]{64}$")) ) {
             throw IOException("Invalid HyperTransfer decision fields")
         }
         return decision
@@ -85,6 +113,9 @@ object HyperTransferTcpOfferCodec {
         require(offer.transferId.matches(Regex("^[a-fA-F0-9]{64}$")))
         require(offer.name.isNotBlank() && offer.name.toByteArray(Charsets.UTF_8).size <= MAX_NAME_BYTES)
         require(offer.sizeBytes >= 0L)
+        require(offer.nonce.matches(Regex("^[a-fA-F0-9]{32}$")))
+        require(offer.name != "." && offer.name != ".." && !offer.name.contains("/") && !offer.name.contains(92.toChar()))
+        require(offer.name.none { it.code < 32 || it.code == 127 })
         require(offer.sha256.matches(Regex("^[a-fA-F0-9]{64}$")))
     }
 
