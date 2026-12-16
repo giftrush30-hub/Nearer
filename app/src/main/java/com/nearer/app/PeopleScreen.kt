@@ -202,7 +202,8 @@ internal fun PeopleScreen(
         val healthy = NeaRerPeopleDirectory.storageHealthy(context)
         directoryNotice = if (healthy) "" else
             "Saved people could not be read. Your existing list has been kept safe."
-        refreshSavedPeople()
+        savedPeople.clear()
+        savedPeople.addAll(NeaRerPeopleDirectory.saved(context))
     }
 
     BackHandler(enabled = search.isNotBlank() || showSavedPeople) {
@@ -217,8 +218,7 @@ internal fun PeopleScreen(
     }
 
     LaunchedEffect(hybridPeerStableIds, connectedEndpointIds) {
-        savedPeople.clear()
-        savedPeople.addAll(NeaRerPeopleDirectory.saved(context))
+        refreshSavedPeople()
     }
 
     // Compare authenticated live connections, not mere advertisements. This makes
