@@ -960,7 +960,7 @@ class MainActivity : ComponentActivity() {
                             outgoingTransferId = null
                             outgoingProgress = 0f
                             if (nearbyQueueTotal > 0) {
-                                completeNearbyQueuedFileAfterDelivery()
+                                completeNearbyQueuedFileAfterDelivery(verifiedSave = true)
                             } else {
                                 completeDirectQueuedFile(true)
                             }
