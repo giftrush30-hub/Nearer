@@ -1954,10 +1954,16 @@ internal object IncomingFilePayloadPolicy {
     private fun failPeerHandshake(endpointId: String, reason: String) {
         connectionTimingMeter.cancel(endpointId)
         synchronized(authenticationLock) {
+            val alreadyAuthenticated = authenticatedEndpoints.contains(endpointId)
             peerHandshakes.remove(endpointId)
             messageSessions.remove(endpointId)
-            authenticatedEndpoints.remove(endpointId)
-            synchronized(activeEndpoints) { activeEndpoints.remove(endpointId) }
+            // If finalization failed after authentication was published, keep the
+            // authenticated marker until Nearby's disconnect callback runs the full
+            // route/presence cleanup. Otherwise that callback would look discovery-only.
+            if (!alreadyAuthenticated) {
+                authenticatedEndpoints.remove(endpointId)
+                synchronized(activeEndpoints) { activeEndpoints.remove(endpointId) }
+            }
         }
         listener.onStatus(reason)
         try { client.disconnectFromEndpoint(endpointId) } catch (_: Exception) { }
