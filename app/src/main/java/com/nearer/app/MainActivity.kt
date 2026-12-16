@@ -1477,13 +1477,12 @@ class MainActivity : ComponentActivity() {
                         if (transport == null) {
                             statusMessage = "Nearby is waking up. Please try again in a moment."
                         } else {
+                            statusMessage = "Requesting a secure connection…"
                             val requestStarted = transport.request(id) {
                                 statusMessage = "Could not start the nearby connection. NeaRer is still searching; try again shortly."
                             }
-                            statusMessage = if (requestStarted) {
-                                "Requesting a secure connection…"
-                            } else {
-                                "A connection to this person is already in progress. Please wait a moment."
+                            if (!requestStarted) {
+                                statusMessage = "A connection to this person is already in progress. Please wait a moment."
                             }
                         }
                     },
