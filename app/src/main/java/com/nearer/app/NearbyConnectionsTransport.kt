@@ -2293,20 +2293,31 @@ internal object IncomingFilePayloadPolicy {
         if (accepted) approvedIncomingConsents[transferId] = decisionRecord
         else declinedIncomingConsents[transferId] = decisionRecord
         pendingIncomingConsents.remove(transferId, pending)
+        fun restorePendingDecision() {
+            if (accepted) approvedIncomingConsents.remove(transferId, decisionRecord)
+            else declinedIncomingConsents.remove(transferId, decisionRecord)
+            // Keep the offer actionable when the encrypted response could not be
+            // queued. The UI can retry while the original consent window is valid.
+            if (pending.expiresAtMillis >= System.currentTimeMillis() &&
+                authenticatedEndpoints.contains(endpointId) &&
+                synchronized(activeEndpoints) { activeEndpoints.contains(endpointId) }) {
+                pendingIncomingConsents.putIfAbsent(transferId, pending)
+            }
+            listener.onFileStatus("Could not send the approval response. The file request is still available; try again.")
+        }
         return try {
             sendHyperTransferControl(
                 endpointId,
                 HyperTransferTcpOfferCodec.encodeDecision(
                     HyperTransferTcpOfferCodec.Decision(transferId, accepted)
                 ),
-                onFailure = {
-                    if (accepted) approvedIncomingConsents.remove(transferId)
-                    else declinedIncomingConsents.remove(transferId)
-                    listener.onFileStatus("Could not send the HyperTransfer approval response.")
-                }
+                onFailure = { restorePendingDecision() }
             )
             true
-        } catch (_: Exception) { false }
+        } catch (_: Exception) {
+            restorePendingDecision()
+            false
+        }
     }
 
     private fun handleHyperTransferCompletionReceipt(endpointId: String, raw: ByteArray) {
