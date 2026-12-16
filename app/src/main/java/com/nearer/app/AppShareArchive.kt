@@ -113,7 +113,8 @@ class AppShareArchive(private val context: Context) {
             val array = JSONArray(queue ?: "[]")
             buildSet {
                 repeat(array.length()) { index ->
-                    array.optString(index).takeIf { it.isNotBlank() }?.let(::add)
+                    val uri = array.optString(index)
+                    if (uri.isNotBlank()) add(uri)
                 }
             }
         }.getOrDefault(emptySet())
