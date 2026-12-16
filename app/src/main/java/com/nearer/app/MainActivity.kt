@@ -417,21 +417,33 @@ class MainActivity : ComponentActivity() {
                     }
                     pendingHybridEndpoint = null
                     incomingRequesterName = null
-                    connectedDeviceName = canonicalName
-                    chatReady = true
+                    // reconcileSelectedNearbyConnection() above is the single source
+                    // of truth for the selected stable identity and its direct endpoint.
+                    // Do not force chatReady=true here: that would enable Chats for a
+                    // different connected person when the user has another person selected.
                     if (stableId.isNotBlank()) sendContactIdentityDisclosure(stableId, includePhone = false)
                     nearbyConnectionEpoch += 1
                     sendPendingReadReceipts(stableId)
                     sendPendingChatMessages(stableId)
                     resumeLudoAfterReconnect(canonicalName, stableId)
-                    connectionMessage = "Connected securely nearby."
-                    approvalMessage = "You are connected."
+                    val selectedPeerIsConnected = chatReady && hybridConnectedStableId == stableId
+                    approvalMessage = if (selectedPeerIsConnected) {
+                        "You are connected."
+                    } else {
+                        "Secure connection established with $canonicalName."
+                    }
                     chatNotice = when {
+                        !selectedPeerIsConnected ->
+                            "Connected to $canonicalName, but your selected person is different. Select $canonicalName in People before chatting."
                         requestedIncomingResume -> "Connection restored. Requesting the saved receive position…"
                         hasQueuedOutgoingFile -> "Connection restored. Checking for a saved transfer position…"
                         else -> "Connected to $canonicalName. Offline chat is ready."
                     }
-                    statusMessage = "Connected to $canonicalName using Bluetooth / nearby Wi-Fi."
+                    statusMessage = if (selectedPeerIsConnected) {
+                        "Connected to $canonicalName using Bluetooth / nearby Wi-Fi."
+                    } else {
+                        "Secure link established with $canonicalName. Select this person in People to chat."
+                    }
                     syncCommunityRostersForPeer(stableId)
                 }
             }
@@ -2430,11 +2442,19 @@ class MainActivity : ComponentActivity() {
     private fun approveIncoming() {
         val endpoint = pendingHybridEndpoint
         if (endpoint != null) {
-            nearbyTransport?.accept(endpoint)
-            approvalMessage = "Accepting secure nearby connection…"
+            val transport = nearbyTransport
+            if (transport == null) {
+                approvalMessage = "Nearby service is not ready. Please try again."
+                statusMessage = "Could not accept the request because the nearby connection service is unavailable."
+                return
+            }
+            transport.accept(endpoint)
+            approvalMessage = "Accepted here. Waiting for the other phone to accept…"
+            statusMessage = "You accepted the request. The other phone must also accept before NeaRer can connect."
         } else {
             approvalDecision.offer(true)
             approvalMessage = "Approving connection…"
+            statusMessage = "Approving the nearby connection…"
         }
         incomingRequesterName = null
     }
@@ -7400,8 +7420,8 @@ private fun NeaRerHome(
             title = { Text("NeaRer connection request", color = Mint, fontWeight = FontWeight.Bold) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("$requester wants to connect with you.", color = White)
-                    Text("Compare the six-digit code on both phones. Accept only when it matches and you recognise this person.", color = Muted)
+                    Text("Connect with $requester?", color = White)
+                    Text("Both phones must tap Accept before NeaRer can connect. Compare the same six-digit code on both screens, and continue only if you recognise this person.", color = Muted)
                     pairingCode?.let { code ->
                         Text("CHECK THIS CODE", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                         Text(code, color = White, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 5.sp)
