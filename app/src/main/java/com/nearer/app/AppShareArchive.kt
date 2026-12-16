@@ -134,7 +134,7 @@ class AppShareArchive(private val context: Context) {
                     FileProvider.getUriForFile(context, "${context.packageName}.files", file).toString()
                 }.getOrNull()
                 // A queued transfer owns its source until it is completed or cancelled.
-                if (uri == null || uri !in pendingUris) file.delete()
+                if (uri != null && uri !in pendingUris) file.delete()
             }
     }
 
