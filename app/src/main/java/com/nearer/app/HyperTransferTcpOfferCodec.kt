@@ -27,12 +27,9 @@ object HyperTransferTcpOfferCodec {
     fun decisionFor(offer: Offer, accepted: Boolean) =
         Decision(offer.transferId.lowercase(), offer.nonce.lowercase(), fingerprint(offer), accepted)
 
-    fun fingerprint(offer: Offer): String {
-        val canonical = listOf(offer.transferId.lowercase(), offer.nonce.lowercase(), offer.name,
-            offer.sizeBytes.toString(), offer.sha256.lowercase()).joinToString("|")
-        return MessageDigest.getInstance("SHA-256").digest(canonical.toByteArray(Charsets.UTF_8))
+    fun fingerprint(offer: Offer): String =
+        MessageDigest.getInstance("SHA-256").digest(encodeOffer(offer))
             .joinToString("") { "%02x".format(it) }
-    }
 
     private fun newNonce(): String {
         val bytes = ByteArray(16)
