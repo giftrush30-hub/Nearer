@@ -47,10 +47,8 @@ data class PreparedAppPackage(
 
 class AppShareCatalog(context: Context) {
     private val appContext = context.applicationContext
-    private val preparedDirectoryName = Regex("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
-
     private fun isPreparedPackageDirectory(file: File): Boolean =
-        file.isDirectory && preparedDirectoryName.matches(file.name)
+        file.isDirectory && AppShareCacheCleanupPolicy.isPreparedDirectoryName(file.name)
     private val packageManager = appContext.packageManager
 
     /**
