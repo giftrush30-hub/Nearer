@@ -6821,7 +6821,7 @@ private fun NeaRerHome(
             }
 
             if (selectedTab == "Chats") {
-                Column(modifier = Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(modifier = Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     ChatsModeSwitcher(
                         onlineSelected = onlineMode,
                         onSelectNearby = {
@@ -7355,8 +7355,10 @@ private fun NeaRerHome(
 
                 }
             }
-            Spacer(modifier = Modifier.weight(1f, fill = false))
-            Text("NEARER  •  ${selectedTab.uppercase()}", color = Muted, fontSize = 10.sp, letterSpacing = 1.sp)
+            if (!(selectedTab == "Chats" || (selectedTab == "Share" && shareSection == "Files"))) {
+                Spacer(modifier = Modifier.weight(1f, fill = false))
+                Text("NEARER  •  ${selectedTab.uppercase()}", color = Muted, fontSize = 10.sp, letterSpacing = 1.sp)
+            }
             }
             Surface(
                 modifier = Modifier.fillMaxWidth(),
@@ -7364,7 +7366,7 @@ private fun NeaRerHome(
                 shadowElevation = 10.dp
             ) {
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 7.dp, vertical = 7.dp),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 7.dp, vertical = 4.dp),
                     horizontalArrangement = Arrangement.SpaceEvenly,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -7379,12 +7381,12 @@ private fun NeaRerHome(
                                 modifier = Modifier.clickable {
                                     if (item.label != "Games") onClearPendingGameInvite()
                                     selectedTab = item.label
-                                }.padding(vertical = 8.dp),
+                                }.padding(vertical = 6.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.spacedBy(3.dp)
                             ) {
-                                NeaRerNavigationIcon(item.id, modifier = Modifier.size(25.dp), active = selected)
-                                Text(item.label, color = if (selected) White else Muted, fontSize = 10.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium)
+                                NeaRerNavigationIcon(item.id, modifier = Modifier.size(23.dp), active = selected)
+                                Text(item.label, color = if (selected) White else Muted, fontSize = 9.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium)
                                 Surface(
                                     modifier = Modifier.width(16.dp).height(2.dp),
                                     shape = RoundedCornerShape(2.dp),
