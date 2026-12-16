@@ -238,7 +238,11 @@ internal object NeaRerPeopleDirectory {
             person.avatarId?.takeIf { it.isNotBlank() }?.let { item.put("avatarId", it) }
             array.put(item)
         }
-        return context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .edit().putString(KEY, array.toString()).apply().let { true }
+        return runCatching {
+            context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .edit()
+                .putString(KEY, array.toString())
+                .commit()
+        }.getOrDefault(false)
     }
 }
