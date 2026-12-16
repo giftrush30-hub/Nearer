@@ -666,7 +666,11 @@ internal object AndroidFileCatalog {
         val outputDir = java.io.File(context.cacheDir, "nearer-share").apply {
             require(isDirectory || mkdirs()) { "NeaRer could not prepare temporary contact storage." }
         }
-        val output = java.io.File.createTempFile("nearer-contacts-", ".vcf", outputDir)
+        val displayName = if (contacts.size == 1) contacts.first().name + ".vcf"
+            else contacts.size.toString() + " contacts.vcf"
+        val safeContactName = displayName.replace(Regex("[^A-Za-z0-9._-]"), "_")
+            .trim('_').take(48).ifBlank { "contacts" }
+        val output = java.io.File.createTempFile("$safeContactName-", ".vcf", outputDir)
         var keepOutput = false
         try {
             output.bufferedWriter(Charsets.UTF_8).use { writer ->
@@ -705,7 +709,7 @@ internal object AndroidFileCatalog {
             keepOutput = true
             return FileCentreItem(
                 id = uri.toString(),
-                name = if (contacts.size == 1) contacts.first().name + ".vcf" else contacts.size.toString() + " contacts.vcf",
+                name = displayName,
                 category = FileCentreCategory.CONTACTS,
                 uri = uri,
                 sizeBytes = output.length(),
@@ -736,11 +740,12 @@ internal object AndroidFileCatalog {
         val outputDir = java.io.File(context.cacheDir, "nearer-share").apply {
             require(isDirectory || mkdirs()) { "NeaRer could not prepare temporary app storage." }
         }
-        val safePackage = packageName.replace(Regex("[^A-Za-z0-9._-]"), "_")
+        val safeLabel = item.name.replace(Regex("[^A-Za-z0-9._-]"), "_")
+            .trim('_').take(48).ifBlank { "app" }
 
         if (splitApks.isEmpty()) {
             val sourceLength = baseApk.length()
-            val output = java.io.File.createTempFile("$safePackage-", ".apk", outputDir)
+            val output = java.io.File.createTempFile("$safeLabel-", ".apk", outputDir)
             var keepOutput = false
             try {
                 val copied = baseApk.inputStream().buffered().use { input ->
@@ -764,7 +769,7 @@ internal object AndroidFileCatalog {
         }
 
         // APK entries are already compressed; avoid wasting CPU recompressing them.
-        val output = java.io.File.createTempFile("$safePackage-", "-app-bundle.zip", outputDir)
+        val output = java.io.File.createTempFile("$safeLabel-", "-app-bundle.zip", outputDir)
         var keepOutput = false
         try {
             ZipOutputStream(output.outputStream().buffered()).use { zip ->
