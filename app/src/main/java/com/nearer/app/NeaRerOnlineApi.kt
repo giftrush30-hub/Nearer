@@ -417,7 +417,8 @@ internal object NeaRerOnlineApi {
         accessToken: String,
         conversationId: String,
         message: String? = null,
-        voiceNote: JSONObject? = null
+        voiceNote: JSONObject? = null,
+        clientMessageId: String? = null
     ): JSONObject = withContext(Dispatchers.IO) {
         require(conversationId.isNotBlank())
         require(!message.isNullOrBlank() || voiceNote != null) {
@@ -426,6 +427,7 @@ internal object NeaRerOnlineApi {
         val body = JSONObject()
         if (!message.isNullOrBlank()) body.put("message", message)
         if (voiceNote != null) body.put("voiceNote", voiceNote)
+        if (!clientMessageId.isNullOrBlank()) body.put("clientMessageId", clientMessageId)
         request(
             "/api/chat/conversations/${segment(conversationId)}/messages",
             "POST",
@@ -540,7 +542,8 @@ internal object NeaRerOnlineApi {
         conversationId: String,
         file: File,
         durationSeconds: Int,
-        waveform: List<Int> = emptyList()
+        waveform: List<Int> = emptyList(),
+        clientMessageId: String? = null
     ): JSONObject {
         require(durationSeconds in 1..600) { "Voice note duration must be between 1 second and 10 minutes." }
         val uploaded = uploadVoiceNote(accessToken, file)
@@ -553,7 +556,8 @@ internal object NeaRerOnlineApi {
         return sendMessage(
             accessToken = accessToken,
             conversationId = conversationId,
-            voiceNote = voicePayload
+            voiceNote = voicePayload,
+            clientMessageId = clientMessageId
         )
     }
 
