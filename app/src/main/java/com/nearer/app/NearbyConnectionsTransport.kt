@@ -737,7 +737,12 @@ internal object IncomingFilePayloadPolicy {
                     }
                 }
                 if (!acceptedResult) {
-                    connectionRequestTracker.finish(id)
+                    val requestWasPending = synchronized(authenticationLock) {
+                        connectionRequestTracker.finish(id)
+                    }
+                    if (requestWasPending) {
+                        listener.onStatus("Nearby device is no longer available. Search again to reconnect.")
+                    }
                     return
                 }
                 beginPeerHandshake(id)
