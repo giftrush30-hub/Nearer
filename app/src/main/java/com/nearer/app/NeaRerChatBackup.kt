@@ -67,7 +67,20 @@ internal object NeaRerChatBackup {
                 if (!unreadable.isNullOrBlank() &&
                     preferences.getString("messages_recovery_backup", null).isNullOrBlank()
                 ) {
-                    check(preferences.edit().putString("messages_recovery_backup", unreadable).commit()) {
+                    val preserved = if (unreadable.startsWith("v1:")) {
+                        unreadable
+                    } else {
+                        val legacyBytes = unreadable.toByteArray(Charsets.UTF_8)
+                        try {
+                            runCatching { ChatHistoryStorage.cipher.encrypt(context.applicationContext, legacyBytes) }
+                                .getOrNull()
+                                ?.takeIf { it.startsWith("v1:") }
+                                ?: unreadable
+                        } finally {
+                            legacyBytes.fill(0)
+                        }
+                    }
+                    check(preferences.edit().putString("messages_recovery_backup", preserved).commit()) {
                         "NeaRer could not preserve the existing unreadable history before restore."
                     }
                 }
