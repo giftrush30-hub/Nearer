@@ -838,7 +838,7 @@ internal fun FileCentreScreen(
     val hasAccess = AndroidFileCatalog.hasMediaAccess(context, category)
     // Keep recovery visible when only some Android media permissions were granted.
     val missingMediaCategories = AndroidFileCatalog.mediaCategoriesNeedingAccess(context)
-    var notice by remember { mutableStateOf("Your phone's accessible media and apps will appear here.") }
+    var notice by remember { mutableStateOf("") }
     LaunchedEffect(transferIdentity, transferStatus, transferCompleted, transferSentUnverified) {
         if (transferIdentity != "idle" && transferStatus.isNotBlank()) {
             notice = when {
@@ -1387,17 +1387,19 @@ internal fun FileCentreScreen(
                 Text("NeaRer Share", color = White, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
                 Text("On this phone • ${items.size} items", color = Muted, fontSize = 10.sp)
             }
-            Surface(
-                color = if (loading) Gold.copy(alpha = 0.14f) else Mint.copy(alpha = 0.12f),
-                shape = RoundedCornerShape(50)
-            ) {
-                Text(
-                    if (loading) "Scanning" else "On this phone",
-                    color = if (loading) Gold else Mint,
-                    fontSize = 9.sp,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
-                )
+            if (loading) {
+                Surface(
+                    color = Gold.copy(alpha = 0.14f),
+                    shape = RoundedCornerShape(50)
+                ) {
+                    Text(
+                        "Scanning",
+                        color = Gold,
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
+                    )
+                }
             }
             TextButton(onClick = { if (!loading) refreshRequested++ }, enabled = !loading) {
                 Text("↻", color = Gold, fontSize = 21.sp, fontWeight = FontWeight.Bold)
@@ -1419,7 +1421,7 @@ internal fun FileCentreScreen(
         )
         Text("Browse your files", color = White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
         BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-            val columns = if (maxWidth >= 420.dp) 3 else 2
+            val columns = if (maxWidth >= 340.dp) 3 else 2
             Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
                 categoryEntries.chunked(columns).forEach { rowCategories ->
                     Row(
@@ -1430,7 +1432,7 @@ internal fun FileCentreScreen(
                             val selectedCategory = category == entry
                             Surface(
                                 modifier = Modifier.weight(1f)
-                                    .height(76.dp)
+                                    .height(68.dp)
                                     .clickable {
                                         category = entry
                                         if (entry == FileCentreCategory.CONTACTS) {
@@ -1718,7 +1720,9 @@ internal fun FileCentreScreen(
                 }
             }
         }
-        Text(notice, color = Muted, fontSize = 10.sp)
+        if (notice.isNotBlank()) {
+            Text(notice, color = Muted, fontSize = 10.sp)
+        }
         if (visible.isEmpty() && !loading && (category == FileCentreCategory.APPS || category == FileCentreCategory.ALL_FILES || hasAccess)) {
             Box(Modifier.fillMaxWidth().heightIn(min = 160.dp, max = 220.dp), contentAlignment = Alignment.Center) {
                 Text(if (search.isBlank()) "Nothing found in this category yet." else "No matches. Try another search.", color = Muted)
