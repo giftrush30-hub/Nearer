@@ -10,10 +10,10 @@ internal interface ChatHistoryCipher {
 
 private object AndroidKeystoreChatHistoryCipher : ChatHistoryCipher {
     override fun encrypt(context: Context, plaintext: ByteArray): String =
-        LocalDataCipher.encrypt(context.applicationContext, plaintext)
+        LocalDataCipher.encryptChatHistory(context.applicationContext, plaintext)
 
     override fun decrypt(context: Context, stored: String): ByteArray? =
-        LocalDataCipher.decrypt(context.applicationContext, stored)
+        LocalDataCipher.decryptChatHistory(context.applicationContext, stored)
 }
 
 /**
@@ -38,15 +38,24 @@ internal object ChatHistoryStorage {
         if (stored.startsWith(PREFIX)) {
             val plaintext = cipher.decrypt(appContext, stored)
                 ?: throw IllegalStateException("Saved chat history could not be unlocked. The original data was preserved.")
-            val json = plaintext.toString(Charsets.UTF_8)
-            JSONArray(json)
-            return json
+            try {
+                val json = plaintext.toString(Charsets.UTF_8)
+                JSONArray(json)
+                return json
+            } finally {
+                plaintext.fill(0)
+            }
         }
 
         // Legacy plaintext: validate before migration and never overwrite until the
         // encrypted replacement has been durably committed.
         JSONArray(stored)
-        val ciphertext = cipher.encrypt(appContext, stored.toByteArray(Charsets.UTF_8))
+        val legacyBytes = stored.toByteArray(Charsets.UTF_8)
+        val ciphertext = try {
+            cipher.encrypt(appContext, legacyBytes)
+        } finally {
+            legacyBytes.fill(0)
+        }
         check(ciphertext.startsWith(PREFIX)) { "Chat history encryption returned an unsupported format." }
         check(preferences.edit().putString(KEY, ciphertext).commit()) {
             "NeaRer could not securely migrate your saved chat history. The original data was preserved."
@@ -57,7 +66,12 @@ internal object ChatHistoryStorage {
     fun write(context: Context, json: String): Boolean = try {
         JSONArray(json)
         val appContext = context.applicationContext
-        val ciphertext = cipher.encrypt(appContext, json.toByteArray(Charsets.UTF_8))
+        val plaintext = json.toByteArray(Charsets.UTF_8)
+        val ciphertext = try {
+            cipher.encrypt(appContext, plaintext)
+        } finally {
+            plaintext.fill(0)
+        }
         if (!ciphertext.startsWith(PREFIX)) false
         else appContext.getSharedPreferences(STORE, Context.MODE_PRIVATE)
             .edit().putString(KEY, ciphertext).commit()
