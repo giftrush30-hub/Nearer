@@ -44,7 +44,7 @@ internal fun VoiceNoteComposer(
     enabled: Boolean,
     onSend: (Uri) -> Boolean,
     modifier: Modifier = Modifier,
-    successMessage: String = "Voice note handed to NeaRer’s transfer service."
+    successMessage: String = "Voice note submitted for transfer preparation."
 ) {
     val context = LocalContext.current
     var recorder by remember { mutableStateOf<MediaRecorder?>(null) }
