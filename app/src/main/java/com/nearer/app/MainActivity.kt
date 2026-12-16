@@ -344,9 +344,9 @@ class MainActivity : ComponentActivity() {
             } }
             override fun onLost(id: String, stableId: String) { runOnUiThread {
                 trustedPeerReconnectTracker.clear(id)
-                // onLost is also used when one authenticated peer disconnects but
-                // other direct peers remain. Remove this endpoint and persist its
-                // disconnected state without treating a discovery miss as a disconnect.
+                // onLost represents discovery-only or unverified endpoint loss.
+                // Authenticated disconnects use onDisconnected so peer-wide cleanup
+                // can account for the other live endpoints of the same stable identity.
                 val wasDirectlyConnected = connectedNearbyPeers.remove(id) != null
                 val name = hybridPeers.remove(id)
                 hybridPeerAvatarIds.remove(id)
@@ -483,9 +483,8 @@ class MainActivity : ComponentActivity() {
                     } == true
                     val lostInvitePeer = !hasOtherAuthenticatedEndpointForPeer &&
                         NearbyPeerDisconnectPolicy.isSamePeer(stableId, incomingGameInvite?.senderPeerId)
-                    val lostQueuedTransferPeer = NearbyPeerDisconnectPolicy.isSamePeer(
-                        stableId, nearbyQueuePeerStableId
-                    )
+                    val lostQueuedTransferPeer = !hasOtherAuthenticatedEndpointForPeer &&
+                        NearbyPeerDisconnectPolicy.isSamePeer(stableId, nearbyQueuePeerStableId)
                     if (!hasOtherAuthenticatedEndpointForPeer) requeueInFlightChatMessages(stableId)
                     connectedNearbyPeers.remove(id)
                     hybridPeerAvatarIds.remove(id)
