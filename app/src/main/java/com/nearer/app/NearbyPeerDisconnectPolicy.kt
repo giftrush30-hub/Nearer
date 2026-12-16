@@ -58,9 +58,9 @@ internal object NearbyPeerDisconnectPolicy {
     /** Finds the live endpoint for one selected stable person, never a different connected peer. */
     fun endpointForPeer(selectedPeerId: String?, endpointPeerIds: Map<String, String>): String? {
         val selected = NeaRerIdentity.normalize(selectedPeerId) ?: return null
-        return endpointPeerIds.entries.firstOrNull { (_, peerId) ->
-            NeaRerIdentity.normalize(peerId) == selected
-        }?.key
+        return endpointPeerIds.entries
+            .filter { (_, peerId) -> NeaRerIdentity.normalize(peerId) == selected }
+            .minByOrNull { it.key }?.key
     }
 
     fun shouldPauseLudo(
