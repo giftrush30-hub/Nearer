@@ -5293,21 +5293,28 @@ class MainActivity : ComponentActivity() {
                         return@runOnUiThread
                     }
                     groupShareProgress.clear()
-                    val payloadId = transferGateway?.sendFile(currentEndpoint, uri, fileName)
-                    if (payloadId != null) {
-                        outgoingTransferId = "nearby:" + payloadId
-                        outgoingProgress = 0f
-                        outgoingTransferPaused = false
-                        chatNotice = "Sending file " + (nearbyQueueCompleted + 1) + " of " + nearbyQueueTotal + ": " + fileName + "…"
-                        return@runOnUiThread
-                    }
+                    // Prefer the explicit offer/accept HyperTransfer path before any legacy
+                    // Nearby payload route. This ensures the recipient sees the file offer
+                    // before the sender opens the bulk-transfer socket.
                     val hyperPayloadId = nearbyServiceBinder?.sendHyperTransferTcpFile(currentEndpoint, uri, fileName)
                     if (hyperPayloadId != null) {
                         outgoingTransferId = "hyper:" + hyperPayloadId
                         outgoingProgress = 0f
-                        chatNotice = "Preparing secure file " + (nearbyQueueCompleted + 1) + " of " + nearbyQueueTotal + ": " + fileName + "…"
+                        outgoingTransferPaused = false
+                        chatNotice = "Waiting for the recipient to approve " + fileName + "…"
                     } else {
-                        chatNotice = "Could not start " + fileName + ". Reconnect to retry, or cancel the saved transfer."
+                        // Retain legacy Nearby as a compatibility fallback for peers or
+                        // devices where Wi-Fi Direct is unavailable; the protocol-wide
+                        // consent gate remains a separate release requirement.
+                        val payloadId = transferGateway?.sendFile(currentEndpoint, uri, fileName)
+                        if (payloadId != null) {
+                            outgoingTransferId = "nearby:" + payloadId
+                            outgoingProgress = 0f
+                            outgoingTransferPaused = false
+                            chatNotice = "Sending file " + (nearbyQueueCompleted + 1) + " of " + nearbyQueueTotal + ": " + fileName + "…"
+                        } else {
+                            chatNotice = "Could not start " + fileName + ". Reconnect to retry, or cancel the saved transfer."
+                        }
                     }
                 }
             }
