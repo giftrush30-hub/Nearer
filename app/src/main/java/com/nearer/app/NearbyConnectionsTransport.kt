@@ -713,8 +713,8 @@ internal object IncomingFilePayloadPolicy {
                 )
             val remainingAuthenticatedEndpointForPeer = if (hasOtherAuthenticatedEndpointForPeer) {
                 authenticatedPeerEndpoints.entries
-                    .firstOrNull { NeaRerIdentity.normalize(it.value) == NeaRerIdentity.normalize(lostPeerId) }
-                    ?.key
+                    .filter { NeaRerIdentity.normalize(it.value) == NeaRerIdentity.normalize(lostPeerId) }
+                    .minByOrNull { it.key }?.key
             } else null
             releaseOutgoingMessagesForEndpoint(id, lostPeerId)
             // A temporary or unauthenticated endpoint must never withdraw routes
