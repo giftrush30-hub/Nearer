@@ -2084,11 +2084,11 @@ internal fun FileCentreScreen(
                     )
                     if (savedItemsRestoreComplete && unavailableSelectionCount > 0) {
                         Text(
-                            "$unavailableSelectionCount saved item(s) could not be reopened. Choose them again or clear the basket.",
-                            color = Color(0xFFFFC66D), fontSize = 9.sp, maxLines = 2
+                            "$unavailableSelectionCount unavailable saved item(s). Re-select or clear.",
+                            color = Color(0xFFFFC66D), fontSize = 9.sp, maxLines = 1
                         )
                     }
-                    if (selectedItems.any { it.uri == null && (it.packageName != null || it.contactId != null) }) {
+                    if (unavailableSelectionCount == 0 && selectedItems.any { it.uri == null && (it.packageName != null || it.contactId != null) }) {
                         Text("Apps and contacts prepared when sending", color = Muted, fontSize = 9.sp, maxLines = 1)
                     }
                 }
