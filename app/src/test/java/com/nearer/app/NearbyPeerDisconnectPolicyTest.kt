@@ -45,6 +45,11 @@ class NearbyPeerDisconnectPolicyTest {
         assertTrue(NearbyPeerDisconnectPolicy.endpointForPeer(null, endpoints) == null)
     }
 
+    @Test fun multipleEndpointsForOnePeerResolveDeterministically() {
+        val endpoints = mapOf("endpoint-z" to peerA, "endpoint-a" to peerA, "endpoint-b" to peerB)
+        assertTrue(NearbyPeerDisconnectPolicy.endpointForPeer(peerA, endpoints) == "endpoint-a")
+    }
+
     @Test fun selectedPeerRouteCannotBorrowAnotherConnectedEndpoint() {
         val connected = setOf("endpoint-a", "endpoint-b")
         assertTrue(NearbyPeerDisconnectPolicy.isSelectedPeerDirectlyConnected(peerA, peerA, "endpoint-a", connected))
