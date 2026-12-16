@@ -1813,11 +1813,6 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun hasDiscoveryPermission(): Boolean {
-        val permission = NearbyPermissionPolicy.discoveryPermission(Build.VERSION.SDK_INT)
-        return ContextCompat.checkSelfPermission(this, permission) == PackageManager.PERMISSION_GRANTED
-    }
-
     private fun isWifiEnabled(): Boolean {
         val wifi = applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
         return wifi?.isWifiEnabled == true
@@ -2249,10 +2244,6 @@ class MainActivity : ComponentActivity() {
         }
         if (!bluetoothOn) {
             statusMessage = "Wi-Fi nearby discovery is active. Turn Bluetooth on too for the widest range of nearby connection options."
-        }
-        if (!hasDiscoveryPermission()) {
-            statusMessage = "Nearby discovery is running. Allow Nearby devices permission to add Wi-Fi Direct discovery."
-            return
         }
         val binder = nearbyServiceBinder
         if (binder == null) {
