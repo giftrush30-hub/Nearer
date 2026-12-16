@@ -130,6 +130,7 @@ class NearbyConnectionsTransport(context: Context, ultraSpeedMode: Boolean = fal
     // Serializes handshake completion against endpoint disconnect/failure callbacks.
     private val authenticationLock = Any()
     private val endedEndpoints = ConcurrentHashMap.newKeySet<String>()
+    private val connectionInitiatedEndpoints = ConcurrentHashMap.newKeySet<String>()
     private val connectionRequestTracker = NearbyConnectionRequestTracker()
     private val connectionRequestTimeouts = ConcurrentHashMap<String, Runnable>()
     private val peerHandshakeTimeouts = ConcurrentHashMap<String, Runnable>()
@@ -691,14 +692,13 @@ internal object IncomingFilePayloadPolicy {
             if (!NearbyDiscoveryGenerationPolicy.isCurrent(started, generation, startGeneration)) return
             // Losing a discovery advertisement is not the same as disconnecting an established direct connection.
             val endpointAlreadyActive = synchronized(authenticationLock) {
-                if (synchronized(activeEndpoints) { activeEndpoints.contains(id) }) {
+                val connecting = id in connectionInitiatedEndpoints || connectionRequestTracker.isPending(id)
+                if (connecting || synchronized(activeEndpoints) { activeEndpoints.contains(id) }) {
                     true
                 } else {
                     endedEndpoints.add(id)
-                    if (!connectionRequestTracker.isPending(id)) {
-                        clearConnectionRequestTimeout(id)
-                        connectionRequestTracker.finish(id)
-                    }
+                    clearConnectionRequestTimeout(id)
+                    connectionRequestTracker.finish(id)
                     clearPeerHandshakeTimeout(id)
                     false
                 }
@@ -716,6 +716,7 @@ internal object IncomingFilePayloadPolicy {
             connectionTimingMeter.begin(id, SystemClock.elapsedRealtime())
             synchronized(authenticationLock) {
                 endedEndpoints.remove(id)
+                connectionInitiatedEndpoints.add(id)
                 clearPeerHandshakeTimeout(id)
                 peerHandshakes.remove(id)
                 messageSessions.remove(id)
@@ -729,6 +730,7 @@ internal object IncomingFilePayloadPolicy {
             clearConnectionRequestTimeout(id)
             if (result.status.isSuccess) {
                 val acceptedResult = synchronized(authenticationLock) {
+                    connectionInitiatedEndpoints.remove(id)
                     if (id in endedEndpoints) false
                     else {
                         connectionRequestTracker.markAccepted(id)
@@ -749,6 +751,7 @@ internal object IncomingFilePayloadPolicy {
                 listener.onStatus("Nearby link established. Verifying this phone’s NeaRer identity…")
             } else {
                 val shouldReportFailure = synchronized(authenticationLock) {
+                    connectionInitiatedEndpoints.remove(id)
                     val firstFailure = id !in endedEndpoints
                     endedEndpoints.add(id)
                     val finished = connectionRequestTracker.finish(id)
@@ -764,6 +767,7 @@ internal object IncomingFilePayloadPolicy {
             clearPeerHandshakeTimeout(id)
             val wasAuthenticated = synchronized(authenticationLock) {
                 endedEndpoints.add(id)
+                connectionInitiatedEndpoints.remove(id)
                 connectionRequestTracker.finish(id)
                 val authenticated = authenticatedEndpoints.remove(id)
                 peerHandshakes.remove(id)
@@ -2039,6 +2043,7 @@ internal object IncomingFilePayloadPolicy {
         clearPeerHandshakeTimeout(endpointId)
         synchronized(authenticationLock) {
             connectionRequestTracker.finish(endpointId)
+            connectionInitiatedEndpoints.remove(endpointId)
             val alreadyAuthenticated = authenticatedEndpoints.contains(endpointId)
             peerHandshakes.remove(endpointId)
             messageSessions.remove(endpointId)
@@ -4038,6 +4043,7 @@ internal object IncomingFilePayloadPolicy {
         try { client.stopAllEndpoints() } catch (_: Exception) { }
         synchronized(authenticationLock) {
             connectionRequestTracker.clearAll()
+            connectionInitiatedEndpoints.clear()
             endedEndpoints.addAll(synchronized(names) { names.keys.toList() })
             endedEndpoints.addAll(synchronized(activeEndpoints) { activeEndpoints.toList() })
             synchronized(activeEndpoints) { activeEndpoints.clear() }
