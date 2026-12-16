@@ -208,7 +208,10 @@ class NearbyConnectionsTransport(context: Context, ultraSpeedMode: Boolean = fal
         }
     }
 
-    private fun encodedName(): String = "${localName.take(23)}|$localAvatarId|$localStableId"
+    private fun safePeerDisplayName(value: String): String =
+        ChatPrivacyPolicy.normalizeDisplayName(value).take(23)
+
+    private fun encodedName(): String = "${safePeerDisplayName(localName)}|$localAvatarId|$localStableId"
 
     private fun normalizeAvatarId(value: String?): String =
         value?.takeIf { it in setOf("aurora", "spark", "wave", "sun", "orbit", "bloom", "leaf", "star") } ?: "orbit"
@@ -222,16 +225,16 @@ class NearbyConnectionsTransport(context: Context, ultraSpeedMode: Boolean = fal
                 val avatarSplit = profile.lastIndexOf('|')
                 if (avatarSplit in 1 until profile.lastIndex) {
                     return Triple(
-                        profile.substring(0, avatarSplit).take(23),
+                        safePeerDisplayName(profile.substring(0, avatarSplit)),
                         normalizeAvatarId(profile.substring(avatarSplit + 1)),
                         identity
                     )
                 }
                 // Backward compatibility with the original name|stableId format.
-                return Triple(profile.take(23), "orbit", identity)
+                return Triple(safePeerDisplayName(profile), "orbit", identity)
             }
         }
-        return Triple(value.take(23), "orbit", "")
+        return Triple(safePeerDisplayName(value), "orbit", "")
     }
 
 internal object IncomingFilePayloadPolicy {
