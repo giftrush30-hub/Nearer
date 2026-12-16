@@ -36,6 +36,17 @@ class HyperTransferApprovalLedgerTest {
         assertTrue(ledger.consumeApproval("ep1", "23456789ABCD", item, HyperTransferApprovalLedger.Direction.OUTGOING))
     }
 
+    @Test fun approvalDecisionMustMatchTheOfferNonceAndFullFingerprint() {
+        val ledger = HyperTransferApprovalLedger()
+        val item = offer()
+        ledger.recordOutgoingOffer("ep1", "23456789ABCD", item)
+        val staleNonce = HyperTransferTcpOfferCodec.decisionFor(item.copy(nonce = "c".repeat(32)), true)
+        val alteredDigest = HyperTransferTcpOfferCodec.decisionFor(item.copy(name = "other.mp4"), true)
+        assertFalse(ledger.recordRemoteDecision("ep1", "23456789ABCD", staleNonce))
+        assertFalse(ledger.recordRemoteDecision("ep1", "23456789ABCD", alteredDigest))
+        assertTrue(ledger.recordRemoteDecision("ep1", "23456789ABCD", HyperTransferTcpOfferCodec.decisionFor(item, true)))
+    }
+
     @Test fun declineAndConflictingDuplicateNeverAuthorize() {
         val ledger = HyperTransferApprovalLedger()
         val item = offer()

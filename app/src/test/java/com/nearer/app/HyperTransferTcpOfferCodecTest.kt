@@ -28,6 +28,20 @@ class HyperTransferTcpOfferCodecTest {
     }
 
     @Test
+    fun everyOfferGetsAFreshNonceAndRejectsUnsafeNames() {
+        val first = HyperTransferTcpOfferCodec.Offer("a".repeat(64), "photo.jpg", 3, "b".repeat(64))
+        val second = HyperTransferTcpOfferCodec.Offer("c".repeat(64), "photo.jpg", 3, "b".repeat(64))
+        assertTrue(first.nonce.matches(Regex("^[a-f0-9]{32}$")))
+        assertTrue(second.nonce.matches(Regex("^[a-f0-9]{32}$")))
+        assertFalse(first.nonce == second.nonce)
+        listOf("../escape.txt", "folder\\\\file.txt", ".").forEach { name ->
+            org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+                HyperTransferTcpOfferCodec.encodeOffer(first.copy(name = name))
+            }
+        }
+    }
+
+    @Test
     fun rejectsInvalidOfferMetadata() {
         val invalid = HyperTransferTcpOfferCodec.Offer("bad", "file.bin", 10, "d".repeat(64))
         org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {

@@ -59,13 +59,12 @@ object HyperTransferTcpOfferCodec {
         val input = DataInputStream(ByteArrayInputStream(bytes))
         if (input.readInt() != OFFER_MAGIC) throw IOException("Invalid HyperTransfer offer")
         if (input.readUnsignedByte() != VERSION) throw IOException("Unsupported HyperTransfer offer version")
-        val offer = Offer(
-            readString(input, MAX_TRANSFER_ID_BYTES),
-            readString(input, MAX_NAME_BYTES),
-            input.readLong(),
-            readString(input, SHA256_BYTES),
-            readString(input, NONCE_BYTES)
-        )
+        val transferId = readString(input, MAX_TRANSFER_ID_BYTES)
+        val nonce = readString(input, NONCE_BYTES)
+        val name = readString(input, MAX_NAME_BYTES)
+        val size = input.readLong()
+        val hash = readString(input, SHA256_BYTES)
+        val offer = Offer(transferId, name, size, hash, nonce)
         if (input.available() != 0) throw IOException("Unexpected bytes after HyperTransfer offer")
         try { validate(offer) } catch (error: IllegalArgumentException) {
             throw IOException("Invalid HyperTransfer offer fields", error)
