@@ -233,7 +233,11 @@ internal object NeaRerPeopleDirectory {
     }
 
     private fun readOrNull(context: Context): List<NeaRerPerson>? =
-        runCatching { read(context) }.getOrNull()
+        try {
+            read(context)
+        } catch (_: Exception) {
+            null
+        }
 
     private fun write(
         context: Context,
