@@ -56,7 +56,36 @@ internal object NeaRerChatBackup {
             require(root.optString("format") == FORMAT) { "This file is not a NeaRer chat backup." }
             require(root.optInt("version", -1) == VERSION) { "This chat backup version is not supported." }
             val imported = validateMessages(root.getJSONArray("messages"))
-            val existingRaw = ChatHistoryStorage.read(context)
+            val preferences = context.applicationContext.getSharedPreferences("nearer_local", Context.MODE_PRIVATE)
+            val existingRaw = try {
+                ChatHistoryStorage.read(context)
+            } catch (_: Exception) {
+                // A user-initiated restore is the recovery path for history that the
+                // current Keystore key can no longer unlock. Preserve the old value
+                // before replacing it; never silently discard the unreadable snapshot.
+                val unreadable = preferences.getString("messages", null)
+                if (!unreadable.isNullOrBlank() &&
+                    preferences.getString("messages_recovery_backup", null).isNullOrBlank()
+                ) {
+                    val preserved = if (unreadable.startsWith("v1:")) {
+                        unreadable
+                    } else {
+                        val legacyBytes = unreadable.toByteArray(Charsets.UTF_8)
+                        try {
+                            runCatching { ChatHistoryStorage.cipher.encrypt(context.applicationContext, legacyBytes) }
+                                .getOrNull()
+                                ?.takeIf { it.startsWith("v1:") }
+                                ?: unreadable
+                        } finally {
+                            legacyBytes.fill(0)
+                        }
+                    }
+                    check(preferences.edit().putString("messages_recovery_backup", preserved).commit()) {
+                        "NeaRer could not preserve the existing unreadable history before restore."
+                    }
+                }
+                null
+            }
             val existing = if (existingRaw.isNullOrBlank()) JSONArray() else validateMessages(JSONArray(existingRaw))
 
             val byId = LinkedHashMap<String, JSONObject>()
