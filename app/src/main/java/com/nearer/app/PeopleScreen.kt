@@ -508,8 +508,8 @@ internal fun PeopleScreen(
                                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                                         if (endpoint != null) Surface(color = NeaRerPalette.Mint, shape = CircleShape, modifier = Modifier.size(7.dp)) {}
                                         Text(
-                                            if (endpoint != null) "Active now" else "Disconnected",
-                                            color = if (endpoint != null) NeaRerPalette.Mint else NeaRerPalette.TextMuted,
+                                            when { endpoint != null -> "Active now"; nearbyEndpoint != null -> "Unverified match"; else -> "Disconnected" },
+                                            color = when { endpoint != null -> NeaRerPalette.Mint; nearbyEndpoint != null -> NeaRerPalette.Gold; else -> NeaRerPalette.TextMuted },
                                             fontSize = 9.sp, fontWeight = if (endpoint != null) FontWeight.Bold else FontWeight.Normal
                                         )
                                     }
