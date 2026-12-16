@@ -658,9 +658,11 @@ internal object AndroidFileCatalog {
         }
         val uri = Uri.parse(id)
         if (uri.scheme != "content") return@runCatching null
-        val readable = context.contentResolver.openFileDescriptor(uri, "r")?.use { true }
-            ?: context.contentResolver.openInputStream(uri)?.use { true }
-            ?: false
+        val readable = runCatching {
+            context.contentResolver.openFileDescriptor(uri, "r")?.use { true }
+        }.getOrNull() ?: runCatching {
+            context.contentResolver.openInputStream(uri)?.use { true }
+        }.getOrNull() ?: false
         if (!readable) return@runCatching null
         var name = uri.lastPathSegment?.substringAfterLast('/') ?: "Selected file"
         var size = 0L
