@@ -15,6 +15,14 @@ class NearbyPeerDisconnectPolicyTest {
         assertFalse(NearbyPeerDisconnectPolicy.isSamePeer(peerA, null))
     }
 
+    @Test fun oneEndpointLossDoesNotMarkPersonOfflineWhenAnotherAuthenticatedEndpointRemains() {
+        val endpoints = mapOf("endpoint-a" to peerA, "endpoint-b" to peerA, "endpoint-c" to peerB)
+        assertTrue(NearbyPeerDisconnectPolicy.hasOtherConnectedEndpoint("endpoint-a", peerA, endpoints))
+        assertFalse(NearbyPeerDisconnectPolicy.hasOtherConnectedEndpoint("endpoint-b", peerA, mapOf("endpoint-b" to peerA)))
+        assertFalse(NearbyPeerDisconnectPolicy.hasOtherConnectedEndpoint("endpoint-a", peerA, mapOf("endpoint-c" to peerB)))
+        assertFalse(NearbyPeerDisconnectPolicy.hasOtherConnectedEndpoint("endpoint-a", "invalid", endpoints))
+    }
+
     @Test fun selectedPeerResolvesOnlyToItsOwnConnectedEndpoint() {
         val endpoints = mapOf("endpoint-a" to peerA, "endpoint-b" to peerB)
         assertTrue(NearbyPeerDisconnectPolicy.endpointForPeer(peerA, endpoints) == "endpoint-a")
