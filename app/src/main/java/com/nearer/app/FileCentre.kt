@@ -34,7 +34,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.padding
@@ -811,9 +810,6 @@ internal fun FileCentreScreen(
         FileCentreCategory.RECENT
     )
     var category by remember(initialCategory) { mutableStateOf(initialCategory) }
-    var showMoreCategories by remember(initialCategory) {
-        mutableStateOf(initialCategory in secondaryCategories)
-    }
     var search by remember { mutableStateOf("") }
     // Keep composition and thumbnail work bounded for very large phone libraries.
     val lowRamDevice = remember(context) {
