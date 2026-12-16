@@ -6135,12 +6135,15 @@ private fun NeaRerHome(
     var forceNearbyChatFromNotification by remember { mutableStateOf(false) }
     var onlineInboxRefreshKey by remember { mutableStateOf(0) }
 
-    LaunchedEffect(pendingNearbyChatPeerId) {
+    LaunchedEffect(pendingNearbyChatPeerId, selectedTab) {
         val peerId = pendingNearbyChatPeerId?.takeIf { it.isNotBlank() } ?: return@LaunchedEffect
+        if (selectedTab != "Chats") {
+            selectedTab = "Chats"
+            return@LaunchedEffect
+        }
         forceNearbyChatFromNotification = true
         selectedOnlineConversationId = null
         showOnlineNewChat = false
-        selectedTab = "Chats"
         onSelectMeshRecipient(peerId)
         onConsumePendingNearbyChatNotification()
     }
