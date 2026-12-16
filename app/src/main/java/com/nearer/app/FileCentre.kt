@@ -966,8 +966,10 @@ internal fun FileCentreScreen(
     // Keep recovery visible when only some Android media permissions were granted.
     val missingMediaCategories = AndroidFileCatalog.mediaCategoriesNeedingAccess(context)
     var notice by remember { mutableStateOf("Your phone's accessible media and apps will appear here.") }
-    LaunchedEffect(transferIdentity, transferStatus, transferCompleted, transferSentUnverified) {
+    var awaitingSendStatus by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(transferIdentity, transferStatus, transferCompleted, transferSentUnverified, awaitingSendStatus) {
         if (transferIdentity != "idle" && transferStatus.isNotBlank()) {
+            awaitingSendStatus = null
             notice = when {
                 transferCompleted -> "Transfer completed: receiver confirmation is available."
                 transferSentUnverified -> "Files were handed to the transport, but receiver delivery is not verified."
@@ -975,6 +977,15 @@ internal fun FileCentreScreen(
                     "Transfer problem: $transferStatus"
                 else -> transferStatus
             }
+        } else if (
+            awaitingSendStatus != null &&
+            transferStatus.isNotBlank() &&
+            transferStatus != awaitingSendStatus
+        ) {
+            // sendFiles() can reject a request before a transfer identity exists.
+            // Reflect its actual reason instead of leaving a false "started" message.
+            notice = transferStatus
+            awaitingSendStatus = null
         }
     }
     LaunchedEffect(Unit) {
@@ -2025,10 +2036,11 @@ internal fun FileCentreScreen(
                                         val preview = first?.takeIf {
                                             it.category == FileCentreCategory.PICTURES || it.category == FileCentreCategory.VIDEOS
                                         }?.uri
+                                        awaitingSendStatus = transferStatus
                                         onSendFilesWithPreview(uris, preview)
                                         notice = buildString {
-                                            append("Transfer started for ${uris.size} file(s). Awaiting transfer result.")
-                                            if (outcome.second.isNotEmpty()) append(" ${outcome.second.size} item(s) skipped: ${outcome.second.take(3).joinToString("; ")}")
+                                            append("NeaRer is checking the connection and transfer queue for ${uris.size} file(s)…")
+                                            if (outcome.second.isNotEmpty()) append(" ${outcome.second.size} item(s) could not be prepared: ${outcome.second.take(3).joinToString("; ")}")
                                         }
                                     }
                                 } catch (failure: Exception) {
