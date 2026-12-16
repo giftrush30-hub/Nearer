@@ -2837,6 +2837,10 @@ internal object IncomingFilePayloadPolicy {
     }
 
     fun request(id: String, onFailure: (() -> Unit)? = null): Boolean {
+        if (id.isBlank() || synchronized(activeEndpoints) { activeEndpoints.contains(id) }) {
+            listener.onStatus("A connection to this nearby device is already in progress.")
+            return false
+        }
         val advertisedPeerId = synchronized(names) { stableIds[id].orEmpty() }
         val normalizedPeerId = NeaRerIdentity.normalize(advertisedPeerId)
         if (normalizedPeerId != null && hasAuthenticatedEndpointForPeer(normalizedPeerId)) {
