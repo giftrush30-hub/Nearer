@@ -43,6 +43,53 @@ class NearbyPermissionPolicyTest {
         )
     }
 
+    @Test fun bluetoothOnlyDiscoveryDoesNotRequireWifiPermission() {
+        assertEquals(
+            listOf(
+                Manifest.permission.BLUETOOTH_SCAN,
+                Manifest.permission.BLUETOOTH_ADVERTISE,
+                Manifest.permission.BLUETOOTH_CONNECT
+            ),
+            NearbyPermissionPolicy.requiredPermissions(33, bluetoothEnabled = true, wifiEnabled = false)
+        )
+        assertEquals(
+            listOf(
+                Manifest.permission.BLUETOOTH_SCAN,
+                Manifest.permission.BLUETOOTH_ADVERTISE,
+                Manifest.permission.BLUETOOTH_CONNECT
+            ),
+            NearbyPermissionPolicy.requiredPermissions(31, bluetoothEnabled = true, wifiEnabled = false)
+        )
+    }
+
+    @Test fun wifiDiscoveryKeepsItsPlatformPermission() {
+        assertEquals(
+            listOf(
+                Manifest.permission.BLUETOOTH_SCAN,
+                Manifest.permission.BLUETOOTH_ADVERTISE,
+                Manifest.permission.BLUETOOTH_CONNECT,
+                Manifest.permission.NEARBY_WIFI_DEVICES
+            ),
+            NearbyPermissionPolicy.requiredPermissions(33, bluetoothEnabled = true, wifiEnabled = true)
+        )
+        assertEquals(
+            listOf(
+                Manifest.permission.BLUETOOTH_SCAN,
+                Manifest.permission.BLUETOOTH_ADVERTISE,
+                Manifest.permission.BLUETOOTH_CONNECT,
+                Manifest.permission.ACCESS_FINE_LOCATION
+            ),
+            NearbyPermissionPolicy.requiredPermissions(32, bluetoothEnabled = true, wifiEnabled = true)
+        )
+    }
+
+    @Test fun noEnabledRadioDoesNotTriggerPermissionPrompt() {
+        assertEquals(
+            emptyList<String>(),
+            NearbyPermissionPolicy.requiredPermissions(35, bluetoothEnabled = false, wifiEnabled = false)
+        )
+    }
+
     @Test fun androidThirteenAndLaterUseNearbyWifiPermission() {
         val expected = listOf(
             Manifest.permission.BLUETOOTH_SCAN,
