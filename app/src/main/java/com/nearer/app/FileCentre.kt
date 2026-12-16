@@ -1564,7 +1564,10 @@ internal fun FileCentreScreen(
             }
         }
     }
-    val selectedItems by remember { derivedStateOf { items.filter { it.id in selected } } }
+    // A basket may contain hundreds or thousands of files. Use a set for
+    // membership checks so rendering the grid does not repeatedly scan the list.
+    val selectedIdSet by remember { derivedStateOf { selected.toHashSet() } }
+    val selectedItems by remember { derivedStateOf { items.filter { it.id in selectedIdSet } } }
     val unavailableSelectionCount = (selected.size - selectedItems.size).coerceAtLeast(0)
 
     LaunchedEffect(initialCatalogReady, savedItemsRestoreComplete, selected.toList()) {
@@ -1866,13 +1869,13 @@ internal fun FileCentreScreen(
         }
 
         val selectableVisibleIds = visible.take(displayLimit).filter { it.uri != null || it.packageName != null || it.contactId != null }.map { it.id }
-        val allVisibleSelected = selectableVisibleIds.isNotEmpty() && selectableVisibleIds.all { it in selected }
+        val allVisibleSelected = selectableVisibleIds.isNotEmpty() && selectableVisibleIds.all { it in selectedIdSet }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("${selectableVisibleIds.size} shown", color = Muted, fontSize = 10.sp, modifier = Modifier.weight(1f))
             Button(
                 onClick = {
                     if (allVisibleSelected) selected.removeAll(selectableVisibleIds.toSet())
-                    else selectableVisibleIds.filter { it !in selected }.forEach { selected.add(it) }
+                    else selected.addAll(selectableVisibleIds.filter { it !in selectedIdSet })
                     notice = if (allVisibleSelected) "Your selection is clear." else "${selectableVisibleIds.size} visible file(s) selected."
                 },
                 enabled = selectableVisibleIds.isNotEmpty(),
@@ -1953,13 +1956,13 @@ internal fun FileCentreScreen(
                                 Box(modifier = Modifier.weight(1f)) {
                                     FileCentreTile(
                                         item = item,
-                                        selected = item.id in selected,
+                                        selected = item.id in selectedIdSet,
                                         favourite = item.id in favouriteIds,
                                         onToggleFavourite = { toggleFavourite(item.id) },
                                         context = context,
                                         onClick = {
                                             if (item.category == FileCentreCategory.APPS && item.packageName != null && item.uri == null) {
-                                                if (item.id in selected) {
+                                                if (item.id in selectedIdSet) {
                                                     selected.remove(item.id)
                                                     notice = "${item.name} removed from your basket."
                                                 } else {
@@ -1969,7 +1972,7 @@ internal fun FileCentreScreen(
                                                 }
                                             } else if (item.uri != null || item.contactId != null) {
                                                 markRecent(item.id)
-                                                if (item.id in selected) selected.remove(item.id) else selected.add(item.id)
+                                                if (item.id in selectedIdSet) selected.remove(item.id) else selected.add(item.id)
                                             }
                                         }
                                     )
