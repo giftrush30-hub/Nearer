@@ -1777,8 +1777,7 @@ class MainActivity : ComponentActivity() {
                 onboardingComplete = onboardingComplete,
                 permissionsGranted = permissionsGranted,
                 radioAvailable = radioAvailable,
-                alreadySearching = hybridSearching,
-                alreadyConnected = hybridConnected
+                alreadySearching = hybridSearching
             )) {
             if (onboardingComplete) ensureNearbyServiceBound(startForeground = false)
             return
