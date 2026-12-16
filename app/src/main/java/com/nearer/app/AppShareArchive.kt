@@ -46,52 +46,59 @@ class AppShareArchive(private val context: Context) {
         val directory = File(context.cacheDir, "appshare/outgoing").apply {
             require(isDirectory || mkdirs()) { "Could not prepare app-share storage." }
         }
-        // App archives are temporary transfer sources. Expire old completed exports
-        // individually so frequent sharing cannot keep growing the cache forever.
-        val now = System.currentTimeMillis()
-        directory.listFiles().orEmpty()
-            .filter { file ->
-                file.isFile &&
-                    file.extension.equals("nearerapp", ignoreCase = true) &&
-                    AppShareCacheCleanupPolicy.isExpired(
-                        file.lastModified(),
-                        now,
-                        AppShareCacheCleanupPolicy.DEFAULT_RETENTION_MILLIS
-                    )
-            }
-            .forEach { it.delete() }
+        // Do not age-delete outgoing archives here: a persisted Nearby queue may
+        // still reference one after a long pause or app restart. Queue-aware cleanup
+        // belongs at confirmed completion/cancellation, never at export time.
         val archive = File(directory, "${UUID.randomUUID()}.nearerapp")
         val entries = JSONArray()
-        prepared.files.forEachIndexed { index, file ->
-            require(file.isFile && file.canRead()) { "An APK component is unavailable." }
-            val entryName = if (index == 0) "base.apk" else "splits/split_$index.apk"
-            entries.put(JSONObject()
-                .put("name", entryName)
-                .put("size", file.length())
-                .put("sha256", sha256(file)))
-        }
-        val manifest = JSONObject()
-            .put("format", "nearer-appshare")
-            .put("formatVersion", 1)
-            .put("packageName", prepared.packageName)
-            .put("label", prepared.label)
-            .put("versionName", prepared.versionName ?: JSONObject.NULL)
-            .put("versionCode", prepared.versionCode)
-            .put("apkFiles", entries)
         try {
             ZipOutputStream(BufferedOutputStream(FileOutputStream(archive))).use { zip ->
                 // APKs are already ZIP-compressed. Store entries without a second
                 // expensive compression pass, especially on lower-end phones.
                 zip.setLevel(0)
+                prepared.files.forEachIndexed { index, file ->
+                    require(file.isFile && file.canRead() && file.length() > 0L) {
+                        "An APK component is unavailable or empty."
+                    }
+                    val entryName = if (index == 0) "base.apk" else "splits/split_$index.apk"
+                    val expectedLength = file.length()
+                    val digest = MessageDigest.getInstance("SHA-256")
+                    var copied = 0L
+                    zip.putNextEntry(ZipEntry(entryName))
+                    FileInputStream(file).use { input ->
+                        val buffer = ByteArray(64 * 1024)
+                        while (true) {
+                            val count = input.read(buffer)
+                            if (count < 0) break
+                            zip.write(buffer, 0, count)
+                            digest.update(buffer, 0, count)
+                            copied += count
+                        }
+                    }
+                    zip.closeEntry()
+                    require(copied == expectedLength && file.length() == expectedLength) {
+                        "An APK component changed while NeaRer was preparing it."
+                    }
+                    val hash = digest.digest().joinToString("") { "%02x".format(it) }
+                    entries.put(JSONObject()
+                        .put("name", entryName)
+                        .put("size", copied)
+                        .put("sha256", hash))
+                }
+                // The receiver accepts the manifest anywhere in the ZIP. Writing it
+                // last lets us hash the exact bytes streamed into each APK entry in
+                // one pass instead of reading every large APK twice.
+                val manifest = JSONObject()
+                    .put("format", "nearer-appshare")
+                    .put("formatVersion", 1)
+                    .put("packageName", prepared.packageName)
+                    .put("label", prepared.label)
+                    .put("versionName", prepared.versionName ?: JSONObject.NULL)
+                    .put("versionCode", prepared.versionCode)
+                    .put("apkFiles", entries)
                 zip.putNextEntry(ZipEntry(MANIFEST_ENTRY))
                 zip.write(manifest.toString().toByteArray(Charsets.UTF_8))
                 zip.closeEntry()
-                prepared.files.forEachIndexed { index, file ->
-                    val entryName = if (index == 0) "base.apk" else "splits/split_$index.apk"
-                    zip.putNextEntry(ZipEntry(entryName))
-                    FileInputStream(file).use { input -> input.copyTo(zip, 64 * 1024) }
-                    zip.closeEntry()
-                }
             }
             return archive
         } catch (error: Exception) {
