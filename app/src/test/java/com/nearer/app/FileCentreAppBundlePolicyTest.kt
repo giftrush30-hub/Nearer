@@ -1,6 +1,5 @@
 package com.nearer.app
 
-import org.junit.Assert.assertDoesNotThrow
 import org.junit.Assert.assertThrows
 import org.junit.Test
 import java.io.File
@@ -11,9 +10,8 @@ class FileCentreAppBundlePolicyTest {
         val base = apkFile("base")
         val split = apkFile("split")
         try {
-            assertDoesNotThrow {
-                FileCentreAppBundlePolicy.validateSourceFiles(base, listOf(split))
-            }
+            // A successful return is the assertion; any validation failure fails the test.
+            FileCentreAppBundlePolicy.validateSourceFiles(base, listOf(split))
         } finally {
             base.delete()
             split.delete()
