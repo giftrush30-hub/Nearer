@@ -113,6 +113,9 @@ internal fun OnlineChatsScreen(
     var notice by remember { mutableStateOf("") }
     var realtimeStatus by remember { mutableStateOf("Connecting") }
     var busy by remember { mutableStateOf(false) }
+    // Realtime wake-ups and the foreground reconciliation poll can arrive together.
+    // Serialize inbox reads so an older response cannot overwrite a newer conversation list.
+    val conversationLoadMutex = remember { Mutex() }
     val messageLoadMutex = remember { Mutex() }
     var pendingVoiceNotes by remember { mutableStateOf<List<PendingOnlineVoiceNote>>(emptyList()) }
     var showCreateGroup by remember { mutableStateOf(false) }
@@ -121,17 +124,22 @@ internal fun OnlineChatsScreen(
     var newRoomType by remember { mutableStateOf("group") }
 
     suspend fun loadConversations(): Boolean {
-        val activeToken = token ?: return false
-        return try {
-            val response = NeaRerOnlineApi.getConversations(activeToken)
-            conversations = response.optJSONArray("conversations").toObjectList()
-            notice = if (conversations.isEmpty()) "No online conversations yet. Search for a member to start one." else ""
-            true
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (error: Exception) {
-            notice = error.message ?: "Could not load your online conversations."
-            false
+        conversationLoadMutex.lock()
+        try {
+            val activeToken = token ?: return false
+            return try {
+                val response = NeaRerOnlineApi.getConversations(activeToken)
+                conversations = response.optJSONArray("conversations").toObjectList()
+                notice = if (conversations.isEmpty()) "No online conversations yet. Search for a member to start one." else ""
+                true
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                notice = error.message ?: "Could not load your online conversations."
+                false
+            }
+        } finally {
+            conversationLoadMutex.unlock()
         }
     }
 
