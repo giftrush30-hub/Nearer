@@ -147,8 +147,8 @@ private fun loadFileCentreThumbnail(context: Context, item: FileCentreItem): and
 }
 
 internal enum class FileCentreCategory(val label: String) {
-    ALL_FILES("All files"), PICTURES("Photos"), VIDEOS("Videos"), MUSIC("Music"), APPS("Apps"),
-    DOCUMENTS("Documents"), DOWNLOADS("Downloads"), OTHER("Other files"), CONTACTS("Contacts"), FAVOURITES("Saved"), RECENT("Recent")
+    ALL_FILES("All files"), PICTURES("Pictures"), VIDEOS("Videos"), MUSIC("Audio"), APPS("Apps"),
+    DOCUMENTS("Documents"), DOWNLOADS("Downloads"), OTHER("Other files"), CONTACTS("Contacts"), FAVOURITES("Favourites"), RECENT("Recent")
 }
 
 internal data class FileCentreItem(
