@@ -3268,6 +3268,7 @@ internal object IncomingFilePayloadPolicy {
                 sendHyperTransferControl(
                     endpointId,
                     TransferResumeStreamMetadataCodec.encode(metadata),
+                    onSent = { listener.onFileStatus("Resuming your transfer…") },
                     onFailure = { fallbackHyperStreamToFile(next) }
                 )
                 armHyperStreamTimeout(next)
@@ -3792,7 +3793,7 @@ internal object IncomingFilePayloadPolicy {
             }
             outgoing.endpointId = endpointId
             outgoing.awaitingResume = false
-            listener.onFileStatus("Reconnecting the pending transfer for ${outgoing.name}…")
+            listener.onFileStatus("Resuming your transfer for ${outgoing.name}…")
             sendPreparedFile(payloadId, outgoing)
         }
     }
