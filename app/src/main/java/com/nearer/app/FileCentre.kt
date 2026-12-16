@@ -1632,7 +1632,10 @@ internal fun FileCentreScreen(
     Box(modifier = modifier.fillMaxSize()) {
     Column(
         modifier = Modifier.fillMaxSize()
-            .verticalScroll(rememberScrollState()),
+            .verticalScroll(rememberScrollState())
+            // The selection dock overlays the bottom edge of the scroll area.
+            // Reserve only its compact height, and only while it is visible.
+            .padding(bottom = if (selected.isNotEmpty()) 78.dp else 0.dp),
         verticalArrangement = Arrangement.spacedBy(7.dp)
     ) {
         Row(
