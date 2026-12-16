@@ -689,9 +689,11 @@ internal object IncomingFilePayloadPolicy {
             if (!NearbyDiscoveryGenerationPolicy.isCurrent(started, generation, startGeneration)) return
             // Losing a discovery advertisement is not the same as disconnecting an established direct connection.
             if (synchronized(activeEndpoints) { activeEndpoints.contains(id) }) return
-            clearConnectionRequestTimeout(id)
+            if (!connectionRequestTracker.isPending(id)) {
+                clearConnectionRequestTimeout(id)
+                connectionRequestTracker.finish(id)
+            }
             clearPeerHandshakeTimeout(id)
-            connectionRequestTracker.finish(id)
             val stableId = synchronized(names) {
                 avatarIds.remove(id)
                 stableIds.remove(id).orEmpty().also { names.remove(id) }
